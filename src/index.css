@@ -173,8 +173,8 @@
         background: var(--color-paper);
     }
     .itinerary-stop-selected {
-        border-color: #80b9bd;
-        box-shadow: inset 3px 0 0 #087f8c;
+        border-color: #75a6aa;
+        background: #f7fbfb;
     }
     .itinerary-leg {
         margin-inline: 10px;
@@ -206,8 +206,38 @@
         font-weight: 700;
     }
     .pin-selected, .food-badge-selected {
-        outline: 3px solid var(--color-ink);
-        transform: scale(1.15);
+        outline: 2px solid #175b63;
+        outline-offset: 1px;
+    }
+    .map-group-pin {
+        display: inline-flex;
+        min-height: 32px;
+        align-items: center;
+        gap: 4px;
+        padding: 3px 6px;
+        border: 2px solid #fff;
+        border-radius: 999px;
+        background: #182c38;
+        color: #fff;
+        box-shadow: 0 2px 6px #182c3850;
+        font-size: 11px;
+        font-weight: 750;
+        white-space: nowrap;
+    }
+    .map-group-pin > span {
+        min-width: 18px;
+        padding-inline: 2px;
+        border-radius: 999px;
+        background: #ffffff20;
+        text-align: center;
+    }
+    .map-group-pin-selected {
+        background: #175b63;
+        outline: 1px solid #175b63;
+    }
+    .map-group-pin > .map-group-number-selected {
+        background: #fff;
+        color: #105d65;
     }
     .pin-number {
         position: absolute;

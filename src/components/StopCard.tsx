@@ -35,7 +35,7 @@ export function StopCard({ stop, number, selected, onFocus, onToggleDone, onDeta
             className={[
                 'itinerary-stop min-w-0 cursor-pointer scroll-mt-[15px] wrap-anywhere print:break-inside-avoid print:shadow-none',
                 selected ? 'itinerary-stop-selected' : '',
-                stop.done ? 'opacity-[0.66]' : '',
+                stop.done && !selected ? 'opacity-[0.66]' : '',
             ].join(' ')}
         >
             <div className="flex items-start gap-2.5">
@@ -44,7 +44,7 @@ export function StopCard({ stop, number, selected, onFocus, onToggleDone, onDeta
                     onClick={() => onFocus(stop.id)}
                     aria-label={`${number}번 지도 보기`}
                     aria-current={selected ? 'location' : undefined}
-                    className={`grid h-[30px] flex-[0_0_30px] place-items-center rounded-full text-[12px] font-bold ${selected ? 'bg-[#14646c] text-white' : 'bg-light text-[#154851]'}`}
+                    className={`grid h-[30px] flex-[0_0_30px] place-items-center rounded-full text-[12px] font-bold ${selected ? 'bg-[#175b63] text-white' : 'bg-light text-[#154851]'}`}
                 >
                     {number}
                 </button>

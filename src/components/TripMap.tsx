@@ -182,29 +182,34 @@ function GoogleTripMap({ stops, foods, selectedId, focusRequest, onSelect, onSto
         insetRef.current = bottomInset;
     }, [bottomInset]);
 
-    // 지도에 그릴 항목 목록. 같은 좌표에 여러 번 방문하면 핀이 겹쳐 누를 수 없으므로 반복될 때마다 살짝 비켜 둡니다.
     const items = useMemo<MapItem[]>(() => {
-        const counts = new globalThis.Map<string, number>(); // 이 파일의 Map(지도 컴포넌트)과 구분하기 위해 globalThis.Map
-        const shift = (lat: number, lng: number) => {
-            const key = `${lat},${lng}`;
-            const n = counts.get(key) ?? 0;
-            counts.set(key, n + 1);
-            return { lat: lat + n * 0.00035, lng: lng + n * 0.00035 };
-        };
-        const list: MapItem[] = stops.map((stop, index) => { const point = stopPosition(stop); return { type: 'stop', id: stop.id, position: shift(point.lat, point.lng), number: index + 1, stop }; });
+        const list: MapItem[] = stops.map((stop, index) => ({
+            type: 'stop', id: stop.id, position: stopPosition(stop), number: index + 1, stop,
+        }));
         const scheduled = new Set(stops.map(stop => stop.selectedCandidateId ?? stop.sourceCandidateId));
         for (const food of foods) {
             if (!showFoods && selectedId !== food.id) continue;
             if (scheduled.has(food.id) || food.lat === null || food.lng === null) continue;
-            list.push({ type: 'food', id: food.id, position: shift(food.lat, food.lng), food });
+            list.push({ type: 'food', id: food.id, position: { lat: food.lat, lng: food.lng }, food });
         }
         return list.filter(item => !hiddenCategories.has(item.type === 'stop' ? stopIconName(item.stop) : item.food.category));
     }, [stops, foods, showFoods, hiddenCategories, selectedId]);
 
+    const groups = useMemo(() => {
+        const byPosition = new globalThis.Map<string, MapItem[]>();
+        for (const item of items) {
+            const key = positionKey(item.position);
+            const group = byPosition.get(key);
+            if (group) group.push(item);
+            else byPosition.set(key, [item]);
+        }
+        return byPosition;
+    }, [items]);
+
     /** 모든 핀·배지가 보이도록 확대·이동 */
     const fitAll = useCallback(() => {
         if (!map || !items.length) return;
-        if (items.length === 1 && !routeResults?.length) {
+        if (groups.size === 1 && !routeResults?.length) {
             map.setZoom(15);
             map.setCenter(shiftForInset(map, items[0].position, insetRef.current));
             return;
@@ -219,7 +224,7 @@ function GoogleTripMap({ stops, foods, selectedId, focusRequest, onSelect, onSto
         google.maps.event.addListenerOnce(map, 'idle', () => {
             if ((map.getZoom() ?? 0) > 16) map.setZoom(16);
         });
-    }, [map, items, fill, routeResults]);
+    }, [map, items, groups.size, fill, routeResults]);
 
     // 날짜가 바뀌거나 좌표가 바뀐 경우에만 전체 보기로 맞춥니다.
     // (체크 표시 같은 다른 변경 때 사용자가 움직인 지도가 되돌아가지 않도록 좌표 문자열을 의존성으로 사용)
@@ -271,6 +276,11 @@ function GoogleTripMap({ stops, foods, selectedId, focusRequest, onSelect, onSto
     };
 
     const infoItem = infoId ? items.find(item => item.id === infoId) : undefined;
+    const infoGroup = infoItem ? groups.get(positionKey(infoItem.position)) : undefined;
+    const openItem = (item: MapItem) => {
+        onSelect(item.id);
+        setInfoId(item.id);
+    };
     const hiddenFoods = foods.filter(food => food.lat === null).length;
 
     // 지도 우측 하단. 휴대폰은 바텀시트 위로 올리되 지도 위쪽을 벗어나지 않게 제한합니다.
@@ -421,15 +431,21 @@ function GoogleTripMap({ stops, foods, selectedId, focusRequest, onSelect, onSto
                             icons={batch.mode === 'walking' ? [{ icon: { path: 'M 0,-1 0,1', strokeOpacity: 1, strokeColor: routeColor, strokeWeight: 5, scale: 1 }, offset: '0', repeat: '12px' }] : []}
                         />
                     ))}
-                    {items.map(item => {
-                        const selected = item.id === selectedId;
-                        const open = () => {
-                            onSelect(item.id);
-                            setInfoId(item.id);
-                        };
+                    {[...groups].map(([key, group]) => {
+                        const active = group.find(member => member.id === selectedId);
+                        const item = active ?? group[0];
+                        const selected = !!active;
+                        const open = () => openItem(item);
+                        if (group.length > 1) {
+                            return <AdvancedMarker key={key} position={item.position}
+                                title={`같은 위치의 장소 ${group.length}개`}
+                                onClick={open} anchorLeft="-50%" anchorTop="-50%" zIndex={selected ? 1000 : 550}>
+                                <GroupedPin group={group} active={active} />
+                            </AdvancedMarker>;
+                        }
                         return item.type === 'stop' ? (
                             <AdvancedMarker
-                                key={item.id}
+                                key={key}
                                 position={item.position}
                                 title={`${item.number}. ${item.stop.title}`}
                                 onClick={open}
@@ -443,7 +459,7 @@ function GoogleTripMap({ stops, foods, selectedId, focusRequest, onSelect, onSto
                             </AdvancedMarker>
                         ) : (
                             <AdvancedMarker
-                                key={item.id}
+                                key={key}
                                 position={item.position}
                                 title={item.food.name}
                                 onClick={open}
@@ -470,6 +486,12 @@ function GoogleTripMap({ stops, foods, selectedId, focusRequest, onSelect, onSto
                             onCloseClick={() => setInfoId(null)}
                             shouldFocus={false}
                         >
+                            {infoGroup && infoGroup.length > 1 && <div className="mb-2 grid max-h-36 gap-1 overflow-y-auto border-b border-line pb-2" role="group" aria-label="같은 위치의 일정과 후보">
+                                {infoGroup.map(item => <button key={item.id} type="button" aria-pressed={item.id === infoItem.id}
+                                    onClick={() => openItem(item)} className="rounded-md px-2 py-1 text-left text-xs hover:bg-light aria-pressed:bg-light aria-pressed:font-bold aria-pressed:text-[#154851]">
+                                    {item.type === 'stop' ? `${item.number}. ${item.stop.title}` : `후보 · ${item.food.name}`}
+                                </button>)}
+                            </div>}
                             <InfoContent item={infoItem} onStopDetail={onStopDetail} onFoodEdit={onFoodEdit} />
                         </InfoWindow>
                     )}
@@ -479,7 +501,7 @@ function GoogleTripMap({ stops, foods, selectedId, focusRequest, onSelect, onSto
             {/* 범례: fill 모드는 바텀시트에 가려지므로 생략 */}
             {!fill && !desktop && (
                 <div className="px-3.5 py-2.5 text-[10px] leading-[1.6] text-muted max-phone:text-[9px]">
-                    숫자는 방문 순서 · 핀 안의 아이콘은 장소 종류 · <StopIcon name="restaurant" className="icon" /> 식당 후보 · <StopIcon name="cafe" className="icon" /> 카페 후보 · 실제 경로는 버튼을 눌러 표시합니다.
+                    숫자는 방문 순서 · 같은 위치는 하나의 핀 · 핀 안의 아이콘은 장소 종류 · <StopIcon name="restaurant" className="icon" /> 식당 후보 · <StopIcon name="cafe" className="icon" /> 카페 후보 · 실제 경로는 버튼을 눌러 표시합니다.
                     {hiddenFoods > 0 && ` 위치 없는 후보 ${hiddenFoods}곳은 지도에 표시되지 않습니다.`}
                 </div>
             )}
@@ -501,6 +523,20 @@ function shiftForInset(map: google.maps.Map, position: google.maps.LatLngLiteral
     if (!point) return position;
     const shifted = new google.maps.Point(point.x, point.y + inset / 2 / 2 ** zoom);
     return projection.fromPointToLatLng(shifted)?.toJSON() ?? position;
+}
+
+const positionKey = ({ lat, lng }: google.maps.LatLngLiteral) => `${lat},${lng}`;
+
+function GroupedPin({ group, active }: { group: MapItem[]; active?: MapItem }) {
+    const preview = group.flatMap(item => item.type === 'stop' ? [item.number] : []).slice(0, 3);
+    if (active?.type === 'stop' && !preview.includes(active.number)) preview[preview.length - 1] = active.number;
+    const remaining = group.length - preview.length;
+    return <span className={`map-group-pin ${active ? 'map-group-pin-selected' : ''}`}>
+        {preview.length ? preview.map(number => (
+            <span key={number} className={active?.type === 'stop' && active.number === number ? 'map-group-number-selected' : undefined}>{number}</span>
+        )) : <StopIcon name="sightseeing" className="size-3.5" />}
+        {remaining > 0 && <span>{preview.length ? '+' : ''}{remaining}</span>}
+    </span>;
 }
 
 /** 정보창 제목 (닫기 버튼과 같은 줄에 표시) */
