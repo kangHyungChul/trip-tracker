@@ -165,14 +165,14 @@
     .drag-scroll[data-dragging], .drag-scroll[data-dragging] * {
         cursor: grabbing;
     }
-    .itinerary-stop {
+    .planner-card {
         position: relative;
         padding: 12px;
         border: 1px solid var(--color-line);
         border-radius: 14px;
         background: var(--color-paper);
     }
-    .itinerary-stop-selected {
+    .planner-card-selected {
         border-color: #75a6aa;
         background: #f7fbfb;
     }
@@ -181,12 +181,12 @@
         border-color: #a8cecf;
         border-inline-start: 3px solid #087f8c;
     }
-    .itinerary-stop + .itinerary-leg,
-    .itinerary-leg + .itinerary-stop,
-    .itinerary-stop + .itinerary-stop {
+    .planner-card + .itinerary-leg,
+    .itinerary-leg + .planner-card,
+    .planner-card + .planner-card {
         margin-top: 8px;
     }
-    .itinerary-stop-content { position: relative; margin-left: 40px; }
+    .planner-card-content { position: relative; margin-left: 40px; }
     /* 지도 번호 핀 (Google 지도 AdvancedMarker 안의 HTML) */
     .pin, .food-badge {
         display: grid;

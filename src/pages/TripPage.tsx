@@ -423,10 +423,17 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     /** 날짜 탭 (날짜가 많으면 가로 스크롤). [scrollbar-width:none]: 가로 스크롤은 유지하되 스크롤 막대는 숨깁니다. */
     const dayTabs = <DayTabs days={trip.days} selectedId={day?.id} activeRef={activeChipRef} onSelect={selectDay} onAdd={() => setEditDayId(null)} />;
 
+    const candidateDestinations = new Map<string, string>();
+    for (const stop of visibleStops ?? []) {
+        const candidateId = stop.selectedCandidateId ?? stop.sourceCandidateId;
+        if (candidateId && !candidateDestinations.has(candidateId)) candidateDestinations.set(candidateId, stop.id);
+    }
+    const selectedStop = visibleStops?.find(stop => stop.id === selectedId);
+    const selectedCandidateId = selectedStop?.selectedCandidateId ?? selectedStop?.sourceCandidateId ?? selectedId;
     const candidateList = <>
         <p className="mb-3 text-[11px] text-muted">여행 전체에서 공유하는 장소 후보입니다. 방문을 정하면 ‘일정에 추가’에서 날짜와 순서를 선택하세요.</p>
         {filteredFoods.length ? filteredFoods.map(food => (
-            <FoodCard key={food.id} food={food} selected={food.id === selectedId} onFocus={id => focusItem(day?.stops.find(stop => stop.sourceCandidateId === id)?.id ?? id)} onEdit={id => setEditFoodId(id)} onSchedule={setScheduleCandidateId} scheduled={trip.days.some(item => item.stops.some(stop => stop.sourceCandidateId === food.id))} />
+            <FoodCard key={food.id} food={food} selected={food.id === selectedCandidateId} onFocus={id => focusItem(candidateDestinations.get(id) ?? id)} onEdit={id => setEditFoodId(id)} onSchedule={setScheduleCandidateId} scheduled={trip.days.some(item => item.stops.some(stop => stop.sourceCandidateId === food.id))} />
         )) : <Empty>{trip.candidates?.length ? '검색된 후보가 없습니다.' : '아직 장소 후보가 없습니다. ‘후보 추가’로 모아보세요.'}</Empty>}
     </>;
 
@@ -524,13 +531,13 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
                     phoneLayout || desktopLayout ? 'sticky top-0 z-[2] bg-paper py-3' : 'max-tab:sticky max-tab:top-[52px] max-tab:z-[2] max-tab:bg-bg max-tab:py-[9px] max-phone:top-[75px]'
                 }`}
             >
-                <div className="flex gap-[18px] border-b border-line max-phone:gap-[15px]">
+                <div role="group" aria-label="목록 보기" className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-bg p-1">
                     {(
                         [
-                            ['route', `일정 ${day.stops.length}`],
-                            ['food', `장소 후보 ${trip.candidates?.length ?? 0}`],
+                            ['route', '일정', day.stops.length],
+                            ['food', '장소 후보', trip.candidates?.length ?? 0],
                         ] as const
-                    ).map(([key, label]) => (
+                    ).map(([key, label, count]) => (
                         <button
                             key={key}
                             type="button"
@@ -538,9 +545,10 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
                                 setView(key);
                                 setReorder(false);
                             }}
-                            className={`rounded-none px-0 py-2 text-[13px] font-semibold whitespace-nowrap ${view === key ? 'border-b-2 border-green text-green' : 'text-muted'}`}
+                            aria-pressed={view === key}
+                            className={`flex min-h-8 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold whitespace-nowrap ${view === key ? 'bg-paper text-[#154851] shadow-sm' : 'text-muted hover:bg-paper/70'}`}
                         >
-                            {label}
+                            {label}<span className={`rounded-full px-1.5 text-[10px] tabular-nums ${view === key ? 'bg-light' : 'bg-paper'}`}>{count}</span>
                         </button>
                     ))}
                 </div>
@@ -678,16 +686,13 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
             <div className="flex h-dvh min-h-0 flex-col overflow-hidden">
                 <div className="shrink-0">{header}</div>
                 <main className="flex min-h-0 flex-1 overflow-hidden">
-                    <aside aria-label="여행 일정 목록" className="flex min-w-0 w-[360px] shrink-0 flex-col overflow-hidden border-r border-line bg-paper wide:w-[390px]">
+                    <aside aria-label="여행 일정 목록" className="flex min-w-0 w-[clamp(360px,34vw,424px)] shrink-0 flex-col overflow-hidden border-r border-line bg-paper">
                         {dayTabs}
                         <div ref={desktopScrollerRef} className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pb-5 wrap-anywhere">
                             {heading('desktop')}
                             {listSection}
                             <div className="mt-5">{dayInfo}</div>
-                            <div className="mt-5 border-t border-line pt-3">
-                                <button type="button" className="btn btn-mini" onClick={() => setInfoOpen(true)}>여행 정보 편집</button>
-                                <details className="mt-3 text-[12px]"><summary className="cursor-pointer text-muted">여행 소개</summary><p className="mt-2 whitespace-pre-wrap">{trip.tagline}</p><p className="mt-1 whitespace-pre-wrap">{trip.notes}</p></details>
-                            </div>
+                            {trip.tagline && <details className="mt-4 border-t border-line pt-3 text-xs"><summary className="cursor-pointer text-muted">여행 소개</summary><p className="mt-2 whitespace-pre-wrap">{trip.tagline}</p></details>}
                         </div>
                     </aside>
                     <section aria-label="일별 여행 지도" className="min-h-0 min-w-0 flex-1">{tripMap}</section>

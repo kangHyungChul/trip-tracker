@@ -2,7 +2,7 @@
 
 import { MapPinOff, Plus } from 'lucide-react';
 import { gmaps } from '../lib/links';
-import { ExternalLink, SourceLink } from './common';
+import { ExternalLink, Fact, SourceLink } from './common';
 import type { Food } from '../types';
 import { StopIcon } from './StopIcon';
 import { STOP_ICON_LABELS } from '../lib/stopIcons';
@@ -28,9 +28,9 @@ export function FoodCard({ food, selected, onFocus, onEdit, onSchedule, schedule
             onClick={event => {
                 if (located && !isInteractiveTarget(event.target)) onFocus(food.id);
             }}
-            className={`min-w-0 scroll-mt-[15px] border-b border-line px-3 py-[18px] wrap-anywhere ${located ? 'cursor-pointer' : ''} ${selected ? 'rounded-xl bg-light' : ''}`}
+            className={`planner-card min-w-0 scroll-mt-[15px] wrap-anywhere print:break-inside-avoid ${located ? 'cursor-pointer' : ''} ${selected ? 'planner-card-selected' : ''}`}
         >
-            <div className="flex items-start gap-[11px]">
+            <div className="flex items-start gap-2.5">
                 {/* 지도 배지와 같은 모양의 버튼. 위치가 없으면 지도 이동 대신 비활성 */}
                 <button
                     type="button"
@@ -38,44 +38,41 @@ export function FoodCard({ food, selected, onFocus, onEdit, onSchedule, schedule
                     disabled={!located}
                     aria-label={`${food.name} 지도 보기`}
                     title={located ? '지도에서 보기' : '위치 없음'}
-                    className="food-badge shrink-0"
+                    aria-current={selected ? 'location' : undefined}
+                    className="grid size-[30px] shrink-0 place-items-center rounded-lg"
                     style={iconMarkerStyle(food.iconColor ?? DEFAULT_CANDIDATE_COLOR)}
                 >
                     <StopIcon name={food.category} className="size-4" />
                 </button>
                 <div className="min-w-0 flex-1">
-                    <div className="text-[11px] text-muted">
-                        {STOP_ICON_LABELS[food.category]}{scheduled ? ' · 일정에 추가됨' : ''}
-                        {food.kind ? ` · ${food.kind}` : ''}
+                    <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted">
+                        <span className="rounded-md border border-line bg-bg px-1.5 py-px text-[10px]">{STOP_ICON_LABELS[food.category]}</span>
+                        {scheduled && <span className="font-semibold text-[#14646c]">일정에 추가됨</span>}
+                        {food.kind && <span>{food.kind}</span>}
                     </div>
-                    <h3 className="my-[3px] text-[16px] font-semibold">{food.name}</h3>
+                    <h3 className="m-0 text-[17px] leading-snug font-semibold tracking-[-0.3px]">{food.name}</h3>
                 </div>
-                <button type="button" onClick={() => onEdit(food.id)} className="shrink-0 px-[3px] py-1 text-[11px] text-muted print:hidden">
-                    편집
-                </button>
             </div>
-            <div className="ml-[39px]">
-            {food.menu && <p className="my-[5px] text-[12px] text-muted">{food.menu}</p>}
-            {food.budget && (
-                <p className="my-[5px] text-[12px] text-ink">
-                    <strong>{food.budget}</strong>
-                </p>
-            )}
-            {food.hours && <small className="block text-[11px] text-muted">영업 · {food.hours}</small>}
-            {food.parking && <small className="block text-[11px] text-muted">주차 · {food.parking}</small>}
-            {!located && (
-                <small className="mt-1 block text-[11px] text-danger">
-                    <MapPinOff className="icon mr-1" />위치 없음 · 편집에서 구글지도 URL로 지정하면 지도에 표시됩니다.
-                </small>
-            )}
-            <div className="mt-3 flex flex-wrap items-center gap-2.5 text-[11px] print:hidden">
-                <button type="button" className="btn btn-outline px-2 py-1.5 text-[11px]" onClick={() => onSchedule(food.id)}><Plus className="icon" />일정에 추가</button>
-                {/* 자동차 길찾기와 도보 길찾기를 모두 제공합니다. (↗ 아이콘은 ExternalLink 가 붙임) */}
-                <ExternalLink href={gmaps(food.query, true)} className="navlink">길찾기</ExternalLink>
-                <ExternalLink href={gmaps(food.query, true, 'walking')}>도보</ExternalLink>
-                {food.localQuery && <ExternalLink href={gmaps(food.localQuery)}>현지어 검색</ExternalLink>}
-                <SourceLink url={food.source} label="정보 원문" />
-            </div>
+            <div className="planner-card-content">
+                {food.menu && <p className="mt-2 text-[13px] leading-relaxed whitespace-pre-wrap text-muted">{food.menu}</p>}
+                {(food.budget || food.hours || food.parking) && <div className="mt-2 grid gap-0.5 rounded-lg bg-bg px-2.5 py-1.5 text-xs">
+                    {food.budget && <Fact label="비용">{food.budget}</Fact>}
+                    {food.hours && <Fact label="영업">{food.hours}</Fact>}
+                    {food.parking && <Fact label="주차">{food.parking}</Fact>}
+                </div>}
+                {!located && <p className="mt-2 flex items-center gap-1.5 text-xs text-muted">
+                    <MapPinOff aria-hidden="true" className="size-3.5 shrink-0" />위치 미등록 · 편집에서 지정
+                </p>}
+                <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-2 text-xs print:hidden">
+                    <button type="button" className="navlink inline-flex min-h-8 items-center gap-1" onClick={() => onSchedule(food.id)}><Plus className="icon" />일정에 추가</button>
+                    <ExternalLink href={gmaps(food.query, true)} className="inline-flex min-h-8 items-center rounded-lg border border-line bg-paper px-2.5 font-semibold text-ink hover:bg-bg">길찾기</ExternalLink>
+                    <button type="button" onClick={() => onEdit(food.id)} className="ml-auto min-h-8 rounded-lg px-2 font-medium text-muted hover:bg-bg">편집</button>
+                </div>
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted print:hidden">
+                    <ExternalLink href={gmaps(food.query, true, 'walking')}>도보</ExternalLink>
+                    {food.localQuery && <ExternalLink href={gmaps(food.localQuery)}>현지어 검색</ExternalLink>}
+                    <SourceLink url={food.source} label="정보 원문" />
+                </div>
             </div>
         </article>
     );

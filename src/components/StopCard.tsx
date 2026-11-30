@@ -33,8 +33,8 @@ export function StopCard({ stop, number, selected, onFocus, onToggleDone, onDeta
                 if (!isInteractiveTarget(event.target)) onFocus(stop.id);
             }}
             className={[
-                'itinerary-stop min-w-0 cursor-pointer scroll-mt-[15px] wrap-anywhere print:break-inside-avoid print:shadow-none',
-                selected ? 'itinerary-stop-selected' : '',
+                'planner-card min-w-0 cursor-pointer scroll-mt-[15px] wrap-anywhere print:break-inside-avoid print:shadow-none',
+                selected ? 'planner-card-selected' : '',
                 stop.done && !selected ? 'opacity-[0.66]' : '',
             ].join(' ')}
         >
@@ -70,7 +70,7 @@ export function StopCard({ stop, number, selected, onFocus, onToggleDone, onDeta
                     className="mt-1 h-[19px] w-[19px] shrink-0 cursor-pointer p-0 accent-green print:hidden"
                 />
             </div>
-            <div className="itinerary-stop-content">
+            <div className="planner-card-content">
                 {stop.note && <p className="mt-2 text-[13px] leading-relaxed whitespace-pre-wrap text-muted">{stop.note}</p>}
                 {(stop.arrival || stop.fee || stop.parking) && <div className="mt-2 grid gap-0.5 rounded-lg bg-bg px-2.5 py-1.5 text-xs">
                     {stop.arrival && <Fact label="도착">{arrivalLabel(stop.arrival)}</Fact>}
