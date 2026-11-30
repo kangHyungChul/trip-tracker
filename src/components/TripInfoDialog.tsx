@@ -7,7 +7,7 @@ import { Modal, ModalFooter, ModalHead } from './Modal';
 import type { Trip } from '../types';
 
 /** 이 모달에서 편집하는 필드 */
-export type TripInfo = Pick<Trip, 'title' | 'companion' | 'tagline' | 'highlight' | 'highlightSub' | 'currency' | 'notes'>;
+export type TripInfo = Pick<Trip, 'title' | 'companion' | 'tagline' | 'highlight' | 'highlightSub' | 'currency' | 'notes' | 'timeZone'>;
 
 interface TripInfoDialogProps {
     open: boolean;
@@ -35,7 +35,7 @@ function InfoForm({ info, onClose, onSave }: TripInfoDialogProps) {
     // 통화 직접 입력 모드: 현재 통화가 목록에 없으면 처음부터 직접 입력 모드로 엽니다.
     const [customCurrency, setCustomCurrency] = useState(!isPreset(info.currency));
     const [error, setError] = useState('');
-    const bind = (key: Exclude<keyof TripInfo, 'currency'>) => ({
+    const bind = (key: Exclude<keyof TripInfo, 'currency' | 'timeZone'>) => ({
         value: draft[key],
         onChange: (event: { target: { value: string } }) => setDraft(prev => ({ ...prev, [key]: event.target.value })),
     });
@@ -49,7 +49,15 @@ function InfoForm({ info, onClose, onSave }: TripInfoDialogProps) {
             setError('통화 코드를 확인하세요. 예: KRW, JPY, USD, MYR (영문 세 글자)');
             return;
         }
+        const timeZone = draft.timeZone?.trim();
+        try {
+            if (timeZone) new Intl.DateTimeFormat('en', { timeZone });
+        } catch {
+            setError('시간대를 확인하세요. 예: Asia/Tokyo');
+            return;
+        }
         onSave({
+            timeZone: timeZone || undefined,
             title: draft.title.trim(), companion: draft.companion.trim(), tagline: draft.tagline.trim(),
             highlight: draft.highlight.trim(), highlightSub: draft.highlightSub.trim(), currency, notes: draft.notes,
         });
@@ -130,6 +138,10 @@ function InfoForm({ info, onClose, onSave }: TripInfoDialogProps) {
                     )}
                 </div>
                 <p className="-mt-1 mb-3 text-[11px] text-muted">통화를 바꿔도 입력해 둔 금액 숫자는 그대로이며 환율 환산은 하지 않습니다.</p>
+                <label className="field">
+                    여행지 시간대
+                    <input maxLength={100} placeholder="Asia/Tokyo (비우면 기기 시간대)" value={draft.timeZone ?? ''} onChange={event => setDraft(previous => ({ ...previous, timeZone: event.target.value }))} />
+                </label>
                 <label className="field">
                     메모 (일정·비용 안내)
                     <textarea rows={8} maxLength={10000} {...bind('notes')} />

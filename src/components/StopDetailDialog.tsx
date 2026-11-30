@@ -8,7 +8,12 @@ import { Modal, ModalHead } from './Modal';
 import type { Stop } from '../types';
 import { arrivalLabel, stopDestination } from '../lib/itinerary';
 
+import { StopWeather } from './StopWeather';
+import { HoursSummary } from './ScheduleExtras';
+
 interface StopDetailDialogProps {
+    date: string;
+    timeZone?: string;
     /** 표시할 장소. null 이면 모달이 닫힙니다. */
     stop: Stop | null;
     /** 정보 확인일 (출처 옆에 표시) */
@@ -18,7 +23,7 @@ interface StopDetailDialogProps {
     onDelete: (id: string) => void;
 }
 
-export function StopDetailDialog({ stop, checkedAt, onClose, onEdit, onDelete }: StopDetailDialogProps) {
+export function StopDetailDialog({ stop, date, timeZone, checkedAt, onClose, onEdit, onDelete }: StopDetailDialogProps) {
     return (
         <Modal open={!!stop} onClose={onClose} labelledBy="detail-title">
             {stop && (
@@ -45,6 +50,8 @@ export function StopDetailDialog({ stop, checkedAt, onClose, onEdit, onDelete }:
                                 <ExternalLink href={gmaps(stop.parkingQuery, true)} className="btn btn-outline">주차장 길찾기</ExternalLink>
                             )}
                         </div>
+                        <HoursSummary stop={stop} date={date} />
+                        <StopWeather stop={stop} date={date} timeZone={timeZone} />
                         <p className="mt-3 text-[11px] text-muted">
                             <SourceLink url={stop.source} /> · {checkedAt ? `${checkedAt.replace(/-/g, '.')} 확인` : '확인일 미기재'} / 비용·운영은 현장 공지 우선
                         </p>

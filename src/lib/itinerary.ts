@@ -3,7 +3,7 @@ import { STOP_ICON_LABELS } from './stopIcons';
 import type { ArrivalPoint, Stop, TravelMode, Trip } from '../types';
 
 export const stopPosition = (stop: { lat: number; lng: number; arrival?: ArrivalPoint }) => ({ lat: stop.arrival?.lat ?? stop.lat, lng: stop.arrival?.lng ?? stop.lng });
-export const stopDestination = (stop: Pick<Stop, 'lat' | 'lng' | 'arrival' | 'query'>) => stop.arrival ? `${stop.arrival.lat},${stop.arrival.lng}` : stop.query;
+export const stopDestination = (stop: Pick<Stop, 'lat' | 'lng' | 'arrival' | 'query' | 'selectedCandidateId'>) => stop.arrival ? `${stop.arrival.lat},${stop.arrival.lng}` : stop.selectedCandidateId ? `${stop.lat},${stop.lng}` : stop.query;
 export const arrivalLabel = (arrival: ArrivalPoint) => `${arrival.type === 'parking' ? '주차장' : '출입구'}${arrival.name ? ` · ${arrival.name}` : ''}`;
 
 export interface ScheduleCandidateInput {
@@ -28,7 +28,7 @@ export function scheduleCandidate(trip: Trip, input: ScheduleCandidateInput) {
         ...blankStop(), id: newId(), title: candidate.name, query: candidate.query,
         ...input.position, icon: candidate.category, iconColor: candidate.iconColor, kind: STOP_ICON_LABELS[candidate.category],
         start: input.start, mode: input.mode, sourceCandidateId: candidate.id,
-        fee: candidate.budget, parking: candidate.parking,
+        fee: candidate.budget, parking: candidate.parking, businessHours: candidate.businessHours,
         note: [candidate.kind, candidate.menu, candidate.hours].filter(Boolean).join('\n'), source: candidate.source,
     };
     day.stops.splice(anchor + 1, 0, stop);

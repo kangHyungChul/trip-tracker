@@ -1,8 +1,8 @@
 // 여행 화면: 날짜 탭, 지도, 일정·맛집 목록과 각종 편집 모달.
 // 여행 데이터(useTrip) 상태를 받아 화면 영역과 모달에 나눠 주고, 데이터 변경 동작을 한곳에서 처리합니다.
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowUpDown, ArrowUpRight, Check, Cloud, Plus, Search, Settings, TriangleAlert } from 'lucide-react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Clock, MapPin, ArrowLeft, ArrowUpDown, ArrowUpRight, Check, Cloud, Plus, Search, Settings, TriangleAlert } from 'lucide-react';
 import { AppHeader, headerButton, headerIconButton } from '../components/AppHeader';
 import { BottomSheet, type SheetHeights, type SheetSnap } from '../components/BottomSheet';
 import { DayEditDialog, type DayFields } from '../components/DayEditDialog';
@@ -13,6 +13,10 @@ import { FoodEditDialog } from '../components/FoodEditDialog';
 import { CandidateScheduleDialog } from '../components/CandidateScheduleDialog';
 import { scheduleCandidate, type ScheduleCandidateInput } from '../lib/itinerary';
 import { SortableStopList } from '../components/SortableStopList';
+import { VehicleLeg, ScheduleExtras } from '../components/ScheduleExtras';
+import { LiveSchedule } from '../components/LiveSchedule';
+import { CoordinateCorrection, applyCoordinateChanges } from '../components/CoordinateCorrection';
+import { effectiveStop } from '../lib/planning';
 import { StopCard } from '../components/StopCard';
 import { StopDetailDialog } from '../components/StopDetailDialog';
 import { StopEditDialog } from '../components/StopEditDialog';
@@ -99,6 +103,8 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     const [scheduleCandidateId, setScheduleCandidateId] = useState<string | null>(null);
     const [infoOpen, setInfoOpen] = useState(false);
     const [storageOpen, setStorageOpen] = useState(false);
+    const [liveOpen, setLiveOpen] = useState(false);
+    const [correctionOpen, setCorrectionOpen] = useState(false);
 
     // 브라우저 탭 제목을 여행 제목과 맞춥니다.
     useEffect(() => {
@@ -109,9 +115,15 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     const day: Day | null = trip.days.find(item => item.id === selectedDayId) ?? trip.days[0] ?? null;
 
     // ── 파생 값 ──
-    const filteredStops = useMemo(() => (day ? day.stops.filter(stop => stopMatches(stop, search)) : []), [day, search]);
+    const candidateMap = useMemo(() => new Map(trip.candidates?.map(place => [place.id, place])), [trip.candidates]);
+    const effectiveDays = useMemo(() => trip.days.map(item => ({
+        ...item, stops: item.stops.map(stop => effectiveStop(stop, candidateMap)),
+    })), [trip.days, candidateMap]);
+    const visibleStops = effectiveDays.find(item => item.id === day?.id)?.stops;
+    const filteredStops = visibleStops?.filter((stop, index) => stopMatches(stop, search) ||
+        (day && day.stops[index] !== stop && stopMatches(day.stops[index], search))) ?? [];
     const filteredFoods = useMemo(() => (trip.candidates ?? []).filter(food => foodMatches(food, search)), [trip.candidates, search]);
-    const detailStop = day && detailId ? day.stops.find(stop => stop.id === detailId) ?? null : null;
+    const detailStop = visibleStops && detailId ? visibleStops.find(stop => stop.id === detailId) ?? null : null;
     const editStop = day && editStopId ? day.stops.find(stop => stop.id === editStopId) ?? null : null;
     const editFood = editFoodId ? trip.candidates?.find(food => food.id === editFoodId) ?? null : null;
     const schedulingCandidate = trip.candidates?.find(item => item.id === scheduleCandidateId);
@@ -380,6 +392,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
                     {syncState === 'saved' && <Check className="icon ml-0.5 text-green" />}
                 </span>
             )}
+            <button type="button" className={headerButton} onClick={() => setCorrectionOpen(true)}><MapPin className="size-5 shrink-0" />좌표 보정</button>
             <button type="button" className={headerButton} onClick={() => setStorageOpen(true)}><Cloud className="size-5 shrink-0" />저장·백업</button>
             <button type="button" className={headerIconButton} onClick={onOpenSettings} aria-label="설정" title="설정"><Settings className="size-5 shrink-0" /></button>
         </AppHeader>
@@ -433,7 +446,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     /** 지도 (휴대폰: 영역을 꽉 채우는 fill 모드 + 바텀시트 높이만큼 아래 여백) */
     const tripMap = day && (
         <TripMap
-            stops={day.stops}
+            stops={visibleStops ?? day.stops}
             foods={trip.candidates ?? []}
             selectedId={selectedId}
             focusRequest={focusRequest}
@@ -547,6 +560,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
                             />
                         </label>
                     )}
+                    {view === 'route' && <button type="button" className="btn btn-mini shrink-0" onClick={() => setLiveOpen(true)}><Clock className="icon" />지금 일정</button>}
                     {view === 'route' && (
                         <button
                             type="button"
@@ -576,19 +590,32 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
                     <SortableStopList stops={day.stops} onReorder={reorderStops} />
                 </>
             ) : filteredStops.length ? (
-                filteredStops.map(stop => (
+                filteredStops.map(stop => {
+                    const index = visibleStops?.indexOf(stop) ?? -1;
+                    const previous = visibleStops?.[index - 1];
+                    const original = day.stops[index];
+                    const linked = (original.candidateIds ?? []).flatMap(id => {
+                        const place = candidateMap.get(id);
+                        return place ? [place] : [];
+                    });
+                    return <Fragment key={stop.id}>
+                        {previous && <VehicleLeg origin={previous} destination={stop} />}
                     <StopCard
-                        key={stop.id}
                         stop={stop}
                         // 검색으로 걸러져도 지도와 같은 원래 순번을 표시
-                        number={day.stops.indexOf(stop) + 1}
+                        number={index + 1}
                         selected={stop.id === selectedId}
                         onFocus={focusItem}
                         onToggleDone={toggleDone}
                         onDetail={openDetail}
                         onEdit={openStopEdit}
+                        extras={<ScheduleExtras stop={stop} original={original} date={day.date} timeZone={trip.timeZone} candidates={linked} onChoose={id => {
+                            updateDay(current => ({ ...current, stops: current.stops.map(item => item.id === stop.id
+                                ? { ...item, selectedCandidateId: id || undefined } : item) }));
+                        }} />}
                     />
-                ))
+                    </Fragment>;
+                })
             ) : (
                 <Empty>{day.stops.length ? '검색 결과가 없습니다.' : '아직 장소가 없습니다. ‘장소 추가’로 일정을 채우세요.'}</Empty>
             )}
@@ -598,9 +625,21 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     /** 모달 모음 (두 구성 공통) */
     const dialogs = (
         <>
+            {liveOpen && <LiveSchedule days={effectiveDays} timeZone={trip.timeZone} onClose={() => setLiveOpen(false)} onVisit={(targetDay, stop) => {
+                setLiveOpen(false);
+                selectDay(targetDay.id);
+                setView('route');
+                openDetail(stop.id);
+            }} />}
+            {correctionOpen && <CoordinateCorrection trip={trip} onClose={() => setCorrectionOpen(false)} onApply={changes => {
+                const result = applyCoordinateChanges(getTrip(), changes);
+                if (result.applied && !commitValidated(result.trip)) return;
+                setCorrectionOpen(false);
+                toast(`${result.applied}개 좌표를 저장했습니다.${result.applied < changes.length ? ' 조회 후 수정된 위치는 다시 조회해 주세요.' : ''}`);
+            }} />}
             {schedulingCandidate && <CandidateScheduleDialog key={schedulingCandidate.id} candidate={schedulingCandidate} days={trip.days} initialDayId={day?.id ?? ''} onClose={() => setScheduleCandidateId(null)} onSave={addCandidateToSchedule} />}
-            <StopDetailDialog stop={detailStop} checkedAt={trip.checkedAt} onClose={() => setDetailId(null)} onEdit={openStopEdit} onDelete={deleteStop} />
-            <StopEditDialog open={editStopId !== undefined} stop={editStop} bias={bias} currency={trip.currency} onClose={() => setEditStopId(undefined)} onSave={saveStop} />
+            <StopDetailDialog stop={detailStop} date={day?.date ?? ''} timeZone={trip.timeZone} checkedAt={trip.checkedAt} onClose={() => setDetailId(null)} onEdit={openStopEdit} onDelete={deleteStop} />
+            <StopEditDialog open={editStopId !== undefined} stop={editStop} bias={bias} currency={trip.currency} candidates={trip.candidates ?? []} onClose={() => setEditStopId(undefined)} onSave={saveStop} />
             <FoodEditDialog
                 open={editFoodId !== undefined}
                 food={editFood}
@@ -619,7 +658,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
             />
             <TripInfoDialog
                 open={infoOpen}
-                info={{ title: trip.title, companion: trip.companion, tagline: trip.tagline, highlight: trip.highlight, highlightSub: trip.highlightSub, currency: trip.currency, notes: trip.notes }}
+                info={{ title: trip.title, companion: trip.companion, tagline: trip.tagline, highlight: trip.highlight, highlightSub: trip.highlightSub, currency: trip.currency, notes: trip.notes, timeZone: trip.timeZone }}
                 onClose={() => setInfoOpen(false)}
                 onSave={saveInfo}
             />
@@ -672,6 +711,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
                         <TriangleAlert className="icon mr-0.5" />충돌
                     </button>
                 )}
+                <button type="button" className={PHONE_ICON_BUTTON} onClick={() => setCorrectionOpen(true)} aria-label="전체 동선 좌표 보정" title="전체 동선 좌표 보정"><MapPin className="size-5" /></button>
                 <button type="button" className={PHONE_ICON_BUTTON} onClick={() => setStorageOpen(true)} aria-label="저장·백업" title={saveStatus}><Cloud className="size-5" /></button>
                 <button type="button" className={PHONE_ICON_BUTTON} onClick={onOpenSettings} aria-label="설정"><Settings className="size-5" /></button>
             </header>

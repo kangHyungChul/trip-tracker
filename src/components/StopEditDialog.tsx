@@ -13,7 +13,9 @@ import { Modal, ModalFooter, ModalHead } from './Modal';
 import { PlaceLocator } from './PlaceLocator';
 import { stopIconName } from './StopIcon';
 import { PlaceIconPicker } from './PlaceIconPicker';
-import type { CostUnit, Stop, TravelMode } from '../types';
+import { BusinessHoursFields } from './BusinessHoursFields';
+import { transportFields } from '../lib/planning';
+import type { CostUnit, Food, Stop, TravelMode } from '../types';
 
 interface StopEditDialogProps {
     open: boolean;
@@ -23,6 +25,7 @@ interface StopEditDialogProps {
     bias?: LatLng | null;
     /** 여행 통화 코드 (금액 입력칸 라벨에 표시) */
     currency: string;
+    candidates: Food[];
     onClose: () => void;
     /** 저장 요청. id 가 없으면 새 장소입니다. 검증에 성공하면 부모가 모달을 닫습니다. */
     onSave: (stop: Omit<Stop, 'id'> & { id?: string }) => void;
@@ -61,7 +64,7 @@ export function StopEditDialog(props: StopEditDialogProps) {
     );
 }
 
-function EditForm({ stop, bias, currency, onClose, onSave }: StopEditDialogProps) {
+function EditForm({ stop, bias, currency, candidates, onClose, onSave }: StopEditDialogProps) {
     // useState 초기화 함수: 처음 열렸을 때 한 번만 장소 데이터를 폼 상태로 복사합니다.
     const [draft, setDraft] = useState<Draft>(() => toDraft(stop));
     const [error, setError] = useState('');
@@ -165,9 +168,36 @@ function EditForm({ stop, bias, currency, onClose, onSave }: StopEditDialogProps
                         <select value={draft.mode} onChange={event => set('mode', event.target.value as TravelMode)}>
                             <option value="driving">자동차</option>
                             <option value="walking">도보</option>
+                            <option value="transit">대중교통</option>
                         </select>
                     </Field>
                 </Row2>
+                <details className="mb-4">
+                    <summary className="mb-2 cursor-pointer text-sm font-semibold">이전 장소에서 오는 교통 정보</summary>
+                    {Object.entries(transportFields).map(([key, label]) => {
+                        const field = key as keyof typeof transportFields;
+                        return <Field key={key} label={label}><input maxLength={3000} value={draft.transport?.[field] ?? ''} onChange={event => set('transport', { ...draft.transport, [field]: event.target.value })} /></Field>;
+                    })}
+                </details>
+                <details className="mb-4">
+                    <summary className="mb-2 cursor-pointer text-sm font-semibold">연결할 장소 후보 · {draft.candidateIds?.length ?? 0}개</summary>
+                    <div className="max-h-44 overflow-auto rounded-lg border border-line p-2">
+                        {candidates.length ? candidates.map(place => (
+                            <label key={place.id} className="flex items-center gap-2 py-1 text-sm">
+                                <input type="checkbox" checked={draft.candidateIds?.includes(place.id) ?? false} onChange={event => {
+                                    const ids = draft.candidateIds ?? [];
+                                    const checked = event.target.checked;
+                                    setDraft(previous => ({
+                                        ...previous,
+                                        candidateIds: checked ? [...ids, place.id] : ids.filter(id => id !== place.id),
+                                        selectedCandidateId: !checked && previous.selectedCandidateId === place.id ? undefined : previous.selectedCandidateId,
+                                    }));
+                                }} />{place.name}
+                            </label>
+                        )) : <Hint>장소 후보 탭에서 후보를 먼저 추가하세요.</Hint>}
+                    </div>
+                </details>
+                <BusinessHoursFields value={draft.businessHours} onChange={value => set('businessHours', value)} />
                 <Field label="비용 설명"><input {...text('fee')} /></Field>
                 <Row2>
                     <Field label={`합계에 더할 기본금액 (${unitLabel})`}><input min="0" {...number('amount')} /></Field>

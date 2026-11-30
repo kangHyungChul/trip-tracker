@@ -1,6 +1,7 @@
 // 날짜에 속하지 않는 장소 후보 추가·편집 모달.
 // 위치는 구글지도 URL 또는 장소 이름으로 가져옵니다.
 
+import { BusinessHoursFields } from './BusinessHoursFields';
 import { useState, type FormEvent } from 'react';
 import { DEFAULT_CANDIDATE_COLOR } from '../lib/iconColors';
 import { blankFood, clone } from '../lib/trip';
@@ -79,6 +80,7 @@ function FoodForm({ food, bias, onClose, onSave, onDelete }: FoodEditDialogProps
                 <Field label="선정 이유·스타일"><input {...text('kind')} /></Field>
                 <Field label="영업시간·휴무"><input {...text('hours')} /></Field>
                 <Field label="주차 안내"><input {...text('parking')} /></Field>
+                <BusinessHoursFields value={draft.businessHours} onChange={value => set('businessHours', value)} />
                 <Field label="출처 URL"><input type="url" {...text('source')} /></Field>
                 <Hint>후보는 여행 전체에서 공유하며 날짜에 속하지 않습니다. 방문을 정하면 ‘일정에 추가’에서 날짜와 순서를 선택하세요.</Hint>
             </div>

@@ -6,6 +6,7 @@ import { iconColor, isIconColor } from './iconColors';
 import { inferStopIcon, isStopIcon, STOP_ICON_LABELS } from './stopIcons';
 import { CURRENCY_PATTERN, DEFAULT_CURRENCY, LEGACY_CURRENCY } from './currency';
 import { isValidISODate, isValidTime, parseISODate, splitTimeText } from './datetime';
+import { businessFields, transportFields } from './planning';
 import type { CostUnit, Day, Food, FoodCategory, Stop, TravelMode, Trip } from '../types';
 
 /** 날짜 개수 상한 (너무 큰 파일·실수 입력 방지) */
@@ -84,6 +85,7 @@ function validateFood(value: unknown, ids: Set<string>): Food {
         menu: str(value.menu, 10000, message),
         budget: str(value.budget, 10000, message),
         kind: str(value.kind, 10000, message),
+        businessHours: optionalTextFields(value.businessHours, Object.keys(businessFields) as (keyof typeof businessFields)[]),
         hours: str(value.hours, 10000, message),
         parking: str(value.parking, 10000, message),
         source: str(value.source, 10000, message),
@@ -91,6 +93,19 @@ function validateFood(value: unknown, ids: Set<string>): Food {
 }
 
 /** 장소 1개 검증. ids 는 여행 전체 장소·맛집 ID 중복을 막기 위한 집합입니다. */
+function validateCandidateIds(value: unknown, message: string): string[] {
+    if (!Array.isArray(value) || value.length > 3000) throw new Error(message);
+    return [...new Set(value.map(id => str(id, 200, message)))];
+}
+
+function optionalTextFields<K extends string>(value: unknown, keys: readonly K[]): Partial<Record<K, string>> | undefined {
+    if (value === undefined) return undefined;
+    const message = '교통 또는 영업 정보 형식을 확인하세요.';
+    if (!isObject(value)) throw new Error(message);
+    const entries = keys.flatMap(key => value[key] === undefined ? [] : [[key, str(value[key], 3000, message)]]);
+    return Object.fromEntries(entries);
+}
+
 function validateStop(value: unknown, ids: Set<string>): Stop {
     const message = '장소 데이터 형식을 확인하세요.';
     if (!isObject(value)) throw new Error(message);
@@ -109,7 +124,7 @@ function validateStop(value: unknown, ids: Set<string>): Stop {
     const amount = num(value.amount, 0, 10_000_000, amountMessage);
     const extraAmount = num(value.extraAmount, 0, 10_000_000, amountMessage);
     if (value.unit !== 'adult' && value.unit !== 'vehicle') throw new Error(amountMessage);
-    if (value.mode !== 'driving' && value.mode !== 'walking') throw new Error(message);
+    if (value.mode !== 'driving' && value.mode !== 'walking' && value.mode !== 'transit') throw new Error(message);
     if (value.icon !== undefined && !isStopIcon(value.icon)) throw new Error('지도 아이콘 종류를 확인하세요.');
     if (value.iconColor !== undefined && !isIconColor(value.iconColor)) throw new Error('아이콘 색상을 확인해 주세요.');
     let arrival: Stop['arrival'];
@@ -141,6 +156,10 @@ function validateStop(value: unknown, ids: Set<string>): Stop {
         iconColor: iconColor(value.iconColor as string | undefined),
         ...(arrival ? { arrival } : {}),
         ...(value.sourceCandidateId !== undefined ? { sourceCandidateId: str(value.sourceCandidateId, 200, message) } : {}),
+        candidateIds: value.candidateIds === undefined ? undefined : validateCandidateIds(value.candidateIds, message),
+        selectedCandidateId: value.selectedCandidateId === undefined ? undefined : str(value.selectedCandidateId, 200, message),
+        transport: optionalTextFields(value.transport, Object.keys(transportFields) as (keyof typeof transportFields)[]),
+        businessHours: optionalTextFields(value.businessHours, Object.keys(businessFields) as (keyof typeof businessFields)[]),
         mode: value.mode as TravelMode,
         // 체크 여부는 누락돼도 false 로 보정합니다.
         done: !!value.done,
@@ -213,6 +232,11 @@ export function validateTrip(value: unknown): Trip {
     if (trip.candidates.length > 3000) throw new Error('장소 후보는 여행당 최대 3000개입니다.');
     trip.days = trip.days.map(day => ({ ...day, foods: [] }));
     // 선택 필드는 문자열일 때만 유지합니다.
+    if (value.timeZone !== undefined) {
+        const timeZone = str(value.timeZone, 100, '현지 시간대를 확인하세요.');
+        if (timeZone) new Intl.DateTimeFormat('en', { timeZone });
+        trip.timeZone = timeZone || undefined;
+    }
     if (typeof value.checkedAt === 'string') trip.checkedAt = value.checkedAt.slice(0, 50);
     if (typeof value.updatedAt === 'string') trip.updatedAt = value.updatedAt.slice(0, 50);
     return trip;

@@ -35,13 +35,13 @@ export function buildRouteBatches(stops: RouteStop[]): RouteBatch[] {
     for (let start = 0; start < stops.length - 1;) {
         const mode = stops[start + 1].mode;
         let end = start + 1;
-        while (end < stops.length - 1 && end - start < 11 && stops[end + 1].mode === mode) end++;
+        while (mode !== 'transit' && end < stops.length - 1 && end - start < 11 && stops[end + 1].mode === mode) end++;
         batches.push({ start, end, mode, request: {
             origin: point(stops[start]), destination: point(stops[end]),
-            intermediates: stops.slice(start + 1, end).map(s => ({ location: point(s) })),
-            travelMode: mode === 'walking' ? 'WALKING' : 'DRIVING',
+            ...(mode === 'transit' ? {} : { intermediates: stops.slice(start + 1, end).map(s => ({ location: point(s) })), optimizeWaypointOrder: false }),
+            travelMode: mode === 'transit' ? 'TRANSIT' : mode === 'walking' ? 'WALKING' : 'DRIVING',
             ...(mode === 'driving' ? { routingPreference: 'TRAFFIC_UNAWARE' as const } : {}),
-            optimizeWaypointOrder: false, computeAlternativeRoutes: false,
+            computeAlternativeRoutes: false,
             // Maps JavaScript 라이브러리의 Route 속성명을 사용합니다 (REST 필드 마스크와 구분).
             fields: ['path', 'legs', 'warnings'], language: 'ko',
         } });

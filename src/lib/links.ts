@@ -21,11 +21,10 @@ export function safeURL(value: string): string {
  * 구글지도 Maps URLs 규격 링크를 만듭니다. (유료 API 키 불필요)
  * @param query 검색어 또는 목적지
  * @param nav true 면 길찾기(dir), false 면 장소 검색(search)
- * @param mode 길찾기 이동수단. walking 외에는 모두 driving 으로 처리합니다.
+ * @param mode 길찾기 이동수단.
  */
 export function gmaps(query: string, nav = false, mode: TravelMode = 'driving'): string {
     const q = encodeURIComponent(query);
     if (!nav) return `https://www.google.com/maps/search/?api=1&query=${q}`;
-    const travelmode = mode === 'walking' ? 'walking' : 'driving';
-    return `https://www.google.com/maps/dir/?api=1&destination=${q}&travelmode=${travelmode}`;
+    return `https://www.google.com/maps/dir/?api=1&destination=${q}&travelmode=${mode}`;
 }

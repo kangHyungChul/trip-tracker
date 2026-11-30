@@ -25,6 +25,7 @@ export interface Food {
     menu: string;             // 대표 메뉴
     budget: string;           // 예상 예산 (자유 문구)
     kind: string;             // 선정 이유·스타일
+    businessHours?: BusinessHours;
     hours: string;            // 영업시간·휴무
     parking: string;          // 주차 안내
     source: string;           // 출처 URL
@@ -33,7 +34,10 @@ export interface Food {
 /** 비용 단위: adult = 1인당(인원수 곱함), vehicle = 차량·전체 1회 금액 */
 export type CostUnit = 'adult' | 'vehicle';
 /** 구글지도 길찾기 이동수단 */
-export type TravelMode = 'driving' | 'walking';
+export type TravelMode = 'driving' | 'walking' | 'transit';
+
+export type Transport = Partial<Record<'service' | 'line' | 'board' | 'alight' | 'duration' | 'fare' | 'alternative', string>>;
+export type BusinessHours = Partial<Record<'open' | 'close' | 'lastOrder' | 'closedWeekdays' | 'exceptions' | 'checkedAt' | 'source', string>>;
 
 export interface ArrivalPoint {
     type: 'parking' | 'entrance';
@@ -65,6 +69,10 @@ export interface Stop {
     icon?: StopIcon;       // 지도 아이콘. 이전 백업은 종류에 따라 기본값 지정
     iconColor?: string;
     arrival?: ArrivalPoint; // 실제 경로 도착점 (장소 원래 좌표는 유지)
+    candidateIds?: string[];
+    selectedCandidateId?: string;
+    transport?: Transport;
+    businessHours?: BusinessHours;
     sourceCandidateId?: string; // 일정에 추가한 원본 후보 ID
     mode: TravelMode;     // 길찾기 이동수단
     done: boolean;        // 방문 완료 체크
@@ -89,6 +97,7 @@ export interface Day {
 /** 여행 전체 (저장 단위) */
 export interface Trip {
     version: 3;
+    timeZone?: string;
     id: string;           // 여행 ID (영문·숫자·-·_). 기기 저장 키와 클라우드 trip_key 로 사용
     title: string;        // 여행 제목
     companion: string;    // 동행 문구 (예: "부모님과 둘이") — 날짜 범위 옆에 표시

@@ -50,7 +50,7 @@ export function CandidateScheduleDialog({ candidate, days, initialDayId, onClose
                 </label>
                 <label className="field">시작 시각 (선택)<TimeInput value={start} onChange={setStart} /></label>
                 <label className="field">이전 장소 → 이 장소 이동수단
-                    <select value={mode} onChange={event => setMode(event.target.value as TravelMode)}><option value="driving">자동차</option><option value="walking">도보</option></select>
+                    <select value={mode} onChange={event => setMode(event.target.value as TravelMode)}><option value="driving">자동차</option><option value="walking">도보</option><option value="transit">대중교통</option></select>
                 </label>
                 {!position && <PlaceLocator lat={null} lng={null} onFound={setPosition} label="후보의 지도 위치 지정" />}
                 <p className="text-[11px] text-muted">후보는 보관함에 유지됩니다. 일정에 추가한 뒤 시간·도착 지점·비용은 일정 편집에서 조정할 수 있습니다.</p>

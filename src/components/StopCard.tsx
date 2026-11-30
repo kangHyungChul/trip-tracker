@@ -9,7 +9,10 @@ import { stopIconName } from './StopIcon';
 import { arrivalLabel, stopDestination } from '../lib/itinerary';
 import { PlaceMarker } from './PlaceMarker';
 
+import type { ReactNode } from 'react';
+
 interface StopCardProps {
+    extras?: ReactNode;
     stop: Stop;
     /** 지도와 같은 방문 순번 (검색으로 걸러져도 원래 순번 유지) */
     number: number;
@@ -21,7 +24,7 @@ interface StopCardProps {
     onEdit: (id: string) => void;
 }
 
-export function StopCard({ stop, number, selected, onFocus, onToggleDone, onDetail, onEdit }: StopCardProps) {
+export function StopCard({ stop, number, selected, onFocus, onToggleDone, onDetail, onEdit, extras }: StopCardProps) {
     return (
         <article
             // id 는 지도 핀 클릭 시 이 카드로 스크롤하기 위해 사용합니다.
@@ -83,6 +86,7 @@ export function StopCard({ stop, number, selected, onFocus, onToggleDone, onDeta
                 </button>
             </div>
             </div>
+            {extras}
         </article>
     );
 }
