@@ -5,10 +5,9 @@ import { gmaps } from '../lib/links';
 import { ExternalLink, Fact } from './common';
 import { isInteractiveTarget } from '../lib/dom';
 import type { Stop } from '../types';
-import { stopIconName } from './StopIcon';
+import { StopIcon, stopIconName } from './StopIcon';
+import { iconMarkerStyle, DEFAULT_CANDIDATE_COLOR } from '../lib/iconColors';
 import { arrivalLabel, stopDestination } from '../lib/itinerary';
-import { PlaceMarker } from './PlaceMarker';
-
 import type { ReactNode } from 'react';
 
 interface StopCardProps {
@@ -39,7 +38,7 @@ export function StopCard({ stop, number, selected, onFocus, onToggleDone, onDeta
                 stop.done ? 'opacity-[0.66]' : '',
             ].join(' ')}
         >
-            <div className="flex items-start gap-[11px]">
+            <div className="flex items-start gap-2.5">
                 <button
                     type="button"
                     onClick={() => onFocus(stop.id)}
@@ -56,9 +55,11 @@ export function StopCard({ stop, number, selected, onFocus, onToggleDone, onDeta
                         <span>{stop.duration}</span>
                         <span className="rounded-md bg-bg px-1.5 py-px text-[10px] text-muted">{stop.kind}</span>
                     </div>
-                    <h3 className={`m-0 text-[16px] leading-[1.5] font-semibold tracking-[-0.4px] ${stop.done ? 'line-through' : ''}`}>
-                        <span className="mr-1.5 inline-flex align-middle"><PlaceMarker icon={stopIconName(stop)} color={stop.iconColor} /></span>
-                        {stop.title}
+                    <h3 className="m-0 flex items-start gap-2 text-[16px] leading-snug font-semibold tracking-[-0.3px]">
+                        <span className="grid size-5 shrink-0 place-items-center rounded-md" style={iconMarkerStyle(stop.iconColor ?? DEFAULT_CANDIDATE_COLOR)}>
+                            <StopIcon name={stopIconName(stop)} className="size-3.5" />
+                        </span>
+                        <span className={stop.done ? 'line-through' : undefined}>{stop.title}</span>
                     </h3>
                 </div>
                 <input
@@ -70,23 +71,19 @@ export function StopCard({ stop, number, selected, onFocus, onToggleDone, onDeta
                 />
             </div>
             <div className="itinerary-stop-content">
-            {stop.note && <p className="mt-2 mb-3 text-[12px] leading-[1.7] whitespace-pre-wrap text-muted">{stop.note}</p>}
-            <div className="mt-2 grid gap-1.5 text-[12px]">
-                {stop.arrival && <Fact label="도착">{arrivalLabel(stop.arrival)}</Fact>}
-                <Fact label="비용">{stop.fee}</Fact>
-                <Fact label="주차">{stop.parking}</Fact>
+                {stop.note && <p className="mt-1.5 text-xs leading-relaxed whitespace-pre-wrap text-muted">{stop.note}</p>}
+                {(stop.arrival || stop.fee || stop.parking) && <div className="mt-2 grid gap-1 text-xs">
+                    {stop.arrival && <Fact label="도착">{arrivalLabel(stop.arrival)}</Fact>}
+                    {stop.fee && <Fact label="비용">{stop.fee}</Fact>}
+                    {stop.parking && <Fact label="주차">{stop.parking}</Fact>}
+                </div>}
+                {extras}
+                <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 print:hidden">
+                    <ExternalLink href={gmaps(stopDestination(stop), true, stop.mode)} className="navlink">길찾기</ExternalLink>
+                    <button type="button" onClick={() => onDetail(stop.id)} className="min-h-8 px-1 text-xs font-semibold text-ink">자세히</button>
+                    <button type="button" onClick={() => onEdit(stop.id)} className="ml-auto min-h-8 px-1 text-xs text-muted">편집</button>
+                </div>
             </div>
-            <div className="mt-3.5 flex flex-wrap items-center gap-[7px] max-phone:gap-1.5 print:hidden">
-                <ExternalLink href={gmaps(stopDestination(stop), true, stop.mode)} className="navlink">길찾기</ExternalLink>
-                <button type="button" onClick={() => onDetail(stop.id)} className="rounded-[7px] border border-line px-2.5 py-1.5 text-[11px]">
-                    자세히
-                </button>
-                <button type="button" onClick={() => onEdit(stop.id)} className="ml-auto px-[3px] py-1.5 text-[11px] text-muted">
-                    편집
-                </button>
-            </div>
-            </div>
-            {extras}
         </article>
     );
 }

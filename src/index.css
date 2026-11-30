@@ -168,7 +168,7 @@
     .itinerary-stop {
         position: relative;
         margin-left: 0;
-        padding: 18px 12px;
+        padding: 12px;
         border-bottom: 1px solid var(--color-line);
     }
     .itinerary-stop-selected {
@@ -180,14 +180,14 @@
         content: '';
         position: absolute;
         left: 27px;
-        top: 51px;
+        top: 45px;
         bottom: 0;
         width: 1px;
         background: var(--color-line);
         pointer-events: none;
     }
     .itinerary-stop:last-child::before { display: none; }
-    .itinerary-stop-content { position: relative; margin-left: 41px; }
+    .itinerary-stop-content { position: relative; margin-left: 40px; }
     /* 지도 번호 핀 (Google 지도 AdvancedMarker 안의 HTML) */
     .pin, .food-badge {
         display: grid;

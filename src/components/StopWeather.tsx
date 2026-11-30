@@ -1,3 +1,4 @@
+import { ChevronDown, CloudSun } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Stop } from '../types';
 import { localDateTime } from '../lib/planning';
@@ -32,8 +33,11 @@ function forecast(lat: number, lng: number, date: string) {
 
 export function StopWeather({ stop, date, timeZone }: { stop: Stop; date: string; timeZone?: string }) {
     const [open, setOpen] = useState(false);
-    return <details className="mt-2 text-xs" onToggle={event => setOpen(event.currentTarget.open)}>
-        <summary className="cursor-pointer font-semibold">장소별 날씨</summary>
+    return <details className="group/weather text-xs" onToggle={event => setOpen(event.currentTarget.open)}>
+        <summary className="inline-flex min-h-7 cursor-pointer list-none items-center gap-1.5 rounded-md text-muted [&::-webkit-details-marker]:hidden">
+            <CloudSun aria-hidden="true" className="size-3.5" />장소별 날씨
+            <ChevronDown aria-hidden="true" className="size-3 group-open/weather:rotate-180" />
+        </summary>
         {open && <Forecast key={[stop.lat, stop.lng, stop.start, date, timeZone].join('/')} stop={stop} date={date} timeZone={timeZone} />}
     </details>;
 }
