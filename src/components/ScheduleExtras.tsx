@@ -1,4 +1,4 @@
-import { ArrowDown } from 'lucide-react';
+import { ArrowDown, BusFront, CarFront, Footprints } from 'lucide-react';
 import { stopPosition } from '../lib/itinerary';
 import { businessStatus, modeLabels } from '../lib/planning';
 import type { Food, Stop } from '../types';
@@ -9,17 +9,24 @@ export function VehicleLeg({ origin, destination }: { origin: Stop; destination:
     const route = destination.transport;
     const point = (stop: Stop) => { const { lat, lng } = stopPosition(stop); return `${lat},${lng}`; };
     const params = new URLSearchParams({ api: '1', origin: point(origin), destination: point(destination), travelmode: destination.mode });
-    return <div className="flex items-start gap-2.5 px-3 py-1.5 text-xs text-muted">
-        <span className="grid h-6 w-[30px] shrink-0 place-items-center"><ArrowDown aria-hidden="true" className="size-3.5" /></span>
-        <div className="min-w-0 flex-1">
-            <div className="flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="font-medium">{[route?.service || modeLabels[destination.mode], route?.line, route?.duration, route?.fare].filter(Boolean).join(' · ')}</span>
-                <ExternalLink href={`https://www.google.com/maps/dir/?${params}`} className="whitespace-nowrap font-medium text-green">구간 길찾기</ExternalLink>
-            </div>
-            {(route?.board || route?.alight) && <p>{route.board || '승차 지점 미정'} → {route.alight || '하차 지점 미정'}</p>}
-            {route?.alternative && <p>{route.alternative}</p>}
+    const ModeIcon = destination.mode === 'walking' ? Footprints : destination.mode === 'transit' ? BusFront : CarFront;
+    return <aside aria-label="구간 이동" className="itinerary-leg grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-xl border bg-[#eaf5f5] p-2.5 text-xs text-[#244b51]">
+        <span aria-hidden="true" className="grid size-8 place-items-center rounded-lg bg-[#14646c] text-white">
+            <ModeIcon className="size-4" />
+        </span>
+        <div className="min-w-0 wrap-anywhere">
+            <p className="flex items-center gap-1 text-[10px] font-semibold leading-tight text-[#315e64]">
+                <ArrowDown aria-hidden="true" className="size-3" />구간 이동
+            </p>
+            <p className="mt-0.5 text-[13px] leading-snug font-bold text-[#154851]">{[route?.service || modeLabels[destination.mode], route?.duration].filter(Boolean).join(' · ')}</p>
         </div>
-    </div>;
+        <ExternalLink href={`https://www.google.com/maps/dir/?${params}`} className="inline-flex min-h-8 items-center gap-0.5 whitespace-nowrap rounded-lg border border-[#a8cecf] bg-white px-2 text-[11px] font-semibold text-[#154851] hover:bg-[#d9eeee]">구간 길찾기</ExternalLink>
+        {(route?.line || route?.fare || route?.board || route?.alight || route?.alternative) && <div className="col-start-2 col-end-4 mt-1 grid gap-0.5 wrap-anywhere">
+            {(route.line || route.fare) && <p>{[route.line, route.fare].filter(Boolean).join(' · ')}</p>}
+            {(route.board || route.alight) && <p>{route.board || '승차 지점 미정'} → {route.alight || '하차 지점 미정'}</p>}
+            {route.alternative && <p>{route.alternative}</p>}
+        </div>}
+    </aside>;
 }
 
 export function HoursSummary({ stop, date, compact = false }: { stop: Stop; date: string; compact?: boolean }) {

@@ -62,6 +62,14 @@ export async function searchPlace(text: string, bias?: LatLng | null): Promise<F
     };
 }
 
+export async function resolveLocationWithFallback(primary: string, fallback?: string, bias?: LatLng | null): Promise<FoundPlace | null> {
+    const first = primary.trim();
+    const second = fallback?.trim();
+    const locate = (query: string) => /^https?:\/\//i.test(query) ? resolveLocation(query, bias) : searchPlace(query, bias);
+    const found = first ? await locate(first) : null;
+    return found ?? (second && second !== first ? await locate(second) : null);
+}
+
 /**
  * 사용자가 입력한 구글지도 URL 또는 장소 이름으로 위치를 찾습니다.
  * 실패하면 사용자에게 보여줄 한국어 메시지로 Error 를 던집니다.

@@ -544,10 +544,10 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
                         </button>
                     ))}
                 </div>
-                <div className="flex min-w-0 items-center gap-1.5">
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                     {/* 순서 편집 중에는 검색으로 일부만 보이면 순서가 헷갈리므로 검색칸을 숨깁니다. */}
                     {!reorder && (
-                        <label className="flex min-w-0 flex-1 items-center gap-2 rounded-[10px] border border-line bg-paper px-2.5 py-1">
+                        <label className="flex min-h-9 min-w-24 flex-1 items-center gap-2 rounded-[10px] border border-line bg-bg px-2.5">
                             {/* 돋보기 SVG 아이콘 (장식용) */}
                             <Search className="icon shrink-0 text-[12px] text-muted" />
                             <input
@@ -560,11 +560,11 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
                             />
                         </label>
                     )}
-                    {view === 'route' && <button type="button" className="btn btn-mini shrink-0" onClick={() => setLiveOpen(true)}><Clock className="icon" />지금 일정</button>}
+                    {view === 'route' && <button type="button" className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-[10px] border border-[#b9d7d9] bg-light px-2 text-xs font-semibold whitespace-nowrap text-[#154851] hover:bg-[#d9eeee]" onClick={() => setLiveOpen(true)}><Clock className="icon" />지금 일정</button>}
                     {view === 'route' && (
                         <button
                             type="button"
-                            className={`btn btn-mini shrink-0 whitespace-nowrap ${reorder ? 'bg-green text-white' : ''}`}
+                            className={`inline-flex min-h-9 shrink-0 items-center gap-1 rounded-[10px] border border-line px-2 text-xs font-semibold whitespace-nowrap ${reorder ? 'bg-green text-white' : 'bg-paper text-ink hover:bg-bg'}`}
                             onClick={toggleReorder}
                             disabled={!reorder && day.stops.length < 2}
                         >

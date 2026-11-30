@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { MapPin, MapPinOff } from 'lucide-react';
 import { gmaps } from '../lib/links';
-import { resolveLocation, type FoundPlace, type LatLng } from '../lib/placeLookup';
+import { resolveLocation, resolveLocationWithFallback, type FoundPlace, type LatLng } from '../lib/placeLookup';
 import { ExternalLink } from './common';
 
 interface PlaceLocatorProps {
@@ -17,9 +17,11 @@ interface PlaceLocatorProps {
     bias?: LatLng | null;
     /** 입력칸 라벨 */
     label?: string;
+    query?: string;
+    localQuery?: string;
 }
 
-export function PlaceLocator({ lat, lng, onFound, bias, label = '구글지도 URL 또는 장소 이름' }: PlaceLocatorProps) {
+export function PlaceLocator({ lat, lng, onFound, bias, query, localQuery, label = '구글지도 URL 또는 장소 이름' }: PlaceLocatorProps) {
     const [input, setInput] = useState('');
     const [busy, setBusy] = useState(false);
     // 결과 안내 문구와 성공/실패 여부
@@ -30,7 +32,11 @@ export function PlaceLocator({ lat, lng, onFound, bias, label = '구글지도 UR
         setBusy(true);
         setMessage(null);
         try {
-            const place = await resolveLocation(input, bias);
+            const search = input.trim() || query?.trim() || '';
+            const place = localQuery && search === query?.trim()
+                ? await resolveLocationWithFallback(search, localQuery, bias)
+                : await resolveLocation(search, bias);
+            if (!place) throw new Error('한글과 현지어 검색어로 장소를 찾지 못했습니다.');
             onFound(place);
             setMessage({ text: `위치를 가져왔습니다${place.name ? ` · ${place.name}` : ''}`, ok: true });
             setInput('');
@@ -50,7 +56,7 @@ export function PlaceLocator({ lat, lng, onFound, bias, label = '구글지도 UR
                     <input
                         className="mt-0 min-w-0 flex-1"
                         value={input}
-                        placeholder="https://maps.app.goo.gl/… 또는 가게 이름"
+                        placeholder={query || 'https://maps.app.goo.gl/… 또는 가게 이름'}
                         onChange={event => setInput(event.target.value)}
                         // 폼 안에서 Enter 를 누르면 저장이 아니라 위치 가져오기를 실행합니다.
                         onKeyDown={event => {
@@ -60,7 +66,7 @@ export function PlaceLocator({ lat, lng, onFound, bias, label = '구글지도 UR
                             }
                         }}
                     />
-                    <button type="button" className="btn btn-outline shrink-0" onClick={() => void locate()} disabled={busy || !input.trim()}>
+                    <button type="button" className="btn btn-outline shrink-0" onClick={() => void locate()} disabled={busy || !(input.trim() || query?.trim())}>
                         {busy ? '찾는 중…' : '위치 가져오기'}
                     </button>
                 </div>

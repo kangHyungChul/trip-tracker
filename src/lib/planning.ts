@@ -19,7 +19,7 @@ export function effectiveStop(stop: Stop, candidates: ReadonlyMap<string, Food>)
     const place = id && stop.candidateIds?.includes(id) ? candidates.get(id) : undefined;
     if (!place || place.lat === null || place.lng === null) return stop.selectedCandidateId ? { ...stop, selectedCandidateId: undefined } : stop;
     return {
-        ...stop, title: place.name, query: place.query, lat: place.lat, lng: place.lng, arrival: undefined,
+        ...stop, title: place.name, query: place.query, localQuery: place.localQuery, lat: place.lat, lng: place.lng, arrival: undefined,
         icon: place.category, iconColor: place.iconColor, parking: place.parking, parkingQuery: '',
         source: place.source, businessHours: place.businessHours,
         kind: place.kind || stop.kind,

@@ -19,6 +19,7 @@ export interface Food {
     id: string;               // 여행 전체에서 유일한 ID (장소 ID 와도 겹치지 않음)
     category: FoodCategory;   // 식당 / 카페
     name: string;             // 가게 이름
+    localQuery?: string;
     query: string;            // 구글지도 검색어·주소 (길찾기 목적지)
     lat: number | null;       // 지도 배지 위도 (아직 위치를 모르면 null → 지도에 표시 안 함)
     lng: number | null;       // 지도 배지 경도
@@ -53,6 +54,7 @@ export interface Stop {
     end: string;          // 종료 시각 "HH:mm" (없으면 빈 문자열)
     timeNote: string;     // 시간 메모 (예: "예상", "선택", "까지")
     title: string;        // 장소 이름
+    localQuery?: string;
     query: string;        // 구글지도 검색어 (길찾기 목적지)
     lat: number;          // 지도 핀 위도
     lng: number;          // 지도 핀 경도

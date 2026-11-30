@@ -45,6 +45,7 @@ export function StopDetailDialog({ stop, date, timeZone, checkedAt, onClose, onE
                         </div>
                         <div className="flex flex-wrap items-center gap-2.5">
                             <ExternalLink href={gmaps(stopDestination(stop), true, stop.mode)} className="navlink">구글지도 길찾기</ExternalLink>
+                            {stop.localQuery && <ExternalLink href={gmaps(stop.localQuery)}>현지어 검색</ExternalLink>}
                             {/* 주차장 검색어가 있을 때만 주차장 길찾기 제공 */}
                             {stop.parkingQuery && (
                                 <ExternalLink href={gmaps(stop.parkingQuery, true)} className="btn btn-outline">주차장 길찾기</ExternalLink>

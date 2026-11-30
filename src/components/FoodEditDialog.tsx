@@ -60,6 +60,8 @@ function FoodForm({ food, bias, onClose, onSave, onDelete }: FoodEditDialogProps
                     lat={draft.lat}
                     lng={draft.lng}
                     bias={bias}
+                    query={draft.query}
+                    localQuery={draft.localQuery}
                     onFound={place =>
                         setDraft(prev => ({
                             ...prev,
@@ -72,6 +74,7 @@ function FoodForm({ food, bias, onClose, onSave, onDelete }: FoodEditDialogProps
                 />
                 <Field label="장소 이름"><input required {...text('name')} /></Field>
                 <Field label="구글지도 검색어·주소 (길찾기 목적지)"><input required {...text('query')} /></Field>
+                <Field label="현지어 검색어 (우선 검색 결과가 없을 때)"><input value={draft.localQuery ?? ''} onChange={event => set('localQuery', event.target.value)} /></Field>
                 <PlaceIconPicker value={draft.category} onChange={value => set('category', value)} color={draft.iconColor ?? DEFAULT_CANDIDATE_COLOR} onColorChange={value => set('iconColor', value)} hint="후보 목록과 지도에 이 아이콘이 표시되며, 일정에 추가할 때도 이어집니다." />
                 <Row2>
                     <Field label="메뉴·주요 정보 (선택)"><input {...text('menu')} /></Field>

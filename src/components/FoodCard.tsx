@@ -73,6 +73,7 @@ export function FoodCard({ food, selected, onFocus, onEdit, onSchedule, schedule
                 {/* 자동차 길찾기와 도보 길찾기를 모두 제공합니다. (↗ 아이콘은 ExternalLink 가 붙임) */}
                 <ExternalLink href={gmaps(food.query, true)} className="navlink">길찾기</ExternalLink>
                 <ExternalLink href={gmaps(food.query, true, 'walking')}>도보</ExternalLink>
+                {food.localQuery && <ExternalLink href={gmaps(food.localQuery)}>현지어 검색</ExternalLink>}
                 <SourceLink url={food.source} label="정보 원문" />
             </div>
             </div>

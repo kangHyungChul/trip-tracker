@@ -25,7 +25,7 @@ export function scheduleCandidate(trip: Trip, input: ScheduleCandidateInput) {
     const anchor = input.afterStopId ? day.stops.findIndex(stop => stop.id === input.afterStopId) : -1;
     if (input.afterStopId && anchor < 0) throw new Error('삽입 기준 장소가 삭제되었습니다. 위치를 다시 선택해 주세요.');
     const stop: Stop = {
-        ...blankStop(), id: newId(), title: candidate.name, query: candidate.query,
+        ...blankStop(), id: newId(), title: candidate.name, query: candidate.query, localQuery: candidate.localQuery,
         ...input.position, icon: candidate.category, iconColor: candidate.iconColor, kind: STOP_ICON_LABELS[candidate.category],
         start: input.start, mode: input.mode, sourceCandidateId: candidate.id,
         fee: candidate.budget, parking: candidate.parking, businessHours: candidate.businessHours,

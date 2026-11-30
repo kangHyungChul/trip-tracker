@@ -124,6 +124,8 @@ function EditForm({ stop, bias, currency, candidates, onClose, onSave }: StopEdi
                     lat={toCoord(draft.lat)}
                     lng={toCoord(draft.lng)}
                     bias={bias}
+                    query={draft.query}
+                    localQuery={draft.localQuery}
                     onFound={place =>
                         setDraft(prev => ({
                             ...prev,
@@ -136,7 +138,8 @@ function EditForm({ stop, bias, currency, candidates, onClose, onSave }: StopEdi
                     }
                 />
                 <Field label="장소 이름"><input required {...text('title')} /></Field>
-                <Field label="구글지도 검색어·현지 주소 (길찾기 목적지)"><input required {...text('query')} /></Field>
+                <Field label="구글지도 검색어 (우선 검색어)"><input required {...text('query')} /></Field>
+                <Field label="현지어 검색어 (우선 검색 결과가 없을 때)"><input value={draft.localQuery ?? ''} onChange={event => set('localQuery', event.target.value)} /></Field>
                 <fieldset className="mb-4 rounded-lg border border-line p-3">
                     <legend className="px-1 text-[12px] font-bold">실제 도착 지점</legend>
                     <Field label="경로·길찾기 목적지">

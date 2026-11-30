@@ -3,7 +3,7 @@
 // 한 번 시도한 가게는 페이지를 새로고침하기 전까지 다시 시도하지 않습니다. (요금·반복 오류 방지)
 
 import { useEffect, useRef } from 'react';
-import { searchPlace } from '../lib/placeLookup';
+import { resolveLocationWithFallback } from '../lib/placeLookup';
 import type { Trip } from '../types';
 
 /** 이미 시도한 가게 (여행ID:맛집ID:검색어). 모듈 변수라 화면을 오가도 유지됩니다. */
@@ -30,7 +30,7 @@ export function useAutoLocateFoods(
         // 아직 조회하지 않은 위치 미정 후보만 대상으로 합니다.
         const pending = (trip.candidates ?? [])
                 .filter(food => food.lat === null)
-                .map(food => ({ food, key: `${trip.id}:${food.id}:${food.query}` }))
+                .map(food => ({ food, key: `${trip.id}:${food.id}:${food.query}:${food.localQuery ?? ''}` }))
                 .filter(item => !attempted.has(item.key));
         if (!pending.length) return;
         pending.forEach(item => attempted.add(item.key));
@@ -45,7 +45,7 @@ export function useAutoLocateFoods(
                     continue;
                 }
                 try {
-                    const place = await searchPlace(food.query);
+                    const place = await resolveLocationWithFallback(food.query, food.localQuery);
                     if (!mounted.current) {
                         attempted.delete(key);
                         continue;
@@ -58,7 +58,7 @@ export function useAutoLocateFoods(
                     // 그사이 사용자가 직접 위치를 지정했을 수 있으므로 여전히 null 인 경우에만 채웁니다.
                     update(current => ({
                         ...current,
-                        candidates: current.candidates?.map(item => (item.id === food.id && item.lat === null && item.query === food.query ? { ...item, lat: place.lat, lng: place.lng } : item)) ?? [],
+                        candidates: current.candidates?.map(item => (item.id === food.id && item.lat === null && item.query === food.query && item.localQuery === food.localQuery ? { ...item, lat: place.lat, lng: place.lng } : item)) ?? [],
                     }));
                 } catch (error) {
                     // API 미사용 설정·키 제한 같은 공통 오류는 반복해도 실패하므로 중단합니다.

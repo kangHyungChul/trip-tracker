@@ -80,6 +80,7 @@ function validateFood(value: unknown, ids: Set<string>): Food {
         iconColor: iconColor(value.iconColor as string | undefined),
         name,
         query,
+        ...(value.localQuery === undefined ? {} : { localQuery: str(value.localQuery, 10000, message) }),
         lat: hasCoords ? num(value.lat, -90, 90, coordMessage) : null,
         lng: hasCoords ? num(value.lng, -180, 180, coordMessage) : null,
         menu: str(value.menu, 10000, message),
@@ -140,6 +141,7 @@ function validateStop(value: unknown, ids: Set<string>): Stop {
         timeNote: str(value.timeNote, 200, message),
         title,
         query,
+        ...(value.localQuery === undefined ? {} : { localQuery: str(value.localQuery, 10000, message) }),
         lat,
         lng,
         duration: str(value.duration, 12000, message),
@@ -406,12 +408,12 @@ const includesTerm = (fields: string[], term: string): boolean => {
  * (URL·좌표 문자열까지 걸리지 않도록 JSON 전체 검색은 하지 않음)
  */
 export function foodMatches(food: Food, term: string): boolean {
-    return includesTerm([food.name, food.query, food.menu, food.budget, food.kind, food.hours, food.parking, STOP_ICON_LABELS[food.category]], term);
+    return includesTerm([food.name, food.query, food.localQuery ?? '', food.menu, food.budget, food.kind, food.hours, food.parking, STOP_ICON_LABELS[food.category]], term);
 }
 
 /** 장소 검색: 장소의 텍스트 필드만 검색합니다. (맛집은 별도 탭에서 검색) */
 export function stopMatches(stop: Stop, term: string): boolean {
-    return includesTerm([stop.start, stop.end, stop.timeNote, stop.title, stop.query, stop.kind, stop.duration, stop.fee, stop.parking, stop.note], term);
+    return includesTerm([stop.start, stop.end, stop.timeNote, stop.title, stop.query, stop.localQuery ?? '', stop.kind, stop.duration, stop.fee, stop.parking, stop.note], term);
 }
 
 // ───────────────────────── 새 항목 기본값 ─────────────────────────

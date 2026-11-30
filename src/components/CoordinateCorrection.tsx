@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { resolveLocation, type FoundPlace, type LatLng } from '../lib/placeLookup';
+import { resolveLocationWithFallback, type FoundPlace, type LatLng } from '../lib/placeLookup';
 import type { Trip } from '../types';
 import { ExternalLink } from './common';
 import { Modal, ModalFooter, ModalHead } from './Modal';
@@ -10,6 +10,7 @@ interface Target {
     type: 'stop' | 'arrival' | 'candidate';
     label: string;
     query: string;
+    localQuery?: string;
     lat: number | null;
     lng: number | null;
     bias?: LatLng;
@@ -19,7 +20,7 @@ export function coordinateTargets(trip: Trip): Target[] {
     const stops = trip.days.flatMap(day => day.stops.flatMap(stop => {
         const target: Target = {
             key: `stop:${stop.id}`, type: 'stop', label: `${day.date || day.title} · ${stop.title}`,
-            query: stop.query, lat: stop.lat, lng: stop.lng,
+            query: stop.query, localQuery: stop.localQuery, lat: stop.lat, lng: stop.lng,
             bias: stop.lat || stop.lng ? { lat: stop.lat, lng: stop.lng } : undefined,
         };
         if (!stop.arrival) return [target];
@@ -29,7 +30,7 @@ export function coordinateTargets(trip: Trip): Target[] {
     }));
     return [...stops, ...(trip.candidates ?? []).map(place => ({
         key: `candidate:${place.id}`, type: 'candidate' as const, label: `후보 · ${place.name}`,
-        query: place.query, lat: place.lat, lng: place.lng,
+        query: place.query, localQuery: place.localQuery, lat: place.lat, lng: place.lng,
         bias: place.lat === null || place.lng === null ? undefined : { lat: place.lat, lng: place.lng },
     }))];
 }
@@ -38,7 +39,7 @@ export function applyCoordinateChanges(trip: Trip, changes: { target: Target; po
     const latest = new Map(coordinateTargets(trip).map(target => [target.key, target]));
     const accepted = new Map(changes.flatMap(({ target, point }) => {
         const current = latest.get(target.key);
-        return current && current.query === target.query && current.lat === target.lat && current.lng === target.lng ? [[target.key, point] as const] : [];
+        return current && current.query === target.query && current.localQuery === target.localQuery && current.lat === target.lat && current.lng === target.lng ? [[target.key, point] as const] : [];
     }));
     return {
         applied: accepted.size,
@@ -56,9 +57,10 @@ export function applyCoordinateChanges(trip: Trip, changes: { target: Target; po
 type Result = FoundPlace | string;
 const display = (lat: number | null, lng: number | null) => lat === null || lng === null ? '좌표 없음' : `${lat}, ${lng}`;
 
-async function lookup(input: string, bias?: LatLng): Promise<FoundPlace> {
+async function lookup(input: string, fallback?: string, bias?: LatLng): Promise<FoundPlace> {
     const direct = input.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
-    const place = direct ? { lat: Number(direct[1]), lng: Number(direct[2]), name: '직접 입력', address: '' } : await resolveLocation(input, bias);
+    const place = direct ? { lat: Number(direct[1]), lng: Number(direct[2]), name: '직접 입력', address: '' } : await resolveLocationWithFallback(input, fallback, bias);
+    if (!place) throw new Error('장소를 찾지 못했습니다. 이름, 지도 URL 또는 좌표를 다시 입력하세요.');
     if (!Number.isFinite(place.lat) || !Number.isFinite(place.lng) || Math.abs(place.lat) > 90 || Math.abs(place.lng) > 180) throw new Error('좌표 범위를 확인하세요.');
     return place;
 }
@@ -91,10 +93,11 @@ export function CoordinateCorrection({ trip, onClose, onApply }: {
         for (const target of items) {
             if (running.current !== run) return;
             const input = (inputs[target.key] ?? target.query).trim();
-            const key = JSON.stringify([input, target.bias]);
+            const fallback = input === target.query ? target.localQuery : undefined;
+            const key = JSON.stringify([input, fallback, target.bias]);
             try {
                 if (!input) throw new Error('장소 이름, 지도 URL 또는 위도, 경도를 입력하세요.');
-                const request = requests.get(key) ?? lookup(input, target.bias);
+                const request = requests.get(key) ?? lookup(input, fallback, target.bias);
                 requests.set(key, request);
                 const result = await request;
                 if (running.current === run) setResults(previous => ({ ...previous, [target.key]: result }));
@@ -137,6 +140,7 @@ export function CoordinateCorrection({ trip, onClose, onApply }: {
                             }} />
                         <button type="button" className="btn btn-mini" disabled={busy} onClick={() => void search([target])}>조회</button>
                     </div>
+                    {target.localQuery && <p className="text-muted">현지어 검색어 {target.localQuery}</p>}
                     <p className="text-muted">기존 {display(target.lat, target.lng)}</p>
                     {typeof result === 'string' && <p className="text-danger">{result}</p>}
                     {found && <p><ExternalLink href={gmaps(display(found.lat, found.lng))}>{display(found.lat, found.lng)}</ExternalLink> · {changed ? [found.name, found.address].filter(Boolean).join(' · ') : '변경 없음'}</p>}
