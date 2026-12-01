@@ -6,12 +6,13 @@ import seed from '../data/seed.json';
 import { currencySymbol, formatMoney, isCurrencyCode, normalizeCurrency } from './currency';
 import { gmaps, safeURL } from './links';
 import { checkPublicKey, normalizeSupabaseURL } from './supabaseKey';
-import { clone, createTrip, dayCost, foodMatches, guessCategory, LEGACY_TRIP_ID, migrateV1, parseTrip, stopMatches, validateTrip } from './trip';
+import { toTripPayload } from './tripPayload';
+import { clone, createTrip, dayCost, candidateMatches, guessCategory, LEGACY_TRIP_ID, migrateV1, parseTrip, stopMatches, validateTrip } from './trip';
 import type { Trip } from '../types';
 import { STOP_ICON_LABELS } from './stopIcons';
 
 /** 테스트마다 원본을 건드리지 않도록 검증된 복사본을 만듭니다. */
-const freshSeed = (): Trip => validateTrip(clone(seed));
+const freshSeed = (): Trip => parseTrip(clone(seed));
 
 /** 예전 버전(v1·v2)의 장소 1개 (시간은 자유 문구, 식당은 장소 안에) */
 const legacyStop = (id: string, extra: Record<string, unknown> = {}) => ({
@@ -52,9 +53,13 @@ describe('예시 여행 시드 (version 3)', () => {
         expect(foods.every(food => food.lat !== null && food.lng !== null)).toBe(true);
         expect(foods.some(food => food.category === 'cafe')).toBe(true);
         // 같은 날 같은 검색어는 한 번만
-        expect(trip.days.every(day => day.foods.length === 0)).toBe(true);
+        expect(trip.days.every(day => !('foods' in day))).toBe(true);
         expect(foods.map(food => food.id)).toEqual(seed.days.flatMap(day => day.foods.map(food => food.id)));
         expect(validateTrip(trip)).toEqual(trip);
+        const payload = toTripPayload(trip);
+        expect(payload.version).toBe(3);
+        expect(payload.days.every(day => Array.isArray(day.foods) && day.foods.length === 0)).toBe(true);
+        expect(parseTrip(JSON.parse(JSON.stringify(payload)))).toEqual(trip);
     });
 
     it('요청한 핵심 장소와 시간 분해가 들어 있다', () => {
@@ -117,7 +122,7 @@ describe('validateTrip: 잘못된 데이터 거부', () => {
     it('날짜 0개(새 여행)부터 여러 날까지 허용한다', () => {
         expect(createTrip('새 여행').days).toHaveLength(0);
         const longer = freshSeed();
-        longer.days.push({ ...clone(longer.days[0]), id: 'day-extra', stops: [], foods: [] });
+        longer.days.push({ ...clone(longer.days[0]), id: 'day-extra', stops: [] });
         expect(validateTrip(longer).days).toHaveLength(5);
     });
 
@@ -248,14 +253,14 @@ describe('검색', () => {
     it('장소는 이름·메모로, 맛집은 이름·메뉴로 찾는다', () => {
         expect(stopMatches(stop, '센간엔')).toBe(true);
         expect(stopMatches(stop, '')).toBe(true);
-        expect(foodMatches(food, '시로쿠마')).toBe(true);
+        expect(candidateMatches(food, '시로쿠마')).toBe(true);
     });
 
     it('URL·좌표 문자열에는 걸리지 않는다', () => {
         expect(stopMatches(stop, 'https')).toBe(false);
         expect(stopMatches(stop, 'senganen.jp')).toBe(false);
         expect(stopMatches(stop, String(stop.lat))).toBe(false);
-        expect(foodMatches(food, 'https')).toBe(false);
+        expect(candidateMatches(food, 'https')).toBe(false);
     });
 });
 

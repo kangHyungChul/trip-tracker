@@ -2,6 +2,7 @@
 // 예전 버전에서 옮겨 온 데이터 중 예시 여행에 없던 가게(직접 추가했던 가게)가 대상입니다.
 // 한 번 시도한 가게는 페이지를 새로고침하기 전까지 다시 시도하지 않습니다. (요금·반복 오류 방지)
 
+import { errorMessage } from '../lib/errors';
 import { useEffect, useRef } from 'react';
 import { resolveLocationWithFallback } from '../lib/placeLookup';
 import type { Trip } from '../types';
@@ -9,7 +10,7 @@ import type { Trip } from '../types';
 /** 이미 시도한 가게 (여행ID:맛집ID:검색어). 모듈 변수라 화면을 오가도 유지됩니다. */
 const attempted = new Set<string>();
 
-export function useAutoLocateFoods(
+export function useAutoLocateCandidates(
     trip: Trip,
     update: (recipe: (current: Trip) => Trip) => void,
     ready: boolean,
@@ -62,7 +63,7 @@ export function useAutoLocateFoods(
                     }));
                 } catch (error) {
                     // API 미사용 설정·키 제한 같은 공통 오류는 반복해도 실패하므로 중단합니다.
-                    toast('후보 위치 자동 조회 실패: ' + (error instanceof Error ? error.message : String(error)));
+                    toast('후보 위치 자동 조회 실패: ' + (errorMessage(error)));
                     return;
                 }
             }

@@ -1,13 +1,16 @@
 // 여행 데이터의 검증·버전 변환·계산 로직.
 // UI와 분리된 순수 함수만 모아 두어 Vitest로 바로 테스트할 수 있습니다.
 
-import seed from '../data/seed.json';
+import { isRecord as isObject } from './tripPayload';
+import { migrateV1, migrateV2 } from './tripLegacy';
 import { iconColor, isIconColor } from './iconColors';
 import { inferStopIcon, isStopIcon, STOP_ICON_LABELS } from './stopIcons';
 import { CURRENCY_PATTERN, DEFAULT_CURRENCY, LEGACY_CURRENCY } from './currency';
-import { isValidISODate, isValidTime, parseISODate, splitTimeText } from './datetime';
+import { isValidISODate, isValidTime } from './datetime';
 import { businessFields, transportFields } from './planning';
-import type { CostUnit, Day, Food, FoodCategory, Stop, TravelMode, Trip } from '../types';
+import type { CostUnit, Day, Candidate, CandidateCategory, Stop, TravelMode, Trip } from '../types';
+
+export { guessCategory, LEGACY_TRIP_ID, migrateV1, migrateV2 } from './tripLegacy';
 
 /** 날짜 개수 상한 (너무 큰 파일·실수 입력 방지) */
 export const MAX_DAYS = 30;
@@ -15,8 +18,6 @@ export const MAX_DAYS = 30;
 export const MAX_STOPS_PER_DAY = 100;
 /** 하루 맛집·카페 개수 상한 */
 export const MAX_FOODS_PER_DAY = 100;
-/** 예전 버전(v1·v2) 데이터와 기본 예시 여행이 쓰는 여행 ID. 기존 클라우드 저장 키('kagoshima-2026')와 같아야 이어집니다. */
-export const LEGACY_TRIP_ID = 'kagoshima-2026';
 /** 여행 ID 형식: 클라우드 trip_key 로도 쓰이므로 schema.sql 의 검사와 같은 규칙 */
 export const TRIP_ID_PATTERN = /^[A-Za-z0-9_-]{1,100}$/;
 
@@ -35,10 +36,6 @@ export function newId(): string {
 }
 
 // ───────────────────────── 검증 도우미 ─────────────────────────
-
-/** 일반 객체(배열·null 제외)인지 확인하는 타입 가드 */
-const isObject = (value: unknown): value is Record<string, unknown> =>
-    typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** 문자열이고 길이 상한 이내인지 검사 후 반환. 실패 시 message 로 오류를 던집니다. */
 function str(value: unknown, max: number, message: string): string {
@@ -62,7 +59,7 @@ function uniqueId(value: unknown, ids: Set<string>, message: string): string {
 // ───────────────────────── 항목별 검증 ─────────────────────────
 
 /** 맛집·카페 1개 검증. 알 수 없는 키는 버리고 정해진 필드만 새 객체로 만듭니다. */
-function validateFood(value: unknown, ids: Set<string>): Food {
+function validateFood(value: unknown, ids: Set<string>): Candidate {
     const message = '장소 후보 항목 형식을 확인하세요.';
     if (!isObject(value)) throw new Error(message);
     const id = uniqueId(value.id, ids, '중복되거나 잘못된 후보 ID입니다.');
@@ -76,7 +73,7 @@ function validateFood(value: unknown, ids: Set<string>): Food {
     const hasCoords = value.lat !== null || value.lng !== null;
     return {
         id,
-        category: value.category as FoodCategory,
+        category: value.category as CandidateCategory,
         iconColor: iconColor(value.iconColor as string | undefined),
         name,
         query,
@@ -174,7 +171,6 @@ function validateDay(value: unknown, dayIds: Set<string>, itemIds: Set<string>):
     if (!isObject(value)) throw new Error(message);
     const id = uniqueId(value.id, dayIds, message);
     if (!Array.isArray(value.stops) || value.stops.length > MAX_STOPS_PER_DAY) throw new Error(message);
-    if (!Array.isArray(value.foods) || value.foods.length > MAX_FOODS_PER_DAY) throw new Error('맛집·카페 데이터 형식을 확인하세요.');
     const date = str(value.date, 10, message);
     if (!isValidISODate(date)) throw new Error('날짜는 YYYY-MM-DD 형식이어야 합니다.');
     return {
@@ -189,7 +185,6 @@ function validateDay(value: unknown, dayIds: Set<string>, itemIds: Set<string>):
         tight: !!value.tight,
         costNote: str(value.costNote, 1000, message),
         stops: value.stops.map(stop => validateStop(stop, itemIds)),
-        foods: value.foods.map(food => validateFood(food, itemIds)),
     };
 }
 
@@ -229,10 +224,8 @@ export function validateTrip(value: unknown): Trip {
         days: value.days.map(day => validateDay(day, dayIds, itemIds)),
     };
     if (value.candidates !== undefined && (!Array.isArray(value.candidates) || value.candidates.length > 3000)) throw new Error('장소 후보 목록을 확인하세요.');
-    // 예전 날짜별 목록도 ID·정보를 보존해 여행 공통 후보함으로 한 번만 이동합니다.
-    trip.candidates = [...trip.days.flatMap(day => day.foods), ...((value.candidates ?? []) as unknown[]).map(item => validateFood(item, itemIds))];
+    trip.candidates = ((value.candidates ?? []) as unknown[]).map(item => validateFood(item, itemIds));
     if (trip.candidates.length > 3000) throw new Error('장소 후보는 여행당 최대 3000개입니다.');
-    trip.days = trip.days.map(day => ({ ...day, foods: [] }));
     // 선택 필드는 문자열일 때만 유지합니다.
     if (value.timeZone !== undefined) {
         const timeZone = str(value.timeZone, 100, '현지 시간대를 확인하세요.');
@@ -242,132 +235,6 @@ export function validateTrip(value: unknown): Trip {
     if (typeof value.checkedAt === 'string') trip.checkedAt = value.checkedAt.slice(0, 50);
     if (typeof value.updatedAt === 'string') trip.updatedAt = value.updatedAt.slice(0, 50);
     return trip;
-}
-
-// ───────────────────────── 버전 변환 ─────────────────────────
-
-/** version 1 앱에서 3일차(id 3)에만 하드코딩되어 있던 비용 안내 문구 */
-const V1_DAY3_COST_NOTE = '페리 차3~4m 기준·차4~5m은 왕복 ¥1,300 추가';
-/** version 1 앱에서 센간엔(id 'sengan')이 있는 날에 하드코딩으로 더하던 주차비 */
-const V1_SENGAN_PARKING = 500;
-
-/**
- * version 1 데이터를 version 2 형식으로 바꿉니다.
- * v1 앱의 하드코딩 동작을 그대로 데이터 필드로 옮겨서 화면 결과가 달라지지 않게 합니다.
- *  - 날짜 id 숫자 → 'day-숫자' 문자열
- *  - 3일차 → tight(빠듯함 강조) + costNote(페리 안내)
- *  - 'sengan' 장소 → extraAmount 500
- */
-export function migrateV1(value: Record<string, unknown>): Record<string, unknown> {
-    if (!Array.isArray(value.days)) throw new Error('이 앱의 여행 일정 백업 파일이 아닙니다.');
-    const days = value.days.map((day: unknown, index: number) => {
-        if (!isObject(day)) throw new Error('날짜 형식이 올바르지 않습니다.');
-        // v1 은 id 가 1,2,3,4 순번이었습니다. 숫자가 아니면 위치로 대신합니다.
-        const n = typeof day.id === 'number' ? day.id : index + 1;
-        const stops = Array.isArray(day.stops)
-            ? day.stops.map((stop: unknown) => (isObject(stop) ? { ...stop, extraAmount: stop.id === 'sengan' ? V1_SENGAN_PARKING : 0 } : stop))
-            : day.stops;
-        return { ...day, id: `day-${n}`, tight: n === 3, costNote: n === 3 ? V1_DAY3_COST_NOTE : '', stops };
-    });
-    // restaurantGroups 등 v1 시드에만 있던 부가 키는 validateTrip 단계에서 자연히 제거됩니다.
-    return { ...value, version: 2, days };
-}
-
-/** 예시 여행(seed)에 들어 있는 맛집 정보: 검색어 → 좌표·종류. 예전 데이터 변환 때 좌표를 채우는 데 씁니다. */
-type KnownFood = { lat: number | null; lng: number | null; category: FoodCategory };
-let knownFoods: Map<string, KnownFood> | null = null;
-function knownFood(query: string): KnownFood | undefined {
-    // 처음 필요할 때 한 번만 seed.json 을 훑어 표를 만듭니다. (seed 는 version 3 형식)
-    if (!knownFoods) {
-        knownFoods = new Map();
-        for (const day of (seed as { days: { foods: (KnownFood & { query: string })[] }[] }).days) {
-            for (const food of day.foods) knownFoods.set(food.query, { lat: food.lat, lng: food.lng, category: food.category });
-        }
-    }
-    return knownFoods.get(query);
-}
-
-/** 예시 데이터에 없는 맛집은 이름·메뉴·설명으로 카페 여부를 추측합니다. */
-export function guessCategory(food: { name?: unknown; kind?: unknown; menu?: unknown }): FoodCategory {
-    const text = [food.name, food.kind, food.menu].filter(item => typeof item === 'string').join(' ');
-    return /카페|커피|coffee|cafe|디저트|빙수|茶寮|喫茶|珈琲/i.test(text) ? 'cafe' : 'restaurant';
-}
-
-/** 날짜·시각 문자열에서 연도(4자리)를 찾습니다. */
-const yearOf = (value: unknown) => (typeof value === 'string' && /^(\d{4})-/.test(value) ? Number(value.slice(0, 4)) : null);
-
-/**
- * version 2 데이터를 version 3 형식으로 바꿉니다.
- *  - 여행 ID: 예전 클라우드 키와 같은 LEGACY_TRIP_ID
- *  - 소개 문구: 예전 화면에 고정돼 있던 문구를 그대로 데이터로 옮김
- *  - 날짜 "10.31" + 요일 "화 · 공휴일" → ISO 날짜 + dateNote("공휴일").
- *    연도는 정보 확인일(checkedAt) → 저장 시각(updatedAt) → 올해 순으로 정하고, 월이 줄어들면 다음 해로 넘깁니다.
- *  - 장소의 time 문구 → start/end/timeNote
- *  - 장소마다 들어 있던 food → 그날의 foods 목록 (같은 검색어는 한 번만), 좌표·종류는 예시 데이터에서 찾아 채움
- */
-export function migrateV2(value: Record<string, unknown>): Record<string, unknown> {
-    if (!Array.isArray(value.days)) throw new Error('이 앱의 여행 일정 백업 파일이 아닙니다.');
-    let year = yearOf(value.checkedAt) ?? yearOf(value.updatedAt) ?? new Date().getFullYear();
-    let previousMonth = 0;
-    const text = (item: unknown) => (typeof item === 'string' ? item : '');
-
-    const days = value.days.map((day: unknown) => {
-        if (!isObject(day)) throw new Error('날짜 형식이 올바르지 않습니다.');
-        const { weekday, stops: rawStops, ...rest } = day;
-
-        // ── 날짜 ──
-        let date = '';
-        // "화 · 공휴일" 에서 요일 뒤의 부가 설명만 메모로 남깁니다. (요일은 날짜로 자동 계산)
-        let dateNote = text(weekday).split('·').slice(1).join('·').trim();
-        const match = /^(\d{1,2})[./-](\d{1,2})$/.exec(text(day.date).trim());
-        if (match) {
-            const month = Number(match[1]);
-            if (previousMonth && month < previousMonth) year += 1; // 12월 → 1월처럼 해가 바뀌는 여행
-            previousMonth = month;
-            const iso = `${year}-${String(month).padStart(2, '0')}-${match[2].padStart(2, '0')}`;
-            if (parseISODate(iso)) date = iso;
-        }
-        // 날짜로 읽지 못한 경우 원래 문구를 메모에 그대로 보존합니다.
-        if (!date) dateNote = [text(day.date), text(weekday)].filter(Boolean).join(' ').trim().slice(0, 100);
-
-        // ── 장소·맛집 ──
-        const foods: Record<string, unknown>[] = [];
-        const seen = new Set<string>();
-        const stops = Array.isArray(rawStops)
-            ? rawStops.map((stop: unknown) => {
-                  if (!isObject(stop)) return stop; // 형식 오류는 validateTrip 에서 걸러집니다.
-                  const { time, food, ...stopRest } = stop;
-                  for (const item of Array.isArray(food) ? food : []) {
-                      if (!isObject(item) || typeof item.query !== 'string' || seen.has(item.query)) continue;
-                      seen.add(item.query);
-                      const known = knownFood(item.query);
-                      foods.push({
-                          ...item,
-                          id: `${text(day.id)}-food-${foods.length + 1}`,
-                          category: known?.category ?? guessCategory(item),
-                          lat: known?.lat ?? null,
-                          lng: known?.lng ?? null,
-                      });
-                  }
-                  const { start, end, note } = splitTimeText(text(time));
-                  return { ...stopRest, start, end, timeNote: note };
-              })
-            : rawStops;
-        return { ...rest, date, dateNote, stops, foods };
-    });
-
-    return {
-        ...value,
-        version: 3,
-        id: LEGACY_TRIP_ID,
-        // 예전 화면에 하드코딩돼 있던 소개 문구 (이제 여행 정보 편집에서 바꿀 수 있음)
-        companion: '부모님과 둘이',
-        tagline: '따뜻한 온천, 바다 너머 화산, 그리고 가을 축제.',
-        highlight: '전 일정 렌터카',
-        highlightSub: '실크인 2박 → 시로야마 1박',
-        currency: LEGACY_CURRENCY, // 예전 앱의 금액은 모두 엔화
-        days,
-    };
 }
 
 /**
@@ -380,6 +247,20 @@ export function parseTrip(value: unknown, options: { id?: string } = {}): Trip {
     if (isObject(data) && data.version === 1) data = migrateV1(data);
     if (isObject(data) && data.version === 2) data = migrateV2(data);
     if (options.id && isObject(data)) data = { ...data, id: options.id };
+    if (isObject(data) && data.version === 3 && Array.isArray(data.days)) {
+        const candidates: unknown[] = [];
+        const days = data.days.map((day: unknown) => {
+            if (!isObject(day)) return day;
+            const { foods, ...current } = day;
+            if (foods !== undefined) {
+                if (!Array.isArray(foods) || foods.length > MAX_FOODS_PER_DAY) throw new Error('맛집·카페 데이터 형식을 확인하세요.');
+                candidates.push(...foods);
+            }
+            return current;
+        });
+        if (data.candidates !== undefined && !Array.isArray(data.candidates)) throw new Error('장소 후보 목록을 확인하세요.');
+        data = { ...data, days, candidates: [...candidates, ...(data.candidates ?? [])] };
+    }
     return validateTrip(data);
 }
 
@@ -407,7 +288,7 @@ const includesTerm = (fields: string[], term: string): boolean => {
  * 맛집 검색: 사람이 읽는 텍스트 필드만 대상으로 합니다.
  * (URL·좌표 문자열까지 걸리지 않도록 JSON 전체 검색은 하지 않음)
  */
-export function foodMatches(food: Food, term: string): boolean {
+export function candidateMatches(food: Candidate, term: string): boolean {
     return includesTerm([food.name, food.query, food.localQuery ?? '', food.menu, food.budget, food.kind, food.hours, food.parking, STOP_ICON_LABELS[food.category]], term);
 }
 
@@ -429,13 +310,13 @@ export function blankStop(): Omit<Stop, 'id' | 'lat' | 'lng'> {
 }
 
 /** 맛집 추가 시 빈 값 (좌표는 위치를 가져오기 전까지 null) */
-export function blankFood(): Omit<Food, 'id'> {
+export function blankCandidate(): Omit<Candidate, 'id'> {
     return { category: 'sightseeing', name: '', query: '', lat: null, lng: null, menu: '', budget: '', kind: '', hours: '', parking: '', source: '' };
 }
 
 /** 날짜 추가 시 기본값 (id 는 저장할 때 부여) */
 export function blankDay(date = ''): Omit<Day, 'id'> {
-    return { date, dateNote: '', title: '새로운 하루', subtitle: '', hotel: '', pace: '', warning: '', tight: false, costNote: '', stops: [], foods: [] };
+    return { date, dateNote: '', title: '새로운 하루', subtitle: '', hotel: '', pace: '', warning: '', tight: false, costNote: '', stops: [] };
 }
 
 /** 이름만으로 새 여행 만들기 (날짜는 나중에 하나씩 추가) */

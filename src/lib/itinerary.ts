@@ -3,6 +3,19 @@ import { STOP_ICON_LABELS } from './stopIcons';
 import type { ArrivalPoint, Stop, TravelMode, Trip } from '../types';
 
 export const stopPosition = (stop: { lat: number; lng: number; arrival?: ArrivalPoint }) => ({ lat: stop.arrival?.lat ?? stop.lat, lng: stop.arrival?.lng ?? stop.lng });
+export function stopCoordinates(stop: Parameters<typeof stopPosition>[0]) {
+    const { lat, lng } = stopPosition(stop);
+    return `${lat},${lng}`;
+}
+
+export function currentCandidateId(stop: Pick<Stop, 'selectedCandidateId' | 'sourceCandidateId'>) {
+    return stop.selectedCandidateId ?? stop.sourceCandidateId;
+}
+
+export function isScheduledFrom(stops: readonly Stop[], candidateId: string) {
+    return stops.some(stop => stop.sourceCandidateId === candidateId);
+}
+
 export const stopDestination = (stop: Pick<Stop, 'lat' | 'lng' | 'arrival' | 'query' | 'selectedCandidateId'>) => stop.arrival ? `${stop.arrival.lat},${stop.arrival.lng}` : stop.selectedCandidateId ? `${stop.lat},${stop.lng}` : stop.query;
 export const arrivalLabel = (arrival: ArrivalPoint) => `${arrival.type === 'parking' ? '주차장' : '출입구'}${arrival.name ? ` · ${arrival.name}` : ''}`;
 
@@ -21,7 +34,7 @@ export function scheduleCandidate(trip: Trip, input: ScheduleCandidateInput) {
     const candidate = next.candidates?.find(item => item.id === input.candidateId);
     const day = next.days.find(item => item.id === input.dayId);
     if (!candidate || !day) throw new Error('후보 또는 날짜가 변경되었습니다. 다시 선택해 주세요.');
-    if (day.stops.some(stop => stop.sourceCandidateId === candidate.id)) throw new Error('이 날짜의 일정에 이미 추가한 후보입니다.');
+    if (isScheduledFrom(day.stops, candidate.id)) throw new Error('이 날짜의 일정에 이미 추가한 후보입니다.');
     const anchor = input.afterStopId ? day.stops.findIndex(stop => stop.id === input.afterStopId) : -1;
     if (input.afterStopId && anchor < 0) throw new Error('삽입 기준 장소가 삭제되었습니다. 위치를 다시 선택해 주세요.');
     const stop: Stop = {

@@ -1,10 +1,10 @@
 // 버튼으로 실행하는 비동기 작업 도우미.
 // 진행 중인 작업 이름을 기억해 버튼을 비활성화(중복 클릭 방지)하고, 오류는 토스트로 보여줍니다.
 
+import { errorMessage } from '../lib/errors';
 import { useCallback, useState } from 'react';
 import { useToast } from './useToast';
 
-const errorMessage = (error: unknown) => (error instanceof Error && error.message) || '요청에 실패했습니다.';
 
 export function useRunner() {
     const toast = useToast();
@@ -19,7 +19,7 @@ export function useRunner() {
             try {
                 await action();
             } catch (error) {
-                toast(errorMessage(error));
+                toast(errorMessage(error, '요청에 실패했습니다.'));
             } finally {
                 setPending(null);
             }

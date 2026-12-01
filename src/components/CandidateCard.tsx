@@ -3,14 +3,14 @@
 import { MapPinOff, Plus } from 'lucide-react';
 import { gmaps } from '../lib/links';
 import { ExternalLink, Fact, SourceLink } from './common';
-import type { Food } from '../types';
+import type { Candidate } from '../types';
 import { StopIcon } from './StopIcon';
 import { STOP_ICON_LABELS } from '../lib/stopIcons';
 import { DEFAULT_CANDIDATE_COLOR, iconMarkerStyle } from '../lib/iconColors';
 import { isInteractiveTarget } from '../lib/dom';
 
-interface FoodCardProps {
-    food: Food;
+interface CandidateCardProps {
+    food: Candidate;
     selected: boolean;
     /** 배지 버튼: 지도에서 해당 맛집으로 이동 */
     onFocus: (id: string) => void;
@@ -19,7 +19,7 @@ interface FoodCardProps {
     scheduled?: boolean;
 }
 
-export function FoodCard({ food, selected, onFocus, onEdit, onSchedule, scheduled }: FoodCardProps) {
+export function CandidateCard({ food, selected, onFocus, onEdit, onSchedule, scheduled }: CandidateCardProps) {
     const located = food.lat !== null && food.lng !== null;
     return (
         <article
@@ -47,7 +47,7 @@ export function FoodCard({ food, selected, onFocus, onEdit, onSchedule, schedule
                 <div className="min-w-0 flex-1">
                     <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted">
                         <span className="rounded-md border border-line bg-bg px-1.5 py-px text-[10px]">{STOP_ICON_LABELS[food.category]}</span>
-                        {scheduled && <span className="font-semibold text-[#14646c]">일정에 추가됨</span>}
+                        {scheduled && <span className="font-semibold text-accent-strong">일정에 추가됨</span>}
                         {food.kind && <span>{food.kind}</span>}
                     </div>
                     <h3 className="m-0 text-[17px] leading-snug font-semibold tracking-[-0.3px]">{food.name}</h3>

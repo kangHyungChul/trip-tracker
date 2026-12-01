@@ -2,12 +2,12 @@ import { useState, type FormEvent } from 'react';
 import { Modal, ModalFooter, ModalHead } from './Modal';
 import { TimeInput } from './DateTimeInputs';
 import { PlaceLocator } from './PlaceLocator';
-import type { ScheduleCandidateInput } from '../lib/itinerary';
-import type { Day, Food, TravelMode } from '../types';
+import { isScheduledFrom, type ScheduleCandidateInput } from '../lib/itinerary';
+import type { Day, Candidate, TravelMode } from '../types';
 import { PlaceMarker } from './PlaceMarker';
 
 interface Props {
-    candidate: Food;
+    candidate: Candidate;
     days: Day[];
     initialDayId: string;
     onClose: () => void;
@@ -23,7 +23,7 @@ export function CandidateScheduleDialog({ candidate, days, initialDayId, onClose
     const [position, setPosition] = useState(candidate.lat !== null && candidate.lng !== null ? { lat: candidate.lat, lng: candidate.lng } : null);
     const [error, setError] = useState('');
     const day = days.find(item => item.id === dayId);
-    const alreadyAdded = day?.stops.some(stop => stop.sourceCandidateId === candidate.id);
+    const alreadyAdded = day && isScheduledFrom(day.stops, candidate.id);
     const submit = (event: FormEvent) => {
         event.preventDefault();
         if (!day) { setError('일정을 넣을 날짜를 먼저 추가해 주세요.'); return; }

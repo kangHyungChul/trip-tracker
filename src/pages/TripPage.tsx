@@ -1,17 +1,18 @@
 // 여행 화면: 날짜 탭, 지도, 일정·맛집 목록과 각종 편집 모달.
 // 여행 데이터(useTrip) 상태를 받아 화면 영역과 모달에 나눠 주고, 데이터 변경 동작을 한곳에서 처리합니다.
 
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { errorMessage } from '../lib/errors';
+import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Clock, MapPin, ArrowLeft, ArrowUpDown, ArrowUpRight, Check, Cloud, Plus, Search, Settings, TriangleAlert } from 'lucide-react';
 import { AppHeader, headerButton, headerIconButton } from '../components/AppHeader';
-import { BottomSheet, type SheetHeights, type SheetSnap } from '../components/BottomSheet';
-import { DayEditDialog, type DayFields } from '../components/DayEditDialog';
+import type { SheetHeights, SheetSnap } from '../components/BottomSheet';
+import type { DayFields } from '../components/DayEditDialog';
+import { DesktopPlannerLayout, PhonePlannerLayout, RegularPlannerLayout } from '../components/PlannerLayouts';
 import { DayTabs } from '../components/DayTabs';
 import { PlannerHeading } from '../components/PlannerHeading';
-import { FoodCard } from '../components/FoodCard';
-import { FoodEditDialog } from '../components/FoodEditDialog';
-import { CandidateScheduleDialog } from '../components/CandidateScheduleDialog';
-import { scheduleCandidate, type ScheduleCandidateInput } from '../lib/itinerary';
+import { CandidateCard } from '../components/CandidateCard';
+import { CandidateEditDialog } from '../components/CandidateEditDialog';
+import { currentCandidateId, isScheduledFrom, scheduleCandidate, type ScheduleCandidateInput } from '../lib/itinerary';
 import { SortableStopList } from '../components/SortableStopList';
 import { VehicleLeg, ScheduleExtras } from '../components/ScheduleExtras';
 import { LiveSchedule } from '../components/LiveSchedule';
@@ -19,29 +20,35 @@ import { CoordinateCorrection, applyCoordinateChanges } from '../components/Coor
 import { effectiveStop } from '../lib/planning';
 import { StopCard } from '../components/StopCard';
 import { StopDetailDialog } from '../components/StopDetailDialog';
-import { StopEditDialog } from '../components/StopEditDialog';
 import { TripInfoDialog, type TripInfo } from '../components/TripInfoDialog';
 import { TripMap, type FocusRequest } from '../components/TripMap';
 import { TripStorageDialog } from '../components/TripStorageDialog';
 import { formatMoney } from '../lib/currency';
 import { addDays, shortDate } from '../lib/datetime';
 import { lastDayKey, readItem, writeItem } from '../lib/storage';
-import { clone, dayCost, foodMatches, newId, stopMatches, validateTrip } from '../lib/trip';
+import { clone, dayCost, candidateMatches, newId, stopMatches, validateTrip } from '../lib/trip';
 import { formatDateRange } from '../lib/tripSummary';
 import { requestConflictPrompt } from '../lib/sync';
-import { useAutoLocateFoods } from '../hooks/useAutoLocateFoods';
+import { useAutoLocateCandidates } from '../hooks/useAutoLocateCandidates';
 import { useConfirm } from '../hooks/useConfirm';
 import { useMapsReady } from '../hooks/useMaps';
 import { PHONE_QUERY, useMediaQuery } from '../hooks/useMediaQuery';
 import { useToast } from '../hooks/useToast';
 import { useTrip } from '../hooks/useTrip';
-import type { Day, Food, Stop, Trip } from '../types';
+import type { Day, Candidate, Stop, Trip } from '../types';
+
+const DayEditDialog = lazy(() => import('../components/DayEditDialog').then(module => ({ default: module.DayEditDialog })));
+const StopEditDialog = lazy(() => import('../components/StopEditDialog').then(module => ({ default: module.StopEditDialog })));
+const CandidateScheduleDialog = lazy(() => import('../components/CandidateScheduleDialog').then(module => ({ default: module.CandidateScheduleDialog })));
 
 /** 오른쪽 목록 보기 방식: 일정 / 맛집·카페 */
-type View = 'route' | 'food';
+type View = 'route' | 'candidates';
 
 /** 모달 열림 상태: undefined = 닫힘, null = 새 항목, 문자열 = 해당 항목 편집 */
-type EditTarget = string | null | undefined;
+type TripDialog =
+    | { type: 'detail' | 'scheduleCandidate'; id: string }
+    | { type: 'editStop' | 'editDay' | 'editCandidate'; id: string | null }
+    | { type: 'info' | 'storage' | 'live' | 'correction' };
 
 /** 휴대폰 바텀시트에서 카드로 스크롤할 때, 위에 고정된 ‘일정/맛집’ 탭 줄에 가리지 않도록 띄울 높이(px) */
 const SHEET_STICKY_OFFSET = 60;
@@ -49,7 +56,6 @@ const SHEET_STICKY_OFFSET = 60;
 const PHONE_ICON_BUTTON = 'grid h-9 w-9 shrink-0 place-items-center rounded-full p-0 text-[15px] leading-none';
 
 /** 사용자 메시지용 오류 문구 추출 */
-const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 interface TripPageProps {
     initialTrip: Trip;
@@ -61,7 +67,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     const confirm = useConfirm(); // 앱 자체 확인창 (브라우저 confirm() 대신)
     const { trip, saveStatus, syncState, syncMessage, commit, update, replace, getTrip } = useTrip(initialTrip);
     // 좌표 없는 맛집이 있으면 지도 스크립트가 준비된 뒤 자동으로 위치를 찾아 채웁니다.
-    useAutoLocateFoods(trip, update, useMapsReady(), toast);
+    useAutoLocateCandidates(trip, update, useMapsReady(), toast);
 
     // ── 화면 상태 ──
     const [selectedDayId, setSelectedDayId] = useState(() => readItem(lastDayKey(trip.id)) ?? '');
@@ -96,15 +102,13 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     const activeChipRef = useRef<HTMLButtonElement>(null);
 
     // ── 모달 상태 ──
-    const [detailId, setDetailId] = useState<string | null>(null);
-    const [editStopId, setEditStopId] = useState<EditTarget>(undefined);
-    const [editDayId, setEditDayId] = useState<EditTarget>(undefined);
-    const [editFoodId, setEditFoodId] = useState<EditTarget>(undefined);
-    const [scheduleCandidateId, setScheduleCandidateId] = useState<string | null>(null);
-    const [infoOpen, setInfoOpen] = useState(false);
-    const [storageOpen, setStorageOpen] = useState(false);
-    const [liveOpen, setLiveOpen] = useState(false);
-    const [correctionOpen, setCorrectionOpen] = useState(false);
+    const [dialog, setDialog] = useState<TripDialog | null>(null);
+    const closeDialog = (type: TripDialog['type']) => setDialog(current => current?.type === type ? null : current);
+    const detailId = dialog?.type === 'detail' ? dialog.id : null;
+    const editStopId = dialog?.type === 'editStop' ? dialog.id : undefined;
+    const editDayId = dialog?.type === 'editDay' ? dialog.id : undefined;
+    const editCandidateId = dialog?.type === 'editCandidate' ? dialog.id : undefined;
+    const scheduleCandidateId = dialog?.type === 'scheduleCandidate' ? dialog.id : null;
 
     // 브라우저 탭 제목을 여행 제목과 맞춥니다.
     useEffect(() => {
@@ -122,10 +126,10 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     const visibleStops = effectiveDays.find(item => item.id === day?.id)?.stops;
     const filteredStops = visibleStops?.filter((stop, index) => stopMatches(stop, search) ||
         (day && day.stops[index] !== stop && stopMatches(day.stops[index], search))) ?? [];
-    const filteredFoods = useMemo(() => (trip.candidates ?? []).filter(food => foodMatches(food, search)), [trip.candidates, search]);
+    const filteredCandidates = useMemo(() => (trip.candidates ?? []).filter(food => candidateMatches(food, search)), [trip.candidates, search]);
     const detailStop = visibleStops && detailId ? visibleStops.find(stop => stop.id === detailId) ?? null : null;
     const editStop = day && editStopId ? day.stops.find(stop => stop.id === editStopId) ?? null : null;
-    const editFood = editFoodId ? trip.candidates?.find(food => food.id === editFoodId) ?? null : null;
+    const editCandidate = editCandidateId ? trip.candidates?.find(food => food.id === editCandidateId) ?? null : null;
     const schedulingCandidate = trip.candidates?.find(item => item.id === scheduleCandidateId);
     const editDay = editDayId ? trip.days.find(item => item.id === editDayId) ?? null : null;
     // 장소 이름으로 검색할 때 이 근처 결과를 우선하도록 그날(없으면 여행) 첫 장소 좌표를 씁니다.
@@ -212,8 +216,8 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     /** 지도 핀·배지 클릭: 해당 종류의 탭으로 바꾸고 목록에서 카드가 보이도록 스크롤 */
     const onMapSelect = (id: string) => {
         setSelectedId(id);
-        const isFood = !!trip.candidates?.some(food => food.id === id);
-        setView(isFood ? 'food' : 'route');
+        const isCandidate = !!trip.candidates?.some(food => food.id === id);
+        setView(isCandidate ? 'candidates' : 'route');
         setReorder(false);
         setSearch(''); // 검색으로 카드가 숨겨져 있을 수 있으므로 검색어를 지웁니다.
         if (phoneLayout && sheetSnap === 'peek') {
@@ -231,12 +235,11 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
 
     const openDetail = (id: string) => {
         setSelectedId(id);
-        setDetailId(id);
+        setDialog({ type: 'detail', id: id });
     };
 
     const openStopEdit = (id: string | null) => {
-        setDetailId(null); // 상세 모달 위에 편집 모달이 겹치지 않도록 먼저 닫습니다.
-        setEditStopId(id);
+        setDialog({ type: 'editStop', id: id });
     };
 
     /** 순서 편집 모드에서 드래그로 바뀐 순서 저장 */
@@ -257,7 +260,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
         // await: 사용자가 확인창에서 고를 때까지 기다립니다. 취소하면 아무것도 하지 않음
         if (!(await confirm({ title: `'${title}'을(를) 일정에서 삭제할까요?`, message: '삭제한 장소는 되돌릴 수 없습니다.', confirmLabel: '삭제', danger: true }))) return;
         updateDay(current => ({ ...current, stops: current.stops.filter(stop => stop.id !== id) }));
-        setDetailId(null);
+        closeDialog('detail');
         if (selectedId === id) setSelectedId('');
     };
 
@@ -273,15 +276,15 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
         else target.stops.push(stop);
         if (!commitValidated(next)) return;
         setSelectedId(stop.id);
-        setEditStopId(undefined);
+        closeDialog('editStop');
         toast(input.id ? '일정 변경 내용을 저장했습니다.' : '일정을 추가했습니다.');
     };
 
     // ── 맛집 동작 ──
 
     /** 맛집 저장. id 가 없으면 오늘 맛집 목록 끝에 추가합니다. */
-    const saveFood = (input: Omit<Food, 'id'> & { id?: string }) => {
-        const food: Food = { ...input, id: input.id ?? newId() };
+    const saveCandidate = (input: Omit<Candidate, 'id'> & { id?: string }) => {
+        const food: Candidate = { ...input, id: input.id ?? newId() };
         const next = clone(getTrip());
         next.candidates ??= [];
         const index = next.candidates.findIndex(item => item.id === food.id);
@@ -289,15 +292,15 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
         else next.candidates.push(food);
         if (!commitValidated(next)) return;
         setSelectedId(food.id);
-        setEditFoodId(undefined);
+        closeDialog('editCandidate');
         toast((input.id ? '후보 변경 내용을 저장했습니다.' : '후보를 추가했습니다.') + (food.lat === null ? ' 위치를 지정하면 지도에서도 볼 수 있습니다.' : ''));
     };
 
-    const deleteFood = async (id: string) => {
+    const deleteCandidate = async (id: string) => {
         const name = trip.candidates?.find(food => food.id === id)?.name ?? '이 후보';
         if (!(await confirm({ title: `'${name}' 후보를 삭제할까요?`, message: '후보함에서 삭제됩니다. 이미 추가한 일정은 유지됩니다.', confirmLabel: '삭제', danger: true }))) return;
         update(current => ({ ...current, candidates: current.candidates?.filter(food => food.id !== id) ?? [] }));
-        setEditFoodId(undefined);
+        closeDialog('editCandidate');
         if (selectedId === id) setSelectedId('');
     };
 
@@ -305,7 +308,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
         try {
             const result = scheduleCandidate(getTrip(), input);
             if (!commitValidated(result.trip)) return;
-            setScheduleCandidateId(null);
+            closeDialog('scheduleCandidate');
             setSelectedDayId(input.dayId);
             setSelectedId(result.stop.id);
             setView('route');
@@ -325,10 +328,10 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
             next.days = next.days.map(item => (item.id === targetId ? { ...item, ...fields } : item));
         } else {
             targetId = newId();
-            next.days.push({ id: targetId, ...fields, stops: [], foods: [] });
+            next.days.push({ id: targetId, ...fields, stops: [] });
         }
         if (!commitValidated(next)) return;
-        setEditDayId(undefined);
+        closeDialog('editDay');
         selectDay(targetId);
         toast(editDayId ? '날짜 정보를 저장했습니다.' : '새 날짜를 추가했습니다. ‘장소 추가’로 일정을 채우세요.');
     };
@@ -345,7 +348,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
         const index = trip.days.findIndex(item => item.id === editDay.id);
         const days = trip.days.filter(item => item.id !== editDay.id);
         update(current => ({ ...current, days: current.days.filter(item => item.id !== editDay.id) }));
-        setEditDayId(undefined);
+        closeDialog('editDay');
         // 삭제한 자리의 바로 앞 날짜(첫째 날이었으면 새 첫째 날)로 이동. 남은 날짜가 없으면 빈 화면
         selectDay(days[Math.max(0, index - 1)]?.id ?? '');
         toast('날짜를 삭제했습니다.');
@@ -368,7 +371,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     };
 
     const saveInfo = (info: TripInfo) => {
-        if (commitValidated({ ...getTrip(), ...info })) setInfoOpen(false);
+        if (commitValidated({ ...getTrip(), ...info })) closeDialog('info');
     };
 
     const checkedLabel = trip.checkedAt ? trip.checkedAt.replace(/-/g, '.') : '';
@@ -392,8 +395,8 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
                     {syncState === 'saved' && <Check className="icon ml-0.5 text-green" />}
                 </span>
             )}
-            <button type="button" className={headerButton} onClick={() => setCorrectionOpen(true)}><MapPin className="size-5 shrink-0" />좌표 보정</button>
-            <button type="button" className={headerButton} onClick={() => setStorageOpen(true)}><Cloud className="size-5 shrink-0" />저장·백업</button>
+            <button type="button" className={headerButton} onClick={() => setDialog({ type: 'correction' })}><MapPin className="size-5 shrink-0" />좌표 보정</button>
+            <button type="button" className={headerButton} onClick={() => setDialog({ type: 'storage' })}><Cloud className="size-5 shrink-0" />저장·백업</button>
             <button type="button" className={headerIconButton} onClick={onOpenSettings} aria-label="설정" title="설정"><Settings className="size-5 shrink-0" /></button>
         </AppHeader>
     );
@@ -406,7 +409,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
                 <p className="eyebrow max-phone:text-[9px]">{[dateRange || '날짜 미정', trip.companion].filter(Boolean).join(' · ')}</p>
                 <h1 className="m-0 text-[clamp(25px,3vw,38px)] leading-[1.3] font-[550] tracking-[-1.8px] max-phone:text-[27px]">
                     {trip.title}
-                    <button type="button" className="btn btn-text ml-3 align-middle text-[11px] font-semibold print:hidden" onClick={() => setInfoOpen(true)}>
+                    <button type="button" className="btn btn-text ml-3 align-middle text-[11px] font-semibold print:hidden" onClick={() => setDialog({ type: 'info' })}>
                         여행 정보 편집
                     </button>
                 </h1>
@@ -421,19 +424,19 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     );
 
     /** 날짜 탭 (날짜가 많으면 가로 스크롤). [scrollbar-width:none]: 가로 스크롤은 유지하되 스크롤 막대는 숨깁니다. */
-    const dayTabs = <DayTabs days={trip.days} selectedId={day?.id} activeRef={activeChipRef} onSelect={selectDay} onAdd={() => setEditDayId(null)} />;
+    const dayTabs = <DayTabs days={trip.days} selectedId={day?.id} activeRef={activeChipRef} onSelect={selectDay} onAdd={() => setDialog({ type: 'editDay', id: null })} />;
 
     const candidateDestinations = new Map<string, string>();
     for (const stop of visibleStops ?? []) {
-        const candidateId = stop.selectedCandidateId ?? stop.sourceCandidateId;
+        const candidateId = currentCandidateId(stop);
         if (candidateId && !candidateDestinations.has(candidateId)) candidateDestinations.set(candidateId, stop.id);
     }
     const selectedStop = visibleStops?.find(stop => stop.id === selectedId);
-    const selectedCandidateId = selectedStop?.selectedCandidateId ?? selectedStop?.sourceCandidateId ?? selectedId;
+    const selectedCandidateId = (selectedStop && currentCandidateId(selectedStop)) ?? selectedId;
     const candidateList = <>
         <p className="mb-3 text-[11px] text-muted">여행 전체에서 공유하는 장소 후보입니다. 방문을 정하면 ‘일정에 추가’에서 날짜와 순서를 선택하세요.</p>
-        {filteredFoods.length ? filteredFoods.map(food => (
-            <FoodCard key={food.id} food={food} selected={food.id === selectedCandidateId} onFocus={id => focusItem(candidateDestinations.get(id) ?? id)} onEdit={id => setEditFoodId(id)} onSchedule={setScheduleCandidateId} scheduled={trip.days.some(item => item.stops.some(stop => stop.sourceCandidateId === food.id))} />
+        {filteredCandidates.length ? filteredCandidates.map(food => (
+            <CandidateCard key={food.id} food={food} selected={food.id === selectedCandidateId} onFocus={id => focusItem(candidateDestinations.get(id) ?? id)} onEdit={id => setDialog({ type: 'editCandidate', id: id })} onSchedule={id => setDialog({ type: 'scheduleCandidate', id })} scheduled={trip.days.some(item => isScheduledFrom(item.stops, food.id))} />
         )) : <Empty>{trip.candidates?.length ? '검색된 후보가 없습니다.' : '아직 장소 후보가 없습니다. ‘후보 추가’로 모아보세요.'}</Empty>}
     </>;
 
@@ -441,28 +444,27 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     const noDays = (
         <div className="my-10 rounded-xl border border-dashed border-line p-10 text-center">
             <p className="mb-4 text-muted">날짜를 정하기 전에도 장소 후보를 모아둘 수 있습니다.</p>
-            <button type="button" className="btn btn-primary" onClick={() => setEditDayId(null)}><Plus className="icon" />첫 날짜 추가</button>
-            <button type="button" className="btn btn-outline ml-2" onClick={() => setEditFoodId(null)}><Plus className="icon" />후보 추가</button>
+            <button type="button" className="btn btn-primary" onClick={() => setDialog({ type: 'editDay', id: null })}><Plus className="icon" />첫 날짜 추가</button>
+            <button type="button" className="btn btn-outline ml-2" onClick={() => setDialog({ type: 'editCandidate', id: null })}><Plus className="icon" />후보 추가</button>
             <div className="mt-5 text-left">{candidateList}</div>
         </div>
     );
 
     // 아래 조각들은 날짜가 있을 때만 씁니다. (day 가 null 이면 null)
-    const heading = (layout: 'desktop' | 'phone' | 'regular') => day && <PlannerHeading day={day} candidates={view === 'food'} tripTitle={trip.title} layout={layout} onEditDay={() => setEditDayId(day.id)} onAdd={() => view === 'food' ? setEditFoodId(null) : openStopEdit(null)} />;
+    const heading = (layout: 'desktop' | 'phone' | 'regular') => day && <PlannerHeading day={day} candidates={view === 'candidates'} tripTitle={trip.title} layout={layout} onEditDay={() => setDialog({ type: 'editDay', id: day.id })} onAdd={() => view === 'candidates' ? setDialog({ type: 'editCandidate', id: null }) : openStopEdit(null)} />;
 
     /** 지도 (휴대폰: 영역을 꽉 채우는 fill 모드 + 바텀시트 높이만큼 아래 여백) */
     const tripMap = day && (
         <TripMap
             stops={visibleStops ?? day.stops}
-            foods={trip.candidates ?? []}
+            candidates={trip.candidates ?? []}
             selectedId={selectedId}
             focusRequest={focusRequest}
             onSelect={onMapSelect}
             onStopDetail={openDetail}
-            onFoodEdit={id => setEditFoodId(id)}
+            onCandidateEdit={id => setDialog({ type: 'editCandidate', id: id })}
             onOpenSettings={onOpenSettings}
-            fill={phoneLayout}
-            desktop={desktopLayout}
+            variant={phoneLayout ? 'fill' : desktopLayout ? 'panel' : 'card'}
             bottomInset={bottomInset}
         />
     );
@@ -505,7 +507,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
                     />
                     명
                 </label>
-                <button type="button" className="btn btn-text" onClick={() => setInfoOpen(true)}>
+                <button type="button" className="btn btn-text" onClick={() => setDialog({ type: 'info' })}>
                     여행 메모 편집<ArrowUpRight className="icon" />
                 </button>
             </div>
@@ -535,7 +537,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
                     {(
                         [
                             ['route', '일정', day.stops.length],
-                            ['food', '장소 후보', trip.candidates?.length ?? 0],
+                            ['candidates', '장소 후보', trip.candidates?.length ?? 0],
                         ] as const
                     ).map(([key, label, count]) => (
                         <button
@@ -546,7 +548,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
                                 setReorder(false);
                             }}
                             aria-pressed={view === key}
-                            className={`flex min-h-8 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold whitespace-nowrap ${view === key ? 'bg-paper text-[#154851] shadow-sm' : 'text-muted hover:bg-paper/70'}`}
+                            className={`flex min-h-8 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold whitespace-nowrap ${view === key ? 'bg-paper text-accent-ink shadow-sm' : 'text-muted hover:bg-paper/70'}`}
                         >
                             {label}<span className={`rounded-full px-1.5 text-[10px] tabular-nums ${view === key ? 'bg-light' : 'bg-paper'}`}>{count}</span>
                         </button>
@@ -560,15 +562,15 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
                             <Search className="icon shrink-0 text-[12px] text-muted" />
                             <input
                                 type="search"
-                                placeholder={view === 'food' ? '후보 검색' : '장소 검색'}
-                                aria-label={view === 'food' ? '후보 검색' : '장소 검색'}
+                                placeholder={view === 'candidates' ? '후보 검색' : '장소 검색'}
+                                aria-label={view === 'candidates' ? '후보 검색' : '장소 검색'}
                                 value={search}
                                 onChange={event => setSearch(event.target.value)}
                                 className="w-full min-w-0 border-0 bg-transparent p-[3px] text-[11px]"
                             />
                         </label>
                     )}
-                    {view === 'route' && <button type="button" className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-[10px] border border-[#b9d7d9] bg-light px-2 text-xs font-semibold whitespace-nowrap text-[#154851] hover:bg-[#d9eeee]" onClick={() => setLiveOpen(true)}><Clock className="icon" />지금 일정</button>}
+                    {view === 'route' && <button type="button" className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-[10px] border border-[#b9d7d9] bg-light px-2 text-xs font-semibold whitespace-nowrap text-accent-ink hover:bg-accent-hover" onClick={() => setDialog({ type: 'live' })}><Clock className="icon" />지금 일정</button>}
                     {view === 'route' && (
                         <button
                             type="button"
@@ -590,7 +592,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
                 </div>
             </div>
 
-            {view === 'food' ? (
+            {view === 'candidates' ? (
                 candidateList
             ) : reorder ? (
                 <>
@@ -633,46 +635,48 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     /** 모달 모음 (두 구성 공통) */
     const dialogs = (
         <>
-            {liveOpen && <LiveSchedule days={effectiveDays} timeZone={trip.timeZone} onClose={() => setLiveOpen(false)} onVisit={(targetDay, stop) => {
-                setLiveOpen(false);
+            {dialog?.type === 'live' && <LiveSchedule days={effectiveDays} timeZone={trip.timeZone} onClose={() => closeDialog('live')} onVisit={(targetDay, stop) => {
+                closeDialog('live');
                 selectDay(targetDay.id);
                 setView('route');
                 openDetail(stop.id);
             }} />}
-            {correctionOpen && <CoordinateCorrection trip={trip} onClose={() => setCorrectionOpen(false)} onApply={changes => {
+            {dialog?.type === 'correction' && <CoordinateCorrection trip={trip} onClose={() => closeDialog('correction')} onApply={changes => {
                 const result = applyCoordinateChanges(getTrip(), changes);
                 if (result.applied && !commitValidated(result.trip)) return;
-                setCorrectionOpen(false);
+                closeDialog('correction');
                 toast(`${result.applied}개 좌표를 저장했습니다.${result.applied < changes.length ? ' 조회 후 수정된 위치는 다시 조회해 주세요.' : ''}`);
             }} />}
-            {schedulingCandidate && <CandidateScheduleDialog key={schedulingCandidate.id} candidate={schedulingCandidate} days={trip.days} initialDayId={day?.id ?? ''} onClose={() => setScheduleCandidateId(null)} onSave={addCandidateToSchedule} />}
-            <StopDetailDialog stop={detailStop} date={day?.date ?? ''} timeZone={trip.timeZone} checkedAt={trip.checkedAt} onClose={() => setDetailId(null)} onEdit={openStopEdit} onDelete={deleteStop} />
-            <StopEditDialog open={editStopId !== undefined} stop={editStop} bias={bias} currency={trip.currency} candidates={trip.candidates ?? []} onClose={() => setEditStopId(undefined)} onSave={saveStop} />
-            <FoodEditDialog
-                open={editFoodId !== undefined}
-                food={editFood}
+            <Suspense fallback={<p role="status" className="fixed top-4 right-4 z-50 rounded-lg border border-line bg-paper px-3 py-2 text-xs shadow-card">편집 화면을 불러오는 중…</p>}>
+                {schedulingCandidate && <CandidateScheduleDialog key={schedulingCandidate.id} candidate={schedulingCandidate} days={trip.days} initialDayId={day?.id ?? ''} onClose={() => closeDialog('scheduleCandidate')} onSave={addCandidateToSchedule} />}
+                {editStopId !== undefined && <StopEditDialog open stop={editStop} bias={bias} currency={trip.currency} candidates={trip.candidates ?? []} onClose={() => closeDialog('editStop')} onSave={saveStop} />}
+                {editDayId !== undefined && <DayEditDialog
+                    open
+                    day={editDay}
+                    defaultDate={nextDate}
+                    onClose={() => closeDialog('editDay')}
+                    onSave={saveDay}
+                    onDelete={deleteDay}
+                />}
+            </Suspense>
+            <CandidateEditDialog
+                open={editCandidateId !== undefined}
+                food={editCandidate}
                 bias={bias}
-                onClose={() => setEditFoodId(undefined)}
-                onSave={saveFood}
-                onDelete={deleteFood}
+                onClose={() => closeDialog('editCandidate')}
+                onSave={saveCandidate}
+                onDelete={deleteCandidate}
             />
-            <DayEditDialog
-                open={editDayId !== undefined}
-                day={editDay}
-                defaultDate={nextDate}
-                onClose={() => setEditDayId(undefined)}
-                onSave={saveDay}
-                onDelete={deleteDay}
-            />
+            <StopDetailDialog stop={detailStop} date={day?.date ?? ''} timeZone={trip.timeZone} checkedAt={trip.checkedAt} onClose={() => closeDialog('detail')} onEdit={openStopEdit} onDelete={deleteStop} />
             <TripInfoDialog
-                open={infoOpen}
+                open={dialog?.type === 'info'}
                 info={{ title: trip.title, companion: trip.companion, tagline: trip.tagline, highlight: trip.highlight, highlightSub: trip.highlightSub, currency: trip.currency, notes: trip.notes, timeZone: trip.timeZone }}
-                onClose={() => setInfoOpen(false)}
+                onClose={() => closeDialog('info')}
                 onSave={saveInfo}
             />
             <TripStorageDialog
-                open={storageOpen}
-                onClose={() => setStorageOpen(false)}
+                open={dialog?.type === 'storage'}
+                onClose={() => closeDialog('storage')}
                 getTrip={getTrip}
                 replace={replace}
                 saveStatus={saveStatus}
@@ -682,24 +686,8 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
 
     // ── PC: 왼쪽 일정 목록 / 오른쪽 지도. 전체 탭 없이 날짜별로 선택합니다. ──
     if (desktopLayout && day) {
-        return <>
-            <div className="flex h-dvh min-h-0 flex-col overflow-hidden">
-                <div className="shrink-0">{header}</div>
-                <main className="flex min-h-0 flex-1 overflow-hidden">
-                    <aside aria-label="여행 일정 목록" className="flex min-w-0 w-[clamp(360px,34vw,424px)] shrink-0 flex-col overflow-hidden border-r border-line bg-paper">
-                        {dayTabs}
-                        <div ref={desktopScrollerRef} className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pb-5 wrap-anywhere">
-                            {heading('desktop')}
-                            {listSection}
-                            <div className="mt-5">{dayInfo}</div>
-                            {trip.tagline && <details className="mt-4 border-t border-line pt-3 text-xs"><summary className="cursor-pointer text-muted">여행 소개</summary><p className="mt-2 whitespace-pre-wrap">{trip.tagline}</p></details>}
-                        </div>
-                    </aside>
-                    <section aria-label="일별 여행 지도" className="min-h-0 min-w-0 flex-1">{tripMap}</section>
-                </main>
-            </div>
-            {dialogs}
-        </>;
+        return <DesktopPlannerLayout header={header} dayTabs={dayTabs} scrollerRef={desktopScrollerRef}
+            heading={heading('desktop')} list={listSection} dayInfo={dayInfo} tagline={trip.tagline} map={tripMap} dialogs={dialogs} />;
     }
 
     // ── 휴대폰 구성: 낮은 상단 바 + 날짜 칩 고정, 남은 화면 전체가 지도, 목록은 지도 위 바텀시트 ──
@@ -716,75 +704,20 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
                         <TriangleAlert className="icon mr-0.5" />충돌
                     </button>
                 )}
-                <button type="button" className={PHONE_ICON_BUTTON} onClick={() => setCorrectionOpen(true)} aria-label="전체 동선 좌표 보정" title="전체 동선 좌표 보정"><MapPin className="size-5" /></button>
-                <button type="button" className={PHONE_ICON_BUTTON} onClick={() => setStorageOpen(true)} aria-label="저장·백업" title={saveStatus}><Cloud className="size-5" /></button>
+                <button type="button" className={PHONE_ICON_BUTTON} onClick={() => setDialog({ type: 'correction' })} aria-label="전체 동선 좌표 보정" title="전체 동선 좌표 보정"><MapPin className="size-5" /></button>
+                <button type="button" className={PHONE_ICON_BUTTON} onClick={() => setDialog({ type: 'storage' })} aria-label="저장·백업" title={saveStatus}><Cloud className="size-5" /></button>
                 <button type="button" className={PHONE_ICON_BUTTON} onClick={onOpenSettings} aria-label="설정"><Settings className="size-5" /></button>
             </header>
         );
 
-        return (
-            <>
-                {/* h-dvh: 주소창이 접히고 펴지는 것까지 반영한 실제 화면 높이. 페이지 자체는 스크롤되지 않습니다. */}
-                <div className="flex h-dvh flex-col overflow-hidden">
-                    {phoneHeader}
-                    {dayTabs}
-                    {/* relative: 지도 위에 바텀시트를 겹쳐 놓는 기준 영역 */}
-                    <div className="relative min-h-0 flex-1">
-                        {tripMap}
-                        <BottomSheet
-                            snap={sheetSnap}
-                            onSnapChange={setSheetSnap}
-                            onHeightsChange={setSheetHeights}
-                            scrollerRef={sheetScrollerRef}
-                            header={heading('phone')}
-                        >
-                            {listSection}
-                            <div className="mt-6">{dayInfo}</div>
-                            <div className="mt-4 border-t border-line">{introSection}</div>
-                        </BottomSheet>
-                    </div>
-                </div>
-                {dialogs}
-            </>
-        );
+        return <PhonePlannerLayout header={phoneHeader} dayTabs={dayTabs} heading={heading('phone')}
+            map={tripMap} list={listSection} dayInfo={dayInfo} intro={introSection} dialogs={dialogs}
+            snap={sheetSnap} onSnapChange={setSheetSnap} onHeightsChange={setSheetHeights} scrollerRef={sheetScrollerRef} />;
     }
 
     // ── 일반 구성 (태블릿·PC, 또는 날짜가 없는 휴대폰) ──
-    return (
-        <>
-            {header}
-
-            <main className="mx-auto max-w-[1500px] px-[5%] max-tab:px-[22px] max-phone:px-[15px] wide:px-[50px]">
-                {introSection}
-                {dayTabs}
-
-                {!day ? (
-                    noDays
-                ) : (
-                    <>
-                        {heading('regular')}
-
-                        <section className="grid grid-cols-[minmax(320px,0.9fr)_minmax(400px,1.1fr)] items-start gap-7 max-tab:grid-cols-1 max-tab:gap-[22px] print:block">
-                            {/* ── 왼쪽: 지도·비용·안내 ── */}
-                            <aside className="sticky top-5 max-tab:static print:hidden">
-                                {tripMap}
-                                {dayInfo}
-                            </aside>
-
-                            {/* ── 오른쪽: 일정 / 맛집 목록 ── */}
-                            {listSection}
-                        </section>
-                    </>
-                )}
-            </main>
-
-            <footer className="mx-[5%] mt-10 mb-5 border-t border-line pt-5 text-[10px] text-muted max-phone:text-[9px] print:hidden">
-                TRIP TRACKER
-            </footer>
-
-            {dialogs}
-        </>
-    );
+    return <RegularPlannerLayout header={header} intro={introSection} dayTabs={dayTabs} empty={day ? undefined : noDays}
+        heading={heading('regular')} map={tripMap} dayInfo={dayInfo} list={listSection} dialogs={dialogs} />;
 }
 
 /** 목록이 비었을 때 안내 */

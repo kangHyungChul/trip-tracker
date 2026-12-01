@@ -2,6 +2,7 @@
 // 화면에서 입력한 값은 이 기기에만 저장되며, 환경변수 값보다 우선합니다.
 // Google 지도 스크립트·Supabase 연결은 페이지를 열 때 한 번 정해지므로 저장 후 새로고침으로 적용합니다.
 
+import { errorMessage } from '../lib/errors';
 import { useState, type FormEvent } from 'react';
 import { Check } from 'lucide-react';
 import { cloudConnectError, isCloudEnabled } from '../lib/cloudTrips';
@@ -55,7 +56,7 @@ function SettingsForm({ onClose }: SettingsDialogProps) {
             toast('저장했습니다. 새로고침 후 적용됩니다.');
             setTimeout(() => location.reload(), 600); // 토스트를 잠깐 보여준 뒤 새로고침
         } catch (error) {
-            toast(error instanceof Error ? error.message : String(error));
+            toast(errorMessage(error));
         }
     };
 

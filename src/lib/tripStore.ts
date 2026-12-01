@@ -3,15 +3,17 @@
 //    (한 여행 데이터가 깨져도 다른 여행에 영향이 없고, 탭 간 변경 감지도 여행 단위로 할 수 있음)
 //  - 처음 실행(목록 키 없음) 때 예전 가고시마 전용 데이터를 첫 여행으로 옮기거나, 없으면 예시 여행을 넣습니다.
 
+import { errorMessage } from './errors';
 import seed from '../data/seed.json';
-import { clone, LEGACY_TRIP_ID, parseTrip, validateTrip } from './trip';
+import { toTripPayload } from './tripPayload';
+import { LEGACY_TRIP_ID, parseTrip } from './trip';
 import {
     cloudBaseKey, LEGACY_KEYS, lastDayKey, readItem, removeItem, SUPABASE_CONFIG_KEY, syncKey, TRIP_INDEX_KEY, tripKey, writeItem,
 } from './storage';
 import type { Trip } from '../types';
 
 /** 기본 예시 여행(가고시마). 시드 JSON 을 한 번 검증해 타입이 보장된 Trip 으로 만듭니다. */
-export const SAMPLE_TRIP: Trip = validateTrip(seed);
+export const SAMPLE_TRIP: Trip = parseTrip(seed);
 
 /** 기기에 둘 수 있는 여행 개수 상한 (localStorage 용량 약 5MB 고려) */
 export const MAX_TRIPS = 50;
@@ -42,7 +44,7 @@ export function readTrip(id: string): StoredTrip {
     try {
         return { status: 'ok', id, trip: parseTrip(JSON.parse(raw), { id }) };
     } catch (error) {
-        return { status: 'broken', id, raw, error: error instanceof Error ? error.message : String(error) };
+        return { status: 'broken', id, raw, error: errorMessage(error) };
     }
 }
 
@@ -54,7 +56,7 @@ export const readAllTrips = (): StoredTrip[] => listTripIds().map(readTrip);
  * @returns localStorage 저장 성공 여부
  */
 export function writeTrip(trip: Trip): boolean {
-    const saved = writeItem(tripKey(trip.id), JSON.stringify(trip));
+    const saved = writeItem(tripKey(trip.id), JSON.stringify(toTripPayload(trip)));
     const ids = listTripIds();
     if (!ids.includes(trip.id)) writeIds([trip.id, ...ids]);
     return saved;
@@ -85,7 +87,7 @@ export function initTripStore({ seedSample }: { seedSample: boolean }): void {
     if (legacyRaw) {
         try {
             // 예전 데이터(v1·v2)는 LEGACY_TRIP_ID 로 변환되어 기존 클라우드 저장과 계속 이어집니다.
-            writeItem(tripKey(LEGACY_TRIP_ID), JSON.stringify(parseTrip(JSON.parse(legacyRaw), { id: LEGACY_TRIP_ID })));
+            writeItem(tripKey(LEGACY_TRIP_ID), JSON.stringify(toTripPayload(parseTrip(JSON.parse(legacyRaw), { id: LEGACY_TRIP_ID }))));
         } catch {
             // 읽을 수 없는 데이터도 원문 그대로 옮겨 두면, 여행 화면에서 "손상" 안내와 원문 내려받기를 제공할 수 있습니다.
             writeItem(tripKey(LEGACY_TRIP_ID), legacyRaw);
@@ -99,7 +101,7 @@ export function initTripStore({ seedSample }: { seedSample: boolean }): void {
         writeIds([LEGACY_TRIP_ID]);
     } else if (seedSample) {
         // 처음 쓰는 사람에게는 예시 여행을 보여줍니다.
-        writeItem(tripKey(SAMPLE_TRIP.id), JSON.stringify(clone(SAMPLE_TRIP)));
+        writeItem(tripKey(SAMPLE_TRIP.id), JSON.stringify(toTripPayload(SAMPLE_TRIP)));
         writeIds([SAMPLE_TRIP.id]);
     } else {
         writeIds([]); // 빈 목록으로 시작 (클라우드 동기화가 채움)

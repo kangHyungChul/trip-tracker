@@ -1,5 +1,6 @@
 // JSON 백업 파일 내려받기·읽기 도우미.
 
+import { toTripPayload } from './tripPayload';
 import { parseTrip } from './trip';
 import type { Trip } from '../types';
 
@@ -22,7 +23,7 @@ export function downloadText(fileName: string, text: string) {
 
 /** 여행을 JSON 백업 파일로 내려받기. 파일 이름: trip-tracker-<제목>-<날짜>.json */
 export function exportTrip(trip: Trip) {
-    downloadText(`trip-tracker-${safeFileName(trip.title)}-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(trip, null, 4));
+    downloadText(`trip-tracker-${safeFileName(trip.title)}-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(toTripPayload(trip), null, 4));
 }
 
 /**

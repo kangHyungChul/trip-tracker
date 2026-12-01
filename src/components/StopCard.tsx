@@ -44,14 +44,14 @@ export function StopCard({ stop, number, selected, onFocus, onToggleDone, onDeta
                     onClick={() => onFocus(stop.id)}
                     aria-label={`${number}번 지도 보기`}
                     aria-current={selected ? 'location' : undefined}
-                    className={`grid h-[30px] flex-[0_0_30px] place-items-center rounded-full text-[12px] font-bold ${selected ? 'bg-[#175b63] text-white' : 'bg-light text-[#154851]'}`}
+                    className={`grid h-[30px] flex-[0_0_30px] place-items-center rounded-full text-[12px] font-bold ${selected ? 'bg-accent-selected text-white' : 'bg-light text-accent-ink'}`}
                 >
                     {number}
                 </button>
                 <div className="min-w-0 flex-1">
                     <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted">
                         {/* 시작~종료 + 메모를 한 줄로 (예: "18:50~20:20", "17:45 예상") */}
-                        <span className="font-bold tabular-nums text-[#14646c]">{formatTime(stop.start, stop.end, stop.timeNote)}</span>
+                        <span className="font-bold tabular-nums text-accent-strong">{formatTime(stop.start, stop.end, stop.timeNote)}</span>
                         <span>{stop.duration}</span>
                         <span className="rounded-md border border-line bg-bg px-1.5 py-px text-[10px] text-muted">{stop.kind}</span>
                     </div>

@@ -4,28 +4,28 @@
 import { BusinessHoursFields } from './BusinessHoursFields';
 import { useState, type FormEvent } from 'react';
 import { DEFAULT_CANDIDATE_COLOR } from '../lib/iconColors';
-import { blankFood, clone } from '../lib/trip';
+import { blankCandidate, clone } from '../lib/trip';
 import type { LatLng } from '../lib/placeLookup';
 import { Hint } from './common';
 import { Field, Row2 } from './FormFields';
 import { Modal, ModalFooter, ModalHead } from './Modal';
 import { PlaceLocator } from './PlaceLocator';
-import type { Food } from '../types';
+import type { Candidate } from '../types';
 import { PlaceIconPicker } from './PlaceIconPicker';
 
-interface FoodEditDialogProps {
+interface CandidateEditDialogProps {
     open: boolean;
     /** 편집할 맛집. null 이면 새로 추가 */
-    food: Food | null;
+    food: Candidate | null;
     /** 가게 이름 검색 시 이 근처를 우선 */
     bias?: LatLng | null;
     onClose: () => void;
-    onSave: (food: Omit<Food, 'id'> & { id?: string }) => void;
+    onSave: (food: Omit<Candidate, 'id'> & { id?: string }) => void;
     onDelete: (id: string) => void;
 }
 
 
-export function FoodEditDialog(props: FoodEditDialogProps) {
+export function CandidateEditDialog(props: CandidateEditDialogProps) {
     return (
         <Modal open={props.open} onClose={props.onClose} labelledBy="food-heading">
             <FoodForm {...props} />
@@ -33,10 +33,10 @@ export function FoodEditDialog(props: FoodEditDialogProps) {
     );
 }
 
-function FoodForm({ food, bias, onClose, onSave, onDelete }: FoodEditDialogProps) {
+function FoodForm({ food, bias, onClose, onSave, onDelete }: CandidateEditDialogProps) {
     // 처음 열릴 때 한 번만 폼 상태를 만듭니다. (새 맛집은 빈 값, 좌표 null)
-    const [draft, setDraft] = useState<Omit<Food, 'id'> & { id?: string }>(() => (food ? clone(food) : blankFood()));
-    const set = <K extends keyof Food>(key: K, value: Food[K]) => setDraft(prev => ({ ...prev, [key]: value }));
+    const [draft, setDraft] = useState<Omit<Candidate, 'id'> & { id?: string }>(() => (food ? clone(food) : blankCandidate()));
+    const set = <K extends keyof Candidate>(key: K, value: Candidate[K]) => setDraft(prev => ({ ...prev, [key]: value }));
     // 텍스트 입력칸 공통 속성
     const text = (key: 'name' | 'query' | 'menu' | 'budget' | 'kind' | 'hours' | 'parking' | 'source') => ({
         value: draft[key],

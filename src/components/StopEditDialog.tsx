@@ -15,7 +15,7 @@ import { stopIconName } from './StopIcon';
 import { PlaceIconPicker } from './PlaceIconPicker';
 import { BusinessHoursFields } from './BusinessHoursFields';
 import { transportFields } from '../lib/planning';
-import type { CostUnit, Food, Stop, TravelMode } from '../types';
+import type { CostUnit, Candidate, Stop, TravelMode } from '../types';
 
 interface StopEditDialogProps {
     open: boolean;
@@ -25,7 +25,7 @@ interface StopEditDialogProps {
     bias?: LatLng | null;
     /** 여행 통화 코드 (금액 입력칸 라벨에 표시) */
     currency: string;
-    candidates: Food[];
+    candidates: Candidate[];
     onClose: () => void;
     /** 저장 요청. id 가 없으면 새 장소입니다. 검증에 성공하면 부모가 모달을 닫습니다. */
     onSave: (stop: Omit<Stop, 'id'> & { id?: string }) => void;

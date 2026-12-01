@@ -1,4 +1,4 @@
-import type { BusinessHours, Food, Stop } from '../types';
+import type { BusinessHours, Candidate, Stop } from '../types';
 
 export const modeLabels = { driving: '자동차', walking: '도보', transit: '대중교통' };
 
@@ -14,7 +14,7 @@ export const businessFields = {
     checkedAt: '정보 확인일', source: '공식 영업정보 URL',
 };
 
-export function effectiveStop(stop: Stop, candidates: ReadonlyMap<string, Food>): Stop {
+export function effectiveStop(stop: Stop, candidates: ReadonlyMap<string, Candidate>): Stop {
     const id = stop.selectedCandidateId;
     const place = id && stop.candidateIds?.includes(id) ? candidates.get(id) : undefined;
     if (!place || place.lat === null || place.lng === null) return stop.selectedCandidateId ? { ...stop, selectedCandidateId: undefined } : stop;

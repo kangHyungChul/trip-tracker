@@ -11,13 +11,13 @@
 
 /** 맛집 종류: 지도 배지 모양이 달라집니다. */
 import type { StopIcon } from './lib/stopIcons';
-export type FoodCategory = StopIcon;
+export type CandidateCategory = StopIcon;
 
 /** 날짜별 맛집·카페 후보 */
-export interface Food {
+export interface Candidate {
     iconColor?: string;       // 사용자가 고른 지도 아이콘 색상 (#RRGGBB)
     id: string;               // 여행 전체에서 유일한 ID (장소 ID 와도 겹치지 않음)
-    category: FoodCategory;   // 식당 / 카페
+    category: CandidateCategory;   // 식당 / 카페
     name: string;             // 가게 이름
     localQuery?: string;
     query: string;            // 구글지도 검색어·주소 (길찾기 목적지)
@@ -93,7 +93,6 @@ export interface Day {
     tight: boolean;   // 빠듯한 날이면 주의 박스를 강조 색으로 표시
     costNote: string; // 비용 합계 아래 덧붙일 안내 (없으면 빈 문자열)
     stops: Stop[];    // 방문 순서대로 정렬된 장소 목록
-    foods: Food[];    // 그날의 맛집·카페 후보
 }
 
 /** 여행 전체 (저장 단위) */
@@ -112,5 +111,5 @@ export interface Trip {
     updatedAt?: string;   // 마지막 기기 저장 시각 (선택)
     notes: string;        // 여행 메모
     days: Day[];          // 날짜 목록 (새 여행은 0일로 시작 가능)
-    candidates?: Food[];   // 여행 공통 장소 후보. 이전 날짜별 foods는 불러올 때 이동
+    candidates?: Candidate[];   // 여행 공통 장소 후보. 이전 날짜별 foods는 불러올 때 이동
 }

@@ -1,26 +1,25 @@
 import { ArrowDown, BusFront, CarFront, Footprints } from 'lucide-react';
-import { stopPosition } from '../lib/itinerary';
+import { mapsDirections } from '../lib/links';
+import { stopCoordinates } from '../lib/itinerary';
 import { businessStatus, modeLabels } from '../lib/planning';
-import type { Food, Stop } from '../types';
+import type { Candidate, Stop } from '../types';
 import { ExternalLink, SourceLink } from './common';
 import { StopWeather } from './StopWeather';
 
 export function VehicleLeg({ origin, destination }: { origin: Stop; destination: Stop }) {
     const route = destination.transport;
-    const point = (stop: Stop) => { const { lat, lng } = stopPosition(stop); return `${lat},${lng}`; };
-    const params = new URLSearchParams({ api: '1', origin: point(origin), destination: point(destination), travelmode: destination.mode });
     const ModeIcon = destination.mode === 'walking' ? Footprints : destination.mode === 'transit' ? BusFront : CarFront;
     return <aside aria-label="구간 이동" className="itinerary-leg grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-xl border bg-[#eaf5f5] p-2.5 text-xs text-[#244b51]">
-        <span aria-hidden="true" className="grid size-8 place-items-center rounded-lg bg-[#14646c] text-white">
+        <span aria-hidden="true" className="grid size-8 place-items-center rounded-lg bg-accent-strong text-white">
             <ModeIcon className="size-4" />
         </span>
         <div className="min-w-0 wrap-anywhere">
             <p className="flex items-center gap-1 text-[10px] font-semibold leading-tight text-[#315e64]">
                 <ArrowDown aria-hidden="true" className="size-3" />구간 이동
             </p>
-            <p className="mt-0.5 text-[13px] leading-snug font-bold text-[#154851]">{[route?.service || modeLabels[destination.mode], route?.duration].filter(Boolean).join(' · ')}</p>
+            <p className="mt-0.5 text-[13px] leading-snug font-bold text-accent-ink">{[route?.service || modeLabels[destination.mode], route?.duration].filter(Boolean).join(' · ')}</p>
         </div>
-        <ExternalLink href={`https://www.google.com/maps/dir/?${params}`} className="inline-flex min-h-8 items-center gap-0.5 whitespace-nowrap rounded-lg border border-[#a8cecf] bg-white px-2 text-[11px] font-semibold text-[#154851] hover:bg-[#d9eeee]">구간 길찾기</ExternalLink>
+        <ExternalLink href={mapsDirections(stopCoordinates(destination), destination.mode, stopCoordinates(origin))} className="inline-flex min-h-8 items-center gap-0.5 whitespace-nowrap rounded-lg border border-[#a8cecf] bg-white px-2 text-[11px] font-semibold text-accent-ink hover:bg-accent-hover">구간 길찾기</ExternalLink>
         {(route?.line || route?.fare || route?.board || route?.alight || route?.alternative) && <div className="col-start-2 col-end-4 mt-1 grid gap-0.5 wrap-anywhere">
             {(route.line || route.fare) && <p>{[route.line, route.fare].filter(Boolean).join(' · ')}</p>}
             {(route.board || route.alight) && <p>{route.board || '승차 지점 미정'} → {route.alight || '하차 지점 미정'}</p>}
@@ -44,7 +43,7 @@ export function ScheduleExtras({ stop, original, date, timeZone, candidates, onC
     original: Stop;
     date: string;
     timeZone?: string;
-    candidates: Food[];
+    candidates: Candidate[];
     onChoose: (id: string) => void;
 }) {
     const selected = candidates.find(place => place.id === original.selectedCandidateId && place.lat !== null && place.lng !== null);

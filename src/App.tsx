@@ -1,6 +1,7 @@
 // 앱 최상위 컴포넌트: 주소(#/…)에 따라 여행 목록 또는 여행 화면을 보여줍니다.
 // 설정 모달과 동기화 관리(SyncCoordinator)는 두 화면이 함께 씁니다.
 
+import { errorMessage } from './lib/errors';
 import { useEffect, useState } from 'react';
 import { AppHeader } from './components/AppHeader';
 import { SettingsDialog } from './components/SettingsDialog';
@@ -51,7 +52,7 @@ function TripRoute({ id, onOpenSettings }: { id: string; onOpenSettings: () => v
                 if (!cancelled) setStored(readTrip(id)); // 받아 왔으면 기기 캐시에 들어 있음
             })
             .catch(error => {
-                if (!cancelled) setLoadError(error instanceof Error ? error.message : String(error));
+                if (!cancelled) setLoadError(errorMessage(error));
             })
             .finally(() => {
                 if (!cancelled) setLoading(false);

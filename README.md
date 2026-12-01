@@ -72,7 +72,9 @@ src/
   pages/                  HomePage(여행 목록) · TripPage(여행 화면)
   types.ts                여행 데이터 타입 (version 3)
   data/seed.json          예시 여행 (scripts/make-seed.py 로 생성)
-  lib/trip.ts             검증 · v1/v2→v3 변환 · 비용 · 검색
+  lib/trip.ts             현재 일정 검증 · 가져오기 처리 · 비용 · 검색
+  lib/tripLegacy.ts       v1/v2→v3 변환
+  lib/tripPayload.ts      저장·백업용 v3 형식
   lib/tripStore.ts        여러 여행 저장(목록·읽기·쓰기·삭제) · 예전 데이터 이전
   lib/datetime.ts         날짜·시각 문자열 도우미
   lib/mapsUrl.ts          구글지도 URL에서 좌표·이름 추출
@@ -82,7 +84,7 @@ src/
   lib/currency.ts         통화 목록 · 코드 검사 · 금액 표시(Intl)
   lib/cloudTrips.ts       Supabase 공용 trips 테이블 요청 (목록·저장·휴지통·복구)
   lib/sync.ts             자동 동기화 엔진 (업로드 예약·충돌·오프라인 대기열·클라우드↔기기 맞추기)
-  hooks/                  useTrip · useSyncStatus · useMaps · useAutoLocateFoods · useToast · useConfirm(확인 창) …
+  hooks/                  useTrip · useSyncStatus · useMaps · useAutoLocateCandidates · useToast · useConfirm(확인 창) …
   components/             지도 · 카드 · 모달 · 날짜/시간 입력 · 순서 편집 목록
 scripts/
   make-seed.py            예시 여행 seed.json 생성

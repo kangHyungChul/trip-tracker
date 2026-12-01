@@ -10,6 +10,10 @@
     --color-muted: #607580;
     --color-line: #dce5ea;
     --color-green: #087f8c;
+    --color-accent-ink: #154851;
+    --color-accent-strong: #14646c;
+    --color-accent-selected: #175b63;
+    --color-accent-hover: #d9eeee;
     --color-light: #e8f4f5;
     --color-gold: #516c7d;
     --color-danger: #b6404c;
@@ -206,7 +210,7 @@
         font-weight: 700;
     }
     .pin-selected, .food-badge-selected {
-        outline: 2px solid #175b63;
+        outline: 2px solid var(--color-accent-selected);
         outline-offset: 1px;
     }
     .map-group-pin {
@@ -232,8 +236,8 @@
         text-align: center;
     }
     .map-group-pin-selected {
-        background: #175b63;
-        outline: 1px solid #175b63;
+        background: var(--color-accent-selected);
+        outline: 1px solid var(--color-accent-selected);
     }
     .map-group-pin > .map-group-number-selected {
         background: #fff;

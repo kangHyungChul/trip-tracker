@@ -10,6 +10,7 @@
 //  - 첫 화면 진입·온라인 복귀·창 포커스 때 syncAll 이 클라우드 목록과 기기 캐시를 맞춥니다.
 //    (다른 기기에서 추가·수정·삭제한 여행 반영, 한 번도 안 올린 기기 여행은 자동 업로드)
 
+import { errorMessage } from './errors';
 import {
     cloudUrl, ConflictError, deleteCloudTrip, fetchCloudTrip, InvalidRequestError, isCloudEnabled, listCloudTrips, saveCloudTrip,
     type CloudRow,
@@ -223,7 +224,7 @@ async function push(id: string): Promise<void> {
             setStatus(id, 'saved');
         }
     } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
+        const message = errorMessage(error);
         if (error instanceof ConflictError) {
             conflicts.add(id);
             setStatus(id, 'conflict', message);

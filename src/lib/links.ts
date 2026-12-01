@@ -26,5 +26,10 @@ export function safeURL(value: string): string {
 export function gmaps(query: string, nav = false, mode: TravelMode = 'driving'): string {
     const q = encodeURIComponent(query);
     if (!nav) return `https://www.google.com/maps/search/?api=1&query=${q}`;
-    return `https://www.google.com/maps/dir/?api=1&destination=${q}&travelmode=${mode}`;
+    return mapsDirections(query, mode);
+}
+
+export function mapsDirections(destination: string, mode: TravelMode, origin?: string): string {
+    const from = origin ? `&origin=${encodeURIComponent(origin)}` : '';
+    return `https://www.google.com/maps/dir/?api=1${from}&destination=${encodeURIComponent(destination)}&travelmode=${mode}`;
 }

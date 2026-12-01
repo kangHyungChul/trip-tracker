@@ -4,14 +4,14 @@ import { stopDestination } from './itinerary';
 import { gmaps } from './links';
 import { businessStatus, effectiveStop, localDateTime } from './planning';
 import { buildRouteBatches } from './routeRequests';
-import { blankFood, blankStop, validateTrip } from './trip';
+import { blankCandidate, blankStop, parseTrip, validateTrip } from './trip';
 import seed from '../data/seed.json';
 
 describe('여행 현장 기능', () => {
     it('버전 3 백업을 검증하고 복원할 때 교통·후보·영업 정보를 보존한다', () => {
-        const trip = validateTrip(seed);
+        const trip = parseTrip(seed);
         trip.timeZone = 'Asia/Tokyo';
-        const candidate = { ...blankFood(), id: 'dinner-option', name: '저녁 후보', query: 'Hakodate dinner', lat: 41.77, lng: 140.73, businessHours: { close: '21:00' } };
+        const candidate = { ...blankCandidate(), id: 'dinner-option', name: '저녁 후보', query: 'Hakodate dinner', lat: 41.77, lng: 140.73, businessHours: { close: '21:00' } };
         trip.candidates?.push(candidate);
         const stop = trip.days[0].stops[0];
         Object.assign(stop, { mode: 'transit', transport: { service: '노면전차', line: '2' }, candidateIds: [candidate.id], selectedCandidateId: candidate.id });
@@ -38,7 +38,7 @@ describe('여행 현장 기능', () => {
     });
 
     it('전체 동선에서 수정된 좌표만 반영하고 조회 후 편집된 항목은 건너뛴다', () => {
-        const trip = validateTrip(seed);
+        const trip = parseTrip(seed);
         const [first, second] = coordinateTargets(trip).filter(target => target.type === 'stop');
         trip.days[0].stops[1].lat = 20;
         const corrected = applyCoordinateChanges(trip, [

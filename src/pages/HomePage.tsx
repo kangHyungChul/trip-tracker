@@ -1,6 +1,7 @@
 // 첫 화면: 여행 목록(카드) + 새 여행 만들기 + 저장·백업.
 // 목록은 기기 캐시를 먼저 보여주고, Supabase 와 동기화(syncAll)가 끝나면 다시 읽습니다.
 
+import { errorMessage } from '../lib/errors';
 import { useEffect, useState } from 'react';
 import { Bookmark, CalendarDays, Check, Cloud, MapPin, Plus, Settings, Trash2 } from 'lucide-react';
 import { AppHeader, headerButton, headerIconButton } from '../components/AppHeader';
@@ -44,7 +45,7 @@ export function HomePage({ onOpenSettings }: HomePageProps) {
         let cancelled = false;
         syncAll()
             .then(() => !cancelled && setCloudSync({ state: 'done' }))
-            .catch(error => !cancelled && setCloudSync({ state: 'failed', message: error instanceof Error ? error.message : String(error) }))
+            .catch(error => !cancelled && setCloudSync({ state: 'failed', message: errorMessage(error) }))
             .finally(() => !cancelled && setEntries(readAllTrips()));
         return () => {
             cancelled = true;

@@ -3,7 +3,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 // 날짜 선택기 기본 CSS 를 먼저, 앱 CSS 를 나중에 불러와야 앱 쪽 보정 규칙이 우선 적용됩니다.
-import 'react-datepicker/dist/react-datepicker.css';
 import './index.css';
 import App from './App';
 import { isCloudEnabled } from './lib/cloudTrips';

@@ -2,8 +2,10 @@
 // 로그인 없이 공개 키로 접근합니다. 쓰기는 DB 함수(save_trip / delete_trip / restore_trip)로만 합니다.
 // (테이블·함수 정의: supabase/migrations/20261031010000_shared_trips.sql)
 
+import { errorMessage } from './errors';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSupabaseClient, loadSupabaseConfig } from './supabase';
+import { toTripPayload } from './tripPayload';
 import { parseTrip } from './trip';
 import type { Trip } from '../types';
 
@@ -33,7 +35,7 @@ try {
     client = getSupabaseClient(config);
 } catch (error) {
     // URL 형식이 잘못되면 createClient 가 예외를 던집니다. 이때는 기기 저장만 사용합니다.
-    connectError = error instanceof Error ? error.message : String(error);
+    connectError = errorMessage(error);
 }
 
 /** Supabase 를 쓸 수 있는지 (URL·키가 설정되어 있고 클라이언트 생성 성공) */
@@ -54,7 +56,7 @@ function toRow(row: { id: string; payload: unknown; revision: number; updated_at
     try {
         return { ...base, trip: parseTrip(row.payload, { id: row.id }), error: '' };
     } catch (error) {
-        return { ...base, trip: null, error: error instanceof Error ? error.message : String(error) };
+        return { ...base, trip: null, error: errorMessage(error) };
     }
 }
 
@@ -104,7 +106,7 @@ function mapRpcError(error: { message: string }): Error {
  * @throws ConflictError 다른 기기가 먼저 저장·삭제한 경우
  */
 export async function saveCloudTrip(trip: Trip, expected: number): Promise<number> {
-    const { data, error } = await requireClient().rpc('save_trip', { p_id: trip.id, p_payload: trip, p_expected_revision: expected });
+    const { data, error } = await requireClient().rpc('save_trip', { p_id: trip.id, p_payload: toTripPayload(trip), p_expected_revision: expected });
     if (error) throw mapRpcError(error);
     return data as number;
 }

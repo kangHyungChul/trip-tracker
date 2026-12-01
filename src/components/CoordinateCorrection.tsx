@@ -1,3 +1,4 @@
+import { errorMessage } from '../lib/errors';
 import { useEffect, useRef, useState } from 'react';
 import { resolveLocationWithFallback, type FoundPlace, type LatLng } from '../lib/placeLookup';
 import type { Trip } from '../types';
@@ -102,7 +103,7 @@ export function CoordinateCorrection({ trip, onClose, onApply }: {
                 const result = await request;
                 if (running.current === run) setResults(previous => ({ ...previous, [target.key]: result }));
             } catch (error) {
-                if (running.current === run) setResults(previous => ({ ...previous, [target.key]: error instanceof Error ? error.message : '검색 실패' }));
+                if (running.current === run) setResults(previous => ({ ...previous, [target.key]: errorMessage(error, '검색 실패') }));
             }
         }
         if (running.current === run) setBusy(false);

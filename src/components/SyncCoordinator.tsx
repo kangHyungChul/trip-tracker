@@ -2,6 +2,7 @@
 //  - 앱을 열 때·온라인으로 돌아올 때·창에 다시 들어올 때 클라우드와 기기 캐시를 맞춥니다. (syncAll)
 //  - 동기화 엔진이 충돌을 알리면 "클라우드 내용 불러오기 / 내 내용으로 덮어쓰기"를 하나씩 묻습니다.
 
+import { errorMessage } from '../lib/errors';
 import { useEffect } from 'react';
 import { isCloudEnabled } from '../lib/cloudTrips';
 import { onSyncEvent, pendingConflicts, resolveConflict, syncAll } from '../lib/sync';
@@ -48,7 +49,7 @@ export function SyncCoordinator() {
                         await resolveConflict(id, picked as 'cloud' | 'mine');
                         toast(picked === 'mine' ? '지금 수정한 내용으로 저장했습니다.' : '다른 기기의 여행 내용을 불러왔습니다.');
                     } catch (error) {
-                        toast('충돌 해결 실패: ' + (error instanceof Error ? error.message : String(error)));
+                        toast('충돌 해결 실패: ' + (errorMessage(error)));
                     }
                 }
             } finally {

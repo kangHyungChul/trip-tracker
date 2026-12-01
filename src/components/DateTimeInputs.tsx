@@ -1,6 +1,7 @@
 // react-datepicker 를 감싼 날짜·시간 입력칸.
 // 데이터는 문자열("YYYY-MM-DD", "HH:mm")로 주고받고, 선택기 내부에서만 Date 객체로 바꿉니다.
 
+import 'react-datepicker/dist/react-datepicker.css';
 import DatePicker, { registerLocale } from 'react-datepicker';
 import { ko } from 'date-fns/locale';
 import { dateToTime, parseISODate, timeToDate, toISODate } from '../lib/datetime';

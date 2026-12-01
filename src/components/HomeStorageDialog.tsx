@@ -1,5 +1,6 @@
 // 첫 화면의 저장·백업 모달: 저장 상태 안내, JSON 백업 파일을 여행으로 추가, 휴지통(삭제한 여행 복구).
 
+import { errorMessage } from '../lib/errors';
 import { useState, type ChangeEvent } from 'react';
 import { Trash2, Upload } from 'lucide-react';
 import { readTripFile } from '../lib/backup';
@@ -67,7 +68,7 @@ function Body({ onClose, onChanged }: HomeStorageDialogProps) {
             onChanged();
             toast(`'${trip.title}' 여행을 추가했습니다.`);
         } catch (error) {
-            toast('불러오기 실패: ' + (error instanceof Error ? error.message : String(error)));
+            toast('불러오기 실패: ' + (errorMessage(error)));
         } finally {
             input.value = '';
         }

@@ -1,6 +1,7 @@
 // 여행 화면의 저장·백업 모달: 이 여행의 JSON 백업/불러오기, 예시 여행 초기화.
 // (편집 내용은 Supabase 에 자동 저장되므로 따로 저장 버튼은 없습니다)
 
+import { errorMessage } from '../lib/errors';
 import type { ChangeEvent } from 'react';
 import { Download, Upload } from 'lucide-react';
 import { exportTrip, readTripFile } from '../lib/backup';
@@ -59,7 +60,7 @@ function StorageBody({ onClose, getTrip, replace, saveStatus }: TripStorageDialo
             replace(candidate);
             toast('백업을 불러왔습니다.');
         } catch (error) {
-            toast('불러오기 실패: ' + (error instanceof Error ? error.message : String(error)));
+            toast('불러오기 실패: ' + (errorMessage(error)));
         } finally {
             // 같은 파일을 다시 선택해도 change 이벤트가 발생하도록 값을 비웁니다.
             input.value = '';
