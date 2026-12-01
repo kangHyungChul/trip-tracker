@@ -92,7 +92,7 @@ export function RegularPlannerLayout({ header, intro, dayTabs, empty, heading, m
                                 {dayInfo}
                             </aside>
 
-                            {/* ── 오른쪽: 일정 / 맛집 목록 ── */}
+                            {/* ── 오른쪽: 일정 / 장소 후보 목록 ── */}
                             {list}
                         </section>
                     </>

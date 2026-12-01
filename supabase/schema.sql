@@ -3,8 +3,9 @@
 -- 1) CLI (권장): npm run db:login → npm run db:link → npm run db:push
 --    적용 이력이 남아, 새 마이그레이션 파일만 골라 실행합니다.
 --
--- 2) SQL Editor: supabase/migrations/ 의 .sql 파일을 "파일 이름 순서대로" 하나씩 붙여넣고 실행하세요.
+-- 2) SQL Editor (새 데이터베이스에만): 아래 파일을 이름 순서대로 한 번씩 실행하세요.
 --    - 20261031000000_init_travel_plans.sql : (예전) 로그인 사용자별 travel_plans 테이블
 --    - 20261031010000_shared_trips.sql      : 공용 trips 테이블 + save_trip / delete_trip / restore_trip 함수
---    모든 문장이 재실행 안전(if not exists / create or replace)이라 이미 실행한 파일을 다시 실행해도 데이터는 유지됩니다.
---    단, SQL Editor 로 실행하면 CLI 적용 이력에는 남지 않으므로 둘 중 한 가지 방식만 쓰는 것을 권장합니다.
+--    - 20261201060024_versioned_trip_writes.sql : 구버전 탭의 쓰기 보호
+--    이미 적용한 SQL은 다시 실행하지 마세요. 이전 파일을 재실행하면 현재 쓰기 보호가 해제될 수 있습니다.
+--    SQL Editor 실행은 CLI 적용 이력에 남지 않습니다. 운영 DB 변경에는 위 CLI 방식을 사용하세요.

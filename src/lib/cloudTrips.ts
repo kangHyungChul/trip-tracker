@@ -109,9 +109,18 @@ function mapRpcError(error: { message: string }): Error {
  * @returns 저장 후 새 revision
  * @throws ConflictError 다른 기기가 먼저 저장·삭제한 경우
  */
-export async function saveCloudTrip(trip: Trip, expected: number): Promise<number> {
+export async function saveCloudTrip(trip: Trip, expected: number, currentWriter = true): Promise<number> {
     const client = await requireClient();
     const args = { p_id: trip.id, p_payload: toTripPayload(trip), p_expected_revision: expected };
+    // The legacy RPC atomically rejects writes to rows protected by the v2 RPC.
+    if (!currentWriter) {
+        const { data, error } = await client.rpc('save_trip', args);
+        if (error?.message.includes('client_upgrade_required')) {
+            throw new ConflictError('구버전에서 작성한 기기 데이터는 보호된 여행에 자동으로 저장할 수 없습니다.');
+        }
+        if (error) throw mapRpcError(error);
+        return data as number;
+    }
     const upgraded = await client.rpc('save_trip_v2', args);
     // DB를 먼저 배포하지 않은 환경은 이전 저장 함수로 계속 동작합니다.
     const { data, error } = upgraded.error?.code === 'PGRST202' && upgraded.error.message.includes('save_trip_v2')

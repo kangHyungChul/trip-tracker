@@ -140,7 +140,7 @@ Supabase URL·공개 키가 있으면 모든 저장·편집이 Supabase 공용 �
 
 1. Supabase 프로젝트를 만들고 DB 스키마를 넣습니다. 둘 중 하나:
    - **CLI(권장):** `npm run db:login`(브라우저 로그인) → `npm run db:link`(프로젝트 선택, DB 비밀번호 입력) → `npm run db:push`. `supabase/migrations/`의 SQL이 순서대로 실행되고 이력이 남습니다. 스키마를 바꿀 때는 새 마이그레이션 파일을 추가한 뒤 다시 `db:push`.
-   - **SQL Editor:** `supabase/migrations/`의 파일을 이름 순서대로 붙여넣고 실행(`supabase/schema.sql` 안내 참고).
+   - **SQL Editor (새 DB에만):** `supabase/migrations/`의 파일을 이름 순서대로 한 번씩 실행(`supabase/schema.sql` 안내 참고).
 
    DB 비밀번호·연결 문자열은 전체 권한 비밀값이므로 `VITE_` 변수나 Git에 넣지 마세요.
 2. `.env.local`(또는 Vercel 환경변수)에 `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`를 넣거나, 앱 설정의 Supabase 칸에 입력합니다.
@@ -154,6 +154,9 @@ Supabase URL·공개 키가 있으면 모든 저장·편집이 Supabase 공용 �
 - **삭제:** 휴지통 방식(`deleted_at`). 첫 화면 ‘저장·백업 → 휴지통’에서 복구할 수 있습니다. 완전 삭제는 Supabase 대시보드에서 직접 합니다.
 - **주의 · 접근:** 아직 로그인이 없어 **공개 키를 가진 누구나(= 앱 주소에 접속한 누구나) 모든 여행을 읽고·수정하고·휴지통으로 보낼 수 있습니다.** 공개 배포 시 주의하세요. 쓰기는 DB 함수(`save_trip`·`delete_trip`·`restore_trip`)로만 가능해 형식 검증과 revision 비교는 항상 거칩니다.
 - 구버전 탭의 저장 보호는 `20261201060024_versioned_trip_writes.sql`을 DB에 먼저 적용하고 앱을 배포합니다. 새 저장 API로 한 번 저장된 여행부터 이전 탭의 편집 저장이 차단됩니다. 마이그레이션이 없는 DB는 이전 저장 API를 사용합니다.
+- 구버전 탭에서 저장 오류가 반복되면 작업 중인 여행을 백업한 뒤 앱을 새로고침하세요. 같은 기기의 구버전 탭이 남긴 미반영 변경은 쓰기 보호가 켜진 여행에서 충돌로 표시되며, 어느 내용을 보관할지 선택할 수 있습니다.
+- 보호 전 여행의 표식 없는 데이터를 이전 API에서 성공적으로 저장하면, 업로드 중 바뀌지 않은 로컬 데이터에 작성 버전 표식을 붙입니다. 다음 저장에서 새 API가 보호를 설정합니다. 이전 앱에서 남겨 둔 미반영 변경이 이미 보호된 여행과 만나면 첫 동기화에서 충돌 안내가 나올 수 있습니다.
+- 다음 데이터 형식 변경 시에는 후속 DB 마이그레이션으로 `save_trip_v3`를 추가해 성공 시 `write_protocol = 3`을 기록하고, `save_trip_v2`도 같은 트랜잭션에서 프로토콜 3 이상에 대한 쓰기를 거부하도록 바꿉니다. DB를 먼저 적용·검증한 뒤 `LOCAL_WRITER_VERSION`을 `3`으로 올리고 새 RPC를 호출하는 앱을 배포합니다. 새 형식의 쓰기는 이전 RPC로 폴백하지 않습니다.
 - 예전 로그인용 `travel_plans` 테이블은 나중 로그인 작업 때 정리하기 위해 DB에 남아 있습니다(앱은 사용하지 않음).
 
 ## 예시 여행(가고시마) 기준

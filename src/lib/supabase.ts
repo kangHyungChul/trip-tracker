@@ -39,9 +39,7 @@ export function getSupabaseClient(config: SupabaseConfig): Promise<SupabaseClien
     let client = clients.get(cacheKey);
     if (!client) {
         client = import('@supabase/supabase-js').then(({ createClient }) => createClient(config.url, config.key, {
-            // persistSession: 로그인 유지, autoRefreshToken: 토큰 자동 갱신,
-            // detectSessionInUrl: 이메일 매직 링크로 돌아왔을 때 URL 의 토큰을 읽어 로그인 처리
-            auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+            auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
         })).catch(error => {
             clients.delete(cacheKey);
             throw error;

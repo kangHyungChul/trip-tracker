@@ -4,7 +4,8 @@
 //  - 처음 실행에 예전 가고시마 전용 데이터가 있으면 첫 여행으로 옮깁니다.
 
 import { errorMessage } from './errors';
-import { toTripPayload } from './tripPayload';
+import { LOCAL_WRITER_VERSION, toTripPayload } from './tripPayload';
+import { isRecord } from './record';
 import { parseTrip } from './trip';
 import { LEGACY_TRIP_ID } from './tripLegacy';
 import {
@@ -18,7 +19,7 @@ export const MAX_TRIPS = 50;
 
 /** 여행 1개 읽기 결과: 정상 / 저장값 없음 / 손상(원문 보존) */
 export type StoredTrip =
-    | { status: 'ok'; id: string; trip: Trip }
+    | { status: 'ok'; id: string; trip: Trip; currentWriter: boolean; raw: string }
     | { status: 'missing'; id: string }
     | { status: 'broken'; id: string; raw: string; error: string };
 
@@ -40,7 +41,9 @@ export function readTrip(id: string): StoredTrip {
     const raw = readItem(tripKey(id));
     if (raw === null) return { status: 'missing', id };
     try {
-        return { status: 'ok', id, trip: parseTrip(JSON.parse(raw), { id }) };
+        const payload: unknown = JSON.parse(raw);
+        const currentWriter = isRecord(payload) && payload.writerVersion === LOCAL_WRITER_VERSION;
+        return { status: 'ok', id, raw, currentWriter, trip: parseTrip(payload, { id }) };
     } catch (error) {
         return { status: 'broken', id, raw, error: errorMessage(error) };
     }
@@ -53,11 +56,19 @@ export const readAllTrips = (): StoredTrip[] => listTripIds().map(readTrip);
  * 여행 저장. 목록에 없던 여행이면 목록 맨 앞에 추가합니다.
  * @returns localStorage 저장 성공 여부
  */
-export function writeTrip(trip: Trip): boolean {
-    const saved = writeItem(tripKey(trip.id), JSON.stringify(toTripPayload(trip)));
+export function writeTrip(trip: Trip, currentWriter = true): boolean {
+    const saved = writeItem(tripKey(trip.id), JSON.stringify(toTripPayload(trip, currentWriter)));
     const ids = listTripIds();
     if (!ids.includes(trip.id)) writeIds([trip.id, ...ids]);
     return saved;
+}
+
+/** 같은 저장 원문만 표식으로 승격하고, 다른 탭의 변경은 그대로 둡니다. */
+export function markTripCurrentWriter(id: string, expectedRaw: string): void {
+    const key = tripKey(id);
+    if (readItem(key) !== expectedRaw) return;
+    const payload: unknown = JSON.parse(expectedRaw);
+    if (isRecord(payload)) writeItem(key, JSON.stringify({ ...payload, writerVersion: LOCAL_WRITER_VERSION }));
 }
 
 /** 기기 캐시에서 여행 삭제 (클라우드 삭제는 lib/sync.ts 의 removeTrip 이 담당) */

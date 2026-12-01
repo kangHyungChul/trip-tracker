@@ -33,9 +33,9 @@ export function SyncCoordinator() {
                     const stored = readTrip(id);
                     const title = stored.status === 'ok' ? stored.trip.title : id;
                     const picked = await choose({
-                        title: `'${title}' 여행이 다른 기기에서 먼저 수정(또는 삭제)되었습니다`,
+                        title: `'${title}' 여행에 저장 충돌이 있습니다`,
                         message:
-                            '이 기기에서 수정한 내용은 아직 다른 기기에 반영되지 않았습니다.\n' +
+                            '다른 기기 또는 구버전 탭에서 변경된 내용이 있습니다. 이 기기의 수정 내용은 아직 클라우드에 반영되지 않았습니다.\n' +
                             '‘다른 기기의 내용 불러오기’를 고르면 지금 수정한 내용이 사라지고, ‘내 내용으로 덮어쓰기’를 고르면 다른 기기의 변경이 사라집니다.\n' +
                             '두 내용을 모두 보관하려면 ‘나중에’를 누르고 현재 여행을 백업해 주세요.',
                         cancelLabel: '나중에',
@@ -46,7 +46,7 @@ export function SyncCoordinator() {
                     });
                     if (picked === null) continue; // 나중에: 충돌 상태 유지 (헤더 상태를 눌러 다시 열 수 있음)
                     try {
-                        await resolveConflict(id, picked as 'cloud' | 'mine');
+                        await resolveConflict(id, picked as 'cloud' | 'mine', stored.status === 'ok' ? stored.raw : undefined);
                         toast(picked === 'mine' ? '지금 수정한 내용으로 저장했습니다.' : '다른 기기의 여행 내용을 불러왔습니다.');
                     } catch (error) {
                         toast('충돌 해결 실패: ' + (errorMessage(error)));

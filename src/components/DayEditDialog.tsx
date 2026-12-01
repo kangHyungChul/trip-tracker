@@ -9,7 +9,7 @@ import { Field, Row2 } from './FormFields';
 import { Modal, ModalFooter, ModalHead } from './Modal';
 import type { Day } from '../types';
 
-/** 편집 가능한 날짜 필드 (장소·맛집 목록은 별도로 관리하므로 제외) */
+/** 편집 가능한 날짜 필드 (일정·장소 후보 목록은 별도로 관리하므로 제외) */
 export type DayFields = Omit<Day, 'id' | 'stops'>;
 
 interface DayEditDialogProps {

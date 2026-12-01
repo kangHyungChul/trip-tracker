@@ -17,7 +17,7 @@ import {
 } from './cloudTrips';
 import { readMeta, writeMeta, syncedRevision, readPendingDeletes, writePendingDeletes } from './syncMetadata';
 import { clearStatus, setStatus } from './syncStatusStore';
-import { deleteTrip as deleteLocalTrip, listTripIds, readTrip, writeTrip } from './tripStore';
+import { deleteTrip as deleteLocalTrip, listTripIds, markTripCurrentWriter, readTrip, writeTrip } from './tripStore';
 import type { Trip } from '../types';
 
 /** 편집 후 업로드까지 기다리는 시간 (연속 편집을 한 번에 모아 올림) */
@@ -119,29 +119,31 @@ export function markDirty(id: string) {
 }
 
 /** 기기 캐시의 여행 1개를 클라우드에 올립니다. */
-async function push(id: string): Promise<void> {
-    if (!isCloudEnabled() || conflicts.has(id)) return;
+async function push(id: string): Promise<boolean> {
+    if (!isCloudEnabled() || conflicts.has(id)) return false;
     if (running.has(id)) {
         rerun.add(id); // 이미 올리는 중이면 끝난 뒤 다시
-        return;
+        return false;
     }
     const stored = readTrip(id);
-    if (stored.status !== 'ok') return; // 삭제됐거나 손상된 여행은 올리지 않음
+    if (stored.status !== 'ok') return false; // 삭제됐거나 손상된 여행은 올리지 않음
     const meta = readMeta(id);
     const base = syncedRevision(meta);
     if (meta && !meta.dirty && base !== null) {
         setStatus(id, 'saved'); // 이미 클라우드와 같음
-        return;
+        return true;
     }
 
     running.add(id);
     const countAtStart = editCount.get(id) ?? 0;
     setStatus(id, 'saving');
     try {
-        const revision = await saveCloudTrip(stored.trip, base ?? 0);
-        if (readTrip(id).status !== 'ok') return; // 올리는 사이 기기에서 삭제됨
+        const revision = await saveCloudTrip(stored.trip, base ?? 0, stored.currentWriter);
+        const latest = readTrip(id);
+        if (latest.status !== 'ok') return false; // 올리는 사이 기기에서 삭제됨
         // 올리는 도중 새 편집이 있었으면 그 내용은 아직 안 올라갔으므로 dirty 유지 후 다시 예약
-        const changed = (editCount.get(id) ?? 0) !== countAtStart;
+        const changed = latest.raw !== stored.raw || (editCount.get(id) ?? 0) !== countAtStart;
+        if (!changed && !stored.currentWriter) markTripCurrentWriter(id, stored.raw);
         writeMeta(id, { url: cloudUrl(), revision, dirty: changed });
         if (changed) {
             setStatus(id, 'pending');
@@ -149,6 +151,7 @@ async function push(id: string): Promise<void> {
         } else {
             setStatus(id, 'saved');
         }
+        return true;
     } catch (error) {
         const message = errorMessage(error);
         if (error instanceof ConflictError) {
@@ -162,6 +165,7 @@ async function push(id: string): Promise<void> {
             setStatus(id, navigator.onLine === false ? 'offline' : 'error', message);
             schedule(id, RETRY_MS);
         }
+        return false;
     } finally {
         running.delete(id);
         if (rerun.delete(id)) void push(id);
@@ -281,12 +285,24 @@ export const requestConflictPrompt = (id: string) => {
  *  - mine: 클라우드 최신 revision 을 기준으로 기기 내용을 다시 올림 (클라우드 변경을 덮어씀, 휴지통에 있었으면 복구됨)
  *  - cloud: 클라우드 내용을 기기에 받음 (휴지통에 있거나 없으면 기기에서도 삭제)
  */
-export async function resolveConflict(id: string, choice: 'mine' | 'cloud'): Promise<void> {
+export async function resolveConflict(id: string, choice: 'mine' | 'cloud', reviewedRaw?: string): Promise<void> {
+    const local = choice === 'mine' ? readTrip(id) : undefined;
+    if (choice === 'mine' && (local?.status !== 'ok' || (reviewedRaw !== undefined && local.raw !== reviewedRaw))) {
+        throw new ConflictError('이 기기의 내용이 다시 바뀌었습니다. 변경 내용을 확인한 뒤 다시 선택하세요.');
+    }
     const row = await fetchCloudTrip(id);
+    if (local?.status === 'ok') {
+        const latest = readTrip(id);
+        if (latest.status !== 'ok' || latest.raw !== local.raw) throw new ConflictError('이 기기의 내용이 다시 바뀌었습니다. 변경 내용을 확인한 뒤 다시 선택하세요.');
+    }
     conflicts.delete(id);
     if (choice === 'mine') {
+        if (local?.status === 'ok' && !local.currentWriter && !writeTrip(local.trip)) {
+            conflicts.add(id);
+            throw new Error('기기 저장 공간을 확보한 뒤 다시 시도하세요.');
+        }
         writeMeta(id, { url: cloudUrl(), revision: row?.revision ?? 0, dirty: true });
-        await push(id);
+        if (!(await push(id))) throw new Error('클라우드 저장을 완료하지 못했습니다. 저장 상태를 확인해 주세요.');
         return;
     }
     if (row && !row.deletedAt && row.trip) {

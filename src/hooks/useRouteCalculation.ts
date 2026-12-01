@@ -28,6 +28,7 @@ export function useRouteCalculation(stops: Stop[]) {
     const routingKey = routeKey(stops);
     const [restoration] = useState(createRouteRestoration);
     const restored = useSyncExternalStore(restoration.subscribe, restoration.getSnapshot);
+    // 같은 경로로 돌아와도 복원 결과는 새 세대입니다. 이전 세대의 표시 설정과 조회 결과를 재사용하지 않습니다.
     const [visibility, setVisibility] = useState<{ scope: RestoredRoute | null; visible: boolean } | null>(null);
     const routesVisible = restored?.key === routingKey && visibility?.scope === restored && visibility.visible;
     const setRoutesVisible = (next: boolean | ((visible: boolean) => boolean)) => {
