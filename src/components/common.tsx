@@ -34,6 +34,10 @@ export function Fact({ label, children }: { label: string; children: ReactNode }
     );
 }
 
+export function EmptyList({ children }: { children: ReactNode }) {
+    return <div className="p-[35px] text-center text-muted">{children}</div>;
+}
+
 /** 회색 작은 안내 문구 */
 export function Hint({ children, className = '' }: { children: ReactNode; className?: string }) {
     return <p className={`text-[11px] text-muted ${className}`}>{children}</p>;

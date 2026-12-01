@@ -6,8 +6,11 @@ import seed from '../data/seed.json';
 import { currencySymbol, formatMoney, isCurrencyCode, normalizeCurrency } from './currency';
 import { gmaps, safeURL } from './links';
 import { checkPublicKey, normalizeSupabaseURL } from './supabaseKey';
+import { guessCategory, LEGACY_TRIP_ID, migrateV1 } from './tripLegacy';
+import { dayCost } from './tripCost';
+import { candidateMatches, stopMatches } from './tripSearch';
 import { toTripPayload } from './tripPayload';
-import { clone, createTrip, dayCost, candidateMatches, guessCategory, LEGACY_TRIP_ID, migrateV1, parseTrip, stopMatches, validateTrip } from './trip';
+import { clone, createTrip, parseTrip, validateTrip } from './trip';
 import type { Trip } from '../types';
 import { STOP_ICON_LABELS } from './stopIcons';
 

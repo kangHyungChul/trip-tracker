@@ -1,6 +1,6 @@
 // 하루 일정을 Google 지도에 표시하는 컴포넌트 (@vis.gl/react-google-maps).
 //  - 방문 장소: 아이콘·번호 핀 + 사용자가 요청한 실제 이동 경로
-//  - 맛집·카페: 다른 모양의 배지(포크·나이프 = 식당 / 커피잔 = 카페 SVG 아이콘)
+//  - 장소 후보: 카테고리 아이콘이 있는 별도 배지
 //  - API 키가 없거나 로드에 실패하면 지도 대신 안내를 보여줍니다.
 
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -13,7 +13,8 @@ import { useToast } from '../hooks/useToast';
 import { ExternalLink } from './common';
 import { StopIcon, stopIconName } from './StopIcon';
 import { PlaceMarker } from './PlaceMarker';
-import { MAP_ICON_BUTTON, ROUTE_COLORS, RoutePanel } from './RoutePanel';
+import { MAP_ICON_BUTTON, ROUTE_COLORS, type MapVariant } from './mapPresentation';
+import { RoutePanel } from './RoutePanel';
 import { RoutePolylines } from './RoutePolylines';
 import { MapFilterDialog } from './MapFilterDialog';
 import { useRouteCalculation } from '../hooks/useRouteCalculation';
@@ -30,7 +31,7 @@ export interface FocusRequest {
 interface TripMapProps {
     stops: Stop[];
     candidates: Candidate[];
-    /** 선택된 장소 또는 맛집 ID */
+    /** 선택된 일정 또는 후보 ID */
     selectedId: string;
     focusRequest: FocusRequest | null;
     /** 핀·배지를 눌렀을 때 (목록에서 해당 카드 선택) */
@@ -43,22 +44,22 @@ interface TripMapProps {
      * 휴대폰 전체화면 모드: 부모 영역을 꽉 채우고, 한 손가락으로 지도를 움직이며(greedy),
      * 상단 버튼을 지도 위에 띄웁니다. 아래에 바텀시트가 겹쳐 있다는 전제입니다.
      */
-    variant?: 'card' | 'fill' | 'panel';
+    variant?: MapVariant;
     /** 지도 아래쪽을 가리는 높이(px, 바텀시트). 위치 이동·전체 보기 때 이만큼을 피해 보이는 영역 가운데에 맞춥니다. */
     bottomInset?: number;
 }
 
 /** 이 지도의 ID. useMap(MAP_ID) 로 지도 인스턴스를 꺼낼 때 사용합니다. */
 const MAP_ID = 'trip-map';
-/** 처음 표시 위치·확대 수준 (표시할 장소·맛집이 하나도 없을 때). 한국~일본이 한 화면에 보이는 넓은 지도 */
+/** 처음 표시 위치·확대 수준 (표시할 일정이나 후보가 하나도 없을 때). 한국~일본이 한 화면에 보이는 넓은 지도 */
 const DEFAULT_CENTER = { lat: 35.5, lng: 132 };
 const DEFAULT_ZOOM = 5;
 /** 지도 높이 (화면 크기별) */
 const MAP_HEIGHT = 'h-[365px] max-tab:h-[310px] max-phone:h-[270px]';
-/** 지도에 그릴 항목 하나 (장소 핀 또는 맛집 배지) */
+/** 지도에 그릴 항목 하나 (일정 핀 또는 후보 배지) */
 type MapItem =
     | { type: 'stop'; id: string; position: google.maps.LatLngLiteral; number: number; stop: Stop }
-    | { type: 'food'; id: string; position: google.maps.LatLngLiteral; food: Candidate };
+    | { type: 'candidate'; id: string; position: google.maps.LatLngLiteral; candidate: Candidate };
 
 export function TripMap(props: TripMapProps) {
     const { status } = useMaps();
@@ -125,7 +126,17 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
     const [showCandidates, setShowCandidates] = useState(false);
     const [filtersOpen, setFiltersOpen] = useState(false);
     const [hiddenCategories, setHiddenCategories] = useState<Set<Category>>(() => new Set());
-    const categories = [...new Set([...stops.map(stopIconName), ...candidates.map(food => food.category)])];
+    const categories = [...new Set([...stops.map(stopIconName), ...candidates.map(candidate => candidate.category)])];
+    const toggleCategory = (category: Category, visible: boolean) => setHiddenCategories(previous => {
+        const next = new Set(previous);
+        if (visible) next.delete(category);
+        else next.add(category);
+        return next;
+    });
+    const resetFilters = () => {
+        setHiddenCategories(new Set());
+        setShowCandidates(true);
+    };
     const [routePanelOpen, setRoutePanelOpen] = useState(false);
     const [routeColor, setRouteColor] = useState<string>(ROUTE_COLORS[0].value);
     const [myPosition, setMyPosition] = useState<google.maps.LatLngLiteral | null>(null);
@@ -145,12 +156,12 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
             type: 'stop', id: stop.id, position: stopPosition(stop), number: index + 1, stop,
         }));
         const scheduled = new Set(stops.map(currentCandidateId));
-        for (const food of candidates) {
-            if (!showCandidates && selectedId !== food.id) continue;
-            if (scheduled.has(food.id) || food.lat === null || food.lng === null) continue;
-            list.push({ type: 'food', id: food.id, position: { lat: food.lat, lng: food.lng }, food });
+        for (const candidate of candidates) {
+            if (!showCandidates && selectedId !== candidate.id) continue;
+            if (scheduled.has(candidate.id) || candidate.lat === null || candidate.lng === null) continue;
+            list.push({ type: 'candidate', id: candidate.id, position: { lat: candidate.lat, lng: candidate.lng }, candidate });
         }
-        return list.filter(item => !hiddenCategories.has(item.type === 'stop' ? stopIconName(item.stop) : item.food.category));
+        return list.filter(item => !hiddenCategories.has(item.type === 'stop' ? stopIconName(item.stop) : item.candidate.category));
     }, [stops, candidates, showCandidates, hiddenCategories, selectedId]);
 
     const groups = useMemo(() => {
@@ -194,7 +205,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
     const showFocusedItem = useEffectEvent(() => {
         if (!focusRequest || !map) return;
         const item = items.find(entry => entry.id === focusRequest.id);
-        if (!item) return; // 위치 없는 맛집이거나 맛집 숨김 상태
+        if (!item) return; // 좌표가 없거나 필터로 숨겨진 항목
         // 확대를 먼저 맞춘 뒤, 그 확대 수준 기준으로 바텀시트에 가리지 않는 위치로 이동합니다.
         if ((map.getZoom() ?? 0) < 14) map.setZoom(15);
         map.panTo(shiftForInset(map, item.position, insetRef.current));
@@ -237,7 +248,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
         onSelect(item.id);
         setInfoId(item.id);
     };
-    const hiddenCandidates = candidates.filter(food => food.lat === null).length;
+    const hiddenCandidates = candidates.filter(candidate => candidate.lat === null).length;
 
     // 지도 우측 하단. 휴대폰은 바텀시트 위로 올리되 지도 위쪽을 벗어나지 않게 제한합니다.
     const controls = (
@@ -262,11 +273,12 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
             <div ref={regionRef} role="region" aria-label="방문 순서와 후보가 표시된 지도" className={fill ? 'relative h-full' : desktop ? 'relative min-h-0 flex-1' : 'relative scroll-mt-[100px]'}>
                 {controls}
                 <MapFilterDialog open={filtersOpen} onClose={() => setFiltersOpen(false)} categories={categories}
-                    showCandidates={showCandidates} setShowCandidates={setShowCandidates} hiddenCategories={hiddenCategories} setHiddenCategories={setHiddenCategories} />
+                    showCandidates={showCandidates} onShowCandidatesChange={setShowCandidates} hiddenCategories={hiddenCategories}
+                    onToggleCategory={toggleCategory} onReset={resetFilters} />
                 <Map
                     id={MAP_ID}
                     mapId={config.mapId} // 고급 마커(AdvancedMarker)를 쓰려면 Map ID 가 필요
-                    // 첫 항목(장소 → 위치 있는 맛집 순) 근처에서 시작하고, 곧바로 fitAll 이 전체가 보이게 맞춥니다.
+                    // 첫 항목(일정 → 위치 있는 후보 순) 근처에서 시작하고, 곧바로 fitAll 이 전체가 보이게 맞춥니다.
                     defaultCenter={items[0]?.position ?? DEFAULT_CENTER}
                     defaultZoom={items[0] ? 11 : DEFAULT_ZOOM}
                     // 지도 위에서는 휠·한 손가락으로 바로 조작합니다. Ctrl 안내도 표시하지 않습니다.
@@ -303,7 +315,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
                                 // anchorLeft/Top -50%: 원의 중심이 좌표에 오도록 (기본값은 아래쪽 가운데)
                                 anchorLeft="-50%"
                                 anchorTop="-50%"
-                                // 선택된 핀을 맨 위에, 장소 핀은 맛집 배지보다 위에
+                                // 선택된 핀을 맨 위에, 일정 핀은 후보 배지보다 위에
                                 zIndex={selected ? 1000 : 500 - item.number}
                             >
                                 <PlaceMarker icon={stopIconName(item.stop)} color={item.stop.iconColor} number={item.number} selected={selected} />
@@ -312,13 +324,13 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
                             <AdvancedMarker
                                 key={key}
                                 position={item.position}
-                                title={item.food.name}
+                                title={item.candidate.name}
                                 onClick={open}
                                 anchorLeft="-50%"
                                 anchorTop="-50%"
                                 zIndex={selected ? 1000 : 100}
                             >
-                                <PlaceMarker icon={item.food.category} color={item.food.iconColor} selected={selected} />
+                                <PlaceMarker icon={item.candidate.category} color={item.candidate.iconColor} selected={selected} />
                             </AdvancedMarker>
                         );
                     })}
@@ -340,7 +352,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
                             {infoGroup && infoGroup.length > 1 && <div className="mb-2 grid max-h-36 gap-1 overflow-y-auto border-b border-line pb-2" role="group" aria-label="같은 위치의 일정과 후보">
                                 {infoGroup.map(item => <button key={item.id} type="button" aria-pressed={item.id === infoItem.id}
                                     onClick={() => openItem(item)} className="rounded-md px-2 py-1 text-left text-xs hover:bg-light aria-pressed:bg-light aria-pressed:font-bold aria-pressed:text-accent-ink">
-                                    {item.type === 'stop' ? `${item.number}. ${item.stop.title}` : `후보 · ${item.food.name}`}
+                                    {item.type === 'stop' ? `${item.number}. ${item.stop.title}` : `후보 · ${item.candidate.name}`}
                                 </button>)}
                             </div>}
                             <InfoContent item={infoItem} onStopDetail={onStopDetail} onCandidateEdit={onCandidateEdit} />
@@ -348,7 +360,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
                     )}
                 </Map>
             </div>
-            <RoutePanel stops={stops} fill={fill} desktop={desktop} bottomInset={bottomInset} open={routePanelOpen}
+            <RoutePanel stops={stops} variant={variant} bottomInset={bottomInset} open={routePanelOpen}
                 setOpen={setRoutePanelOpen} routeColor={routeColor} setRouteColor={setRouteColor} route={route} />
             {/* 범례: fill 모드는 바텀시트에 가려지므로 생략 */}
             {!fill && !desktop && (
@@ -400,8 +412,8 @@ function InfoTitle({ item }: { item: MapItem }) {
             ) : (
                 // 후보도 지도 배지와 같은 사용자 색상과 대비를 사용합니다.
                 <>
-                    <span className="mr-1 inline-flex align-middle"><PlaceMarker icon={item.food.category} color={item.food.iconColor} /></span>
-                    {item.food.name}
+                    <span className="mr-1 inline-flex align-middle"><PlaceMarker icon={item.candidate.category} color={item.candidate.iconColor} /></span>
+                    {item.candidate.name}
                 </>
             )}
         </strong>
@@ -428,16 +440,16 @@ function InfoContent({ item, onStopDetail, onCandidateEdit }: { item: MapItem; o
             </div>
         );
     }
-    const { food } = item;
+    const { candidate } = item;
     // 메뉴·예산을 " · " 로 이어 한 줄로 (둘 다 비어 있으면 줄 생략)
-    const summary = [food.menu, food.budget].filter(Boolean).join(' · ');
+    const summary = [candidate.menu, candidate.budget].filter(Boolean).join(' · ');
     return (
         <div className="map-info">
             {summary && <p>{summary}</p>}
             <div className="map-info-actions">
-                <ExternalLink href={gmaps(food.query, true)}>길찾기</ExternalLink>
-                <ExternalLink href={gmaps(food.query, true, 'walking')}>도보</ExternalLink>
-                <button type="button" className="btn btn-mini" onClick={() => onCandidateEdit(food.id)}>
+                <ExternalLink href={gmaps(candidate.query, true)}>길찾기</ExternalLink>
+                <ExternalLink href={gmaps(candidate.query, true, 'walking')}>도보</ExternalLink>
+                <button type="button" className="btn btn-mini" onClick={() => onCandidateEdit(candidate.id)}>
                     편집
                 </button>
             </div>

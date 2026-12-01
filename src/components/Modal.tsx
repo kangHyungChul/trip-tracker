@@ -1,7 +1,7 @@
 // 네이티브 <dialog> 요소를 React 상태(open)로 제어하는 공통 모달.
 // showModal() 을 써야 배경 클릭 차단·포커스 가두기·Esc 닫기가 브라우저 기본 동작으로 처리됩니다.
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 
 interface ModalProps {
@@ -17,13 +17,31 @@ interface ModalProps {
 
 export function Modal({ open, onClose, children, labelledBy, size = 'default' }: ModalProps) {
     const ref = useRef<HTMLDialogElement>(null);
+    const opener = useRef<HTMLElement | null>(null);
+
+    useLayoutEffect(() => {
+        const dialog = ref.current;
+        return () => {
+            if (!dialog?.open) return;
+            const target = opener.current;
+            dialog.close();
+            // Conditional dialogs can leave focus on the body after removal.
+            requestAnimationFrame(() => {
+                if (document.activeElement === document.body && !document.querySelector('dialog[open]') && target?.isConnected) {
+                    target.focus({ preventScroll: true });
+                }
+            });
+        };
+    }, []);
 
     // open 값과 실제 dialog 열림 상태를 맞춥니다.
     useEffect(() => {
         const dialog = ref.current;
         if (!dialog) return;
-        if (open && !dialog.open) dialog.showModal();
-        else if (!open && dialog.open) dialog.close();
+        if (open && !dialog.open) {
+            opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+            dialog.showModal();
+        } else if (!open && dialog.open) dialog.close();
     }, [open]);
 
     return (

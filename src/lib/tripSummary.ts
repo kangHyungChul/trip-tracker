@@ -18,10 +18,10 @@ export function formatDateRange(trip: Trip): string {
     return first === last ? start : `${start} — ${shortDate(last)}`;
 }
 
-/** 여행의 장소·맛집 개수 */
+/** 여행의 일정·후보 개수 */
 export function countItems(trip: Trip) {
     return {
         stops: trip.days.reduce((sum, day) => sum + day.stops.length, 0),
-        foods: trip.candidates?.length ?? 0,
+        candidates: trip.candidates?.length ?? 0,
     };
 }

@@ -1,4 +1,4 @@
-// 좌표가 없는 맛집·카페의 위치를 Google 장소 검색으로 자동으로 찾아 채우는 훅.
+// 좌표가 없는 장소 후보의 위치를 Google 장소 검색으로 자동으로 찾아 채우는 훅.
 // 예전 버전에서 옮겨 온 데이터 중 예시 여행에 없던 가게(직접 추가했던 가게)가 대상입니다.
 // 한 번 시도한 가게는 페이지를 새로고침하기 전까지 다시 시도하지 않습니다. (요금·반복 오류 방지)
 
@@ -7,7 +7,7 @@ import { useEffect, useRef } from 'react';
 import { resolveLocationWithFallback } from '../lib/placeLookup';
 import type { Trip } from '../types';
 
-/** 이미 시도한 가게 (여행ID:맛집ID:검색어). 모듈 변수라 화면을 오가도 유지됩니다. */
+/** 이미 조회한 후보 (여행 ID, 후보 ID, 검색어). 모듈 변수라 화면을 오가도 유지됩니다. */
 const attempted = new Set<string>();
 
 export function useAutoLocateCandidates(
@@ -30,8 +30,8 @@ export function useAutoLocateCandidates(
         if (!ready) return;
         // 아직 조회하지 않은 위치 미정 후보만 대상으로 합니다.
         const pending = (trip.candidates ?? [])
-                .filter(food => food.lat === null)
-                .map(food => ({ food, key: `${trip.id}:${food.id}:${food.query}:${food.localQuery ?? ''}` }))
+                .filter(candidate => candidate.lat === null)
+                .map(candidate => ({ candidate, key: `${trip.id}:${candidate.id}:${candidate.query}:${candidate.localQuery ?? ''}` }))
                 .filter(item => !attempted.has(item.key));
         if (!pending.length) return;
         pending.forEach(item => attempted.add(item.key));
@@ -40,13 +40,13 @@ export function useAutoLocateCandidates(
         void (async () => {
             let found = 0;
             let missing = 0;
-            for (const { food, key } of pending) {
+            for (const { candidate, key } of pending) {
                 if (!mounted.current) {
                     attempted.delete(key); // 다음에 화면이 열리면 다시 시도
                     continue;
                 }
                 try {
-                    const place = await resolveLocationWithFallback(food.query, food.localQuery);
+                    const place = await resolveLocationWithFallback(candidate.query, candidate.localQuery);
                     if (!mounted.current) {
                         attempted.delete(key);
                         continue;
@@ -59,7 +59,7 @@ export function useAutoLocateCandidates(
                     // 그사이 사용자가 직접 위치를 지정했을 수 있으므로 여전히 null 인 경우에만 채웁니다.
                     update(current => ({
                         ...current,
-                        candidates: current.candidates?.map(item => (item.id === food.id && item.lat === null && item.query === food.query && item.localQuery === food.localQuery ? { ...item, lat: place.lat, lng: place.lng } : item)) ?? [],
+                        candidates: current.candidates?.map(item => (item.id === candidate.id && item.lat === null && item.query === candidate.query && item.localQuery === candidate.localQuery ? { ...item, lat: place.lat, lng: place.lng } : item)) ?? [],
                     }));
                 } catch (error) {
                     // API 미사용 설정·키 제한 같은 공통 오류는 반복해도 실패하므로 중단합니다.

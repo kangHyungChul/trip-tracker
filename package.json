@@ -10,6 +10,8 @@
         "preview": "vite preview",
         "test": "vitest run",
         "lint": "eslint src",
+        "size:initial": "node scripts/initial-bundle-size.mjs",
+        "check": "npm run lint && npm test && npm run build && npm run size:initial -- 230",
         "seed": "py scripts/make-seed.py",
         "geocode": "node scripts/geocode-foods.mjs",
         "icons": "node scripts/generate-icons.mjs",

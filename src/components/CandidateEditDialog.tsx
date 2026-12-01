@@ -15,27 +15,27 @@ import { PlaceIconPicker } from './PlaceIconPicker';
 
 interface CandidateEditDialogProps {
     open: boolean;
-    /** 편집할 맛집. null 이면 새로 추가 */
-    food: Candidate | null;
-    /** 가게 이름 검색 시 이 근처를 우선 */
+    /** 편집할 장소 후보. null 이면 새로 추가 */
+    candidate: Candidate | null;
+    /** 장소 이름 검색 시 이 근처를 우선 */
     bias?: LatLng | null;
     onClose: () => void;
-    onSave: (food: Omit<Candidate, 'id'> & { id?: string }) => void;
+    onSave: (candidate: Omit<Candidate, 'id'> & { id?: string }) => void;
     onDelete: (id: string) => void;
 }
 
 
 export function CandidateEditDialog(props: CandidateEditDialogProps) {
     return (
-        <Modal open={props.open} onClose={props.onClose} labelledBy="food-heading">
-            <FoodForm {...props} />
+        <Modal open={props.open} onClose={props.onClose} labelledBy="candidate-heading">
+            <CandidateForm {...props} />
         </Modal>
     );
 }
 
-function FoodForm({ food, bias, onClose, onSave, onDelete }: CandidateEditDialogProps) {
-    // 처음 열릴 때 한 번만 폼 상태를 만듭니다. (새 맛집은 빈 값, 좌표 null)
-    const [draft, setDraft] = useState<Omit<Candidate, 'id'> & { id?: string }>(() => (food ? clone(food) : blankCandidate()));
+function CandidateForm({ candidate, bias, onClose, onSave, onDelete }: CandidateEditDialogProps) {
+    // 처음 열릴 때 한 번만 폼 상태를 만듭니다. (새 후보는 빈 값, 좌표 null)
+    const [draft, setDraft] = useState<Omit<Candidate, 'id'> & { id?: string }>(() => (candidate ? clone(candidate) : blankCandidate()));
     const set = <K extends keyof Candidate>(key: K, value: Candidate[K]) => setDraft(prev => ({ ...prev, [key]: value }));
     // 텍스트 입력칸 공통 속성
     const text = (key: 'name' | 'query' | 'menu' | 'budget' | 'kind' | 'hours' | 'parking' | 'source') => ({
@@ -54,7 +54,7 @@ function FoodForm({ food, bias, onClose, onSave, onDelete }: CandidateEditDialog
 
     return (
         <form onSubmit={submit}>
-            <ModalHead id="food-heading" title={food ? '후보 편집' : '후보 추가'} onClose={onClose} />
+            <ModalHead id="candidate-heading" title={candidate ? '후보 편집' : '후보 추가'} onClose={onClose} />
             <div className="px-[25px] py-[22px] max-phone:p-[18px]">
                 <PlaceLocator
                     lat={draft.lat}
@@ -88,13 +88,13 @@ function FoodForm({ food, bias, onClose, onSave, onDelete }: CandidateEditDialog
                 <Hint>후보는 여행 전체에서 공유하며 날짜에 속하지 않습니다. 방문을 정하면 ‘일정에 추가’에서 날짜와 순서를 선택하세요.</Hint>
             </div>
             <ModalFooter>
-                {food && (
-                    <button type="button" className="btn btn-danger mr-auto" onClick={() => onDelete(food.id)}>
+                {candidate && (
+                    <button type="button" className="btn btn-danger mr-auto" onClick={() => onDelete(candidate.id)}>
                         삭제
                     </button>
                 )}
                 <button type="button" className="btn btn-outline" onClick={onClose}>취소</button>
-                <button type="submit" className="btn btn-primary">{food ? '변경 내용 저장' : '후보 추가'}</button>
+                <button type="submit" className="btn btn-primary">{candidate ? '변경 내용 저장' : '후보 추가'}</button>
             </ModalFooter>
         </form>
     );

@@ -2,7 +2,7 @@ import seed from '../data/seed.json';
 import type { CandidateCategory } from '../types';
 import { LEGACY_CURRENCY } from './currency';
 import { parseISODate, splitTimeText } from './datetime';
-import { isRecord as isObject } from './tripPayload';
+import { isRecord as isObject } from './record';
 
 /** 기존 가고시마 여행의 로컬·클라우드 저장 ID를 유지합니다. */
 export const LEGACY_TRIP_ID = 'kagoshima-2026';

@@ -1,22 +1,21 @@
-// 여행 데이터의 검증·버전 변환·계산 로직.
+// 현재 여행 데이터 검증, 가져오기 및 생성.
 // UI와 분리된 순수 함수만 모아 두어 Vitest로 바로 테스트할 수 있습니다.
 
-import { isRecord as isObject } from './tripPayload';
+import { isRecord as isObject } from './record';
 import { migrateV1, migrateV2 } from './tripLegacy';
 import { iconColor, isIconColor } from './iconColors';
-import { inferStopIcon, isStopIcon, STOP_ICON_LABELS } from './stopIcons';
+import { inferStopIcon, isStopIcon } from './stopIcons';
 import { CURRENCY_PATTERN, DEFAULT_CURRENCY, LEGACY_CURRENCY } from './currency';
 import { isValidISODate, isValidTime } from './datetime';
-import { businessFields, transportFields } from './planning';
+import { BUSINESS_HOURS_KEYS, TRANSPORT_KEYS } from '../types';
 import type { CostUnit, Day, Candidate, CandidateCategory, Stop, TravelMode, Trip } from '../types';
 
-export { guessCategory, LEGACY_TRIP_ID, migrateV1, migrateV2 } from './tripLegacy';
 
 /** 날짜 개수 상한 (너무 큰 파일·실수 입력 방지) */
 export const MAX_DAYS = 30;
 /** 하루 장소 개수 상한 */
 export const MAX_STOPS_PER_DAY = 100;
-/** 하루 맛집·카페 개수 상한 */
+/** 구형 백업의 일자별 후보 개수 상한 */
 export const MAX_FOODS_PER_DAY = 100;
 /** 여행 ID 형식: 클라우드 trip_key 로도 쓰이므로 schema.sql 의 검사와 같은 규칙 */
 export const TRIP_ID_PATTERN = /^[A-Za-z0-9_-]{1,100}$/;
@@ -58,8 +57,8 @@ function uniqueId(value: unknown, ids: Set<string>, message: string): string {
 
 // ───────────────────────── 항목별 검증 ─────────────────────────
 
-/** 맛집·카페 1개 검증. 알 수 없는 키는 버리고 정해진 필드만 새 객체로 만듭니다. */
-function validateFood(value: unknown, ids: Set<string>): Candidate {
+/** 장소 후보 1개 검증. 알 수 없는 키는 버리고 정해진 필드만 새 객체로 만듭니다. */
+function validateCandidate(value: unknown, ids: Set<string>): Candidate {
     const message = '장소 후보 항목 형식을 확인하세요.';
     if (!isObject(value)) throw new Error(message);
     const id = uniqueId(value.id, ids, '중복되거나 잘못된 후보 ID입니다.');
@@ -69,7 +68,7 @@ function validateFood(value: unknown, ids: Set<string>): Candidate {
     const query = str(value.query, 10000, message);
     if (!name.trim() || !query.trim()) throw new Error('장소 후보 이름과 구글지도 검색어가 필요합니다.');
     // 좌표는 "둘 다 숫자" 또는 "둘 다 null(위치 미정)" 만 허용합니다.
-    const coordMessage = '맛집 지도 좌표가 올바르지 않습니다.';
+    const coordMessage = '장소 후보의 지도 좌표가 올바르지 않습니다.';
     const hasCoords = value.lat !== null || value.lng !== null;
     return {
         id,
@@ -83,14 +82,14 @@ function validateFood(value: unknown, ids: Set<string>): Candidate {
         menu: str(value.menu, 10000, message),
         budget: str(value.budget, 10000, message),
         kind: str(value.kind, 10000, message),
-        businessHours: optionalTextFields(value.businessHours, Object.keys(businessFields) as (keyof typeof businessFields)[]),
+        businessHours: optionalTextFields(value.businessHours, BUSINESS_HOURS_KEYS),
         hours: str(value.hours, 10000, message),
         parking: str(value.parking, 10000, message),
         source: str(value.source, 10000, message),
     };
 }
 
-/** 장소 1개 검증. ids 는 여행 전체 장소·맛집 ID 중복을 막기 위한 집합입니다. */
+/** 장소 1개 검증. ids 는 여행 전체 일정·후보 ID 중복을 막기 위한 집합입니다. */
 function validateCandidateIds(value: unknown, message: string): string[] {
     if (!Array.isArray(value) || value.length > 3000) throw new Error(message);
     return [...new Set(value.map(id => str(id, 200, message)))];
@@ -157,8 +156,8 @@ function validateStop(value: unknown, ids: Set<string>): Stop {
         ...(value.sourceCandidateId !== undefined ? { sourceCandidateId: str(value.sourceCandidateId, 200, message) } : {}),
         candidateIds: value.candidateIds === undefined ? undefined : validateCandidateIds(value.candidateIds, message),
         selectedCandidateId: value.selectedCandidateId === undefined ? undefined : str(value.selectedCandidateId, 200, message),
-        transport: optionalTextFields(value.transport, Object.keys(transportFields) as (keyof typeof transportFields)[]),
-        businessHours: optionalTextFields(value.businessHours, Object.keys(businessFields) as (keyof typeof businessFields)[]),
+        transport: optionalTextFields(value.transport, TRANSPORT_KEYS),
+        businessHours: optionalTextFields(value.businessHours, BUSINESS_HOURS_KEYS),
         mode: value.mode as TravelMode,
         // 체크 여부는 누락돼도 false 로 보정합니다.
         done: !!value.done,
@@ -207,7 +206,7 @@ export function validateTrip(value: unknown): Trip {
     // 통화: 없으면(통화 기능 이전 데이터) 엔화로 보정, 있으면 세 글자 코드여야 합니다.
     const currency = value.currency === undefined ? LEGACY_CURRENCY : value.currency;
     if (typeof currency !== 'string' || !CURRENCY_PATTERN.test(currency)) throw new Error('통화 코드는 KRW·JPY 같은 영문 대문자 세 글자여야 합니다.');
-    // 날짜 ID 는 날짜끼리, 장소·맛집 ID 는 서로 섞여도(지도 선택에 같은 ID 공간을 씀) 중복되면 안 됩니다.
+    // 날짜 ID 는 날짜끼리, 일정·후보 ID는 서로 섞여도(지도 선택에 같은 ID 공간을 씀) 중복되면 안 됩니다.
     const dayIds = new Set<string>();
     const itemIds = new Set<string>();
     const trip: Trip = {
@@ -224,7 +223,7 @@ export function validateTrip(value: unknown): Trip {
         days: value.days.map(day => validateDay(day, dayIds, itemIds)),
     };
     if (value.candidates !== undefined && (!Array.isArray(value.candidates) || value.candidates.length > 3000)) throw new Error('장소 후보 목록을 확인하세요.');
-    trip.candidates = ((value.candidates ?? []) as unknown[]).map(item => validateFood(item, itemIds));
+    trip.candidates = ((value.candidates ?? []) as unknown[]).map(item => validateCandidate(item, itemIds));
     if (trip.candidates.length > 3000) throw new Error('장소 후보는 여행당 최대 3000개입니다.');
     // 선택 필드는 문자열일 때만 유지합니다.
     if (value.timeZone !== undefined) {
@@ -264,39 +263,6 @@ export function parseTrip(value: unknown, options: { id?: string } = {}): Trip {
     return validateTrip(data);
 }
 
-// ───────────────────────── 계산·검색 ─────────────────────────
-
-/**
- * 하루 비용 합계 (여행 통화 기준).
- * 1인당 금액은 인원수를 곱하고, 차량·전체 금액과 추가 고정비는 1회만 더합니다.
- */
-export function dayCost(day: Day, travelers: number): number {
-    return day.stops.reduce(
-        (sum, stop) => sum + stop.amount * (stop.unit === 'adult' ? travelers : 1) + stop.extraAmount,
-        0,
-    );
-}
-
-/** 대소문자 무시 부분 일치. 검색어가 비어 있으면 항상 일치로 봅니다. */
-const includesTerm = (fields: string[], term: string): boolean => {
-    const t = term.trim().toLowerCase();
-    if (!t) return true;
-    return fields.some(field => field.toLowerCase().includes(t));
-};
-
-/**
- * 맛집 검색: 사람이 읽는 텍스트 필드만 대상으로 합니다.
- * (URL·좌표 문자열까지 걸리지 않도록 JSON 전체 검색은 하지 않음)
- */
-export function candidateMatches(food: Candidate, term: string): boolean {
-    return includesTerm([food.name, food.query, food.localQuery ?? '', food.menu, food.budget, food.kind, food.hours, food.parking, STOP_ICON_LABELS[food.category]], term);
-}
-
-/** 장소 검색: 장소의 텍스트 필드만 검색합니다. (맛집은 별도 탭에서 검색) */
-export function stopMatches(stop: Stop, term: string): boolean {
-    return includesTerm([stop.start, stop.end, stop.timeNote, stop.title, stop.query, stop.localQuery ?? '', stop.kind, stop.duration, stop.fee, stop.parking, stop.note], term);
-}
-
 // ───────────────────────── 새 항목 기본값 ─────────────────────────
 
 /** 장소 추가 시 편집 화면의 기본값 (id 는 저장할 때, 좌표는 구글지도에서 가져올 때 정해짐) */
@@ -309,7 +275,7 @@ export function blankStop(): Omit<Stop, 'id' | 'lat' | 'lng'> {
     };
 }
 
-/** 맛집 추가 시 빈 값 (좌표는 위치를 가져오기 전까지 null) */
+/** 장소 후보 추가 시 빈 값 (좌표는 위치를 가져오기 전까지 null) */
 export function blankCandidate(): Omit<Candidate, 'id'> {
     return { category: 'sightseeing', name: '', query: '', lat: null, lng: null, menu: '', budget: '', kind: '', hours: '', parking: '', source: '' };
 }

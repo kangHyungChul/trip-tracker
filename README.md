@@ -72,7 +72,9 @@ src/
   pages/                  HomePage(여행 목록) · TripPage(여행 화면)
   types.ts                여행 데이터 타입 (version 3)
   data/seed.json          예시 여행 (scripts/make-seed.py 로 생성)
-  lib/trip.ts             현재 일정 검증 · 가져오기 처리 · 비용 · 검색
+  lib/trip.ts             현재 일정 검증 · 가져오기 처리 · 기본값
+  lib/tripCost.ts         일자별 비용 계산
+  lib/tripSearch.ts       일정·후보 검색
   lib/tripLegacy.ts       v1/v2→v3 변환
   lib/tripPayload.ts      저장·백업용 v3 형식
   lib/tripStore.ts        여러 여행 저장(목록·읽기·쓰기·삭제) · 예전 데이터 이전
@@ -96,6 +98,7 @@ npm install
 npm run dev       # 개발 서버 http://localhost:5173 (짧은 링크 API 포함)
 npm test          # Vitest: 데이터 검증·변환·URL 해석·시간 분해 등
 npm run build     # 타입 검사 + dist/ 생성
+npm run check     # 린트·테스트·빌드·초기 JS 230KB gzip 예산 검사
 npm run preview   # 빌드 결과 확인 (/api 없음)
 npm run geocode   # (선택) 예시 맛집 좌표 다시 조회. .env.local 의 키 사용
 npm run seed      # food-coords.json 반영해 src/data/seed.json 재생성 (Python 3)

@@ -7,18 +7,11 @@ import { stopCoordinates } from '../lib/itinerary';
 import { mapsDirections } from '../lib/links';
 import { ExternalLink } from './common';
 
-export const MAP_ICON_BUTTON = 'grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-line bg-paper text-green shadow-card hover:bg-light';
-export const ROUTE_COLORS = [
-    { name: '자홍색', value: '#c026d3' },
-    { name: '선홍색', value: '#e11d48' },
-    { name: '보라색', value: '#6d28d9' },
-    { name: '남색', value: '#172554' },
-] as const;
+import { MAP_ICON_BUTTON, ROUTE_COLORS, type MapVariant } from './mapPresentation';
 
 interface Props {
     stops: Stop[];
-    fill: boolean;
-    desktop: boolean;
+    variant: MapVariant;
     bottomInset: number;
     open: boolean;
     setOpen: (open: boolean) => void;
@@ -27,7 +20,9 @@ interface Props {
     route: ReturnType<typeof useRouteCalculation>;
 }
 
-export function RoutePanel({ stops, fill, desktop, bottomInset, open: routePanelOpen, setOpen, routeColor, setRouteColor, route }: Props) {
+export function RoutePanel({ stops, variant, bottomInset, open: routePanelOpen, setOpen, routeColor, setRouteColor, route }: Props) {
+    const fill = variant === 'fill';
+    const desktop = variant === 'panel';
     const { currentRoute, routesVisible, setRoutesVisible, hasRoutePaths, calculateRoutes, hadRoute } = route;
     const progress = routeProgress(currentRoute?.results ?? [], Math.max(0, stops.length - 1));
     const { confirmedLegs } = progress;

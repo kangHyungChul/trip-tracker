@@ -1,5 +1,5 @@
 // 앱 전체에서 쓰는 여행 데이터 타입 정의.
-// 기기 저장(localStorage), JSON 백업, Supabase payload 모두 이 Trip 형식(version 3)을 그대로 저장합니다.
+// 내부 모델은 저장 경계에서 호환용 필드를 더해 version 3으로 직렬화합니다.
 //
 // version 3 변경점 (version 2 대비)
 //  - 여행마다 고유 id (여러 여행 지원, 클라우드 trip_key 로도 사용)
@@ -9,16 +9,15 @@
 //  - 첫 화면 소개 문구(동행·한 줄 소개·강조 문구)를 여행별 데이터로 이동
 //  - 여행별 통화(currency). 같은 version 3 안에서 추가된 필드라 없으면 JPY(예전 엔화 고정)로 보정
 
-/** 맛집 종류: 지도 배지 모양이 달라집니다. */
 import type { StopIcon } from './lib/stopIcons';
 export type CandidateCategory = StopIcon;
 
-/** 날짜별 맛집·카페 후보 */
+/** 여행 전체에서 관리하는 장소 후보 */
 export interface Candidate {
     iconColor?: string;       // 사용자가 고른 지도 아이콘 색상 (#RRGGBB)
     id: string;               // 여행 전체에서 유일한 ID (장소 ID 와도 겹치지 않음)
-    category: CandidateCategory;   // 식당 / 카페
-    name: string;             // 가게 이름
+    category: CandidateCategory;   // 지도에 표시할 장소 종류
+    name: string;             // 장소 이름
     localQuery?: string;
     query: string;            // 구글지도 검색어·주소 (길찾기 목적지)
     lat: number | null;       // 지도 배지 위도 (아직 위치를 모르면 null → 지도에 표시 안 함)
@@ -37,8 +36,10 @@ export type CostUnit = 'adult' | 'vehicle';
 /** 구글지도 길찾기 이동수단 */
 export type TravelMode = 'driving' | 'walking' | 'transit';
 
-export type Transport = Partial<Record<'service' | 'line' | 'board' | 'alight' | 'duration' | 'fare' | 'alternative', string>>;
-export type BusinessHours = Partial<Record<'open' | 'close' | 'lastOrder' | 'closedWeekdays' | 'exceptions' | 'checkedAt' | 'source', string>>;
+export const TRANSPORT_KEYS = ['service', 'line', 'board', 'alight', 'duration', 'fare', 'alternative'] as const;
+export const BUSINESS_HOURS_KEYS = ['open', 'close', 'lastOrder', 'closedWeekdays', 'exceptions', 'checkedAt', 'source'] as const;
+export type Transport = Partial<Record<typeof TRANSPORT_KEYS[number], string>>;
+export type BusinessHours = Partial<Record<typeof BUSINESS_HOURS_KEYS[number], string>>;
 
 export interface ArrivalPoint {
     type: 'parking' | 'entrance';

@@ -91,8 +91,8 @@ export function HomePage({ onOpenSettings }: HomePageProps) {
         const ok = await confirm({
             title: `'${title}' 여행을 삭제할까요?`,
             message: cloud
-                ? '날짜·장소·맛집이 모두 삭제되며, 이 앱을 쓰는 모든 기기에서 사라집니다.\n첫 화면 ‘저장·백업 → 휴지통’에서 복구할 수 있습니다.'
-                : '이 기기에서 날짜·장소·맛집이 모두 삭제되며 되돌릴 수 없습니다.',
+                ? '날짜·일정·장소 후보가 모두 삭제되며, 이 앱을 쓰는 모든 기기에서 사라집니다.\n첫 화면 ‘저장·백업 → 휴지통’에서 복구할 수 있습니다.'
+                : '이 기기에서 날짜·일정·장소 후보가 모두 삭제되며 되돌릴 수 없습니다.',
             confirmLabel: '여행 삭제',
             danger: true,
         });
@@ -210,7 +210,7 @@ function TripCard({ entry, onDelete }: { entry: StoredTrip; onDelete: (id: strin
                     <div className="flex flex-wrap gap-x-4 gap-y-2 border-t border-line pt-4 text-[12px] text-muted">
                         <span className="flex items-center gap-1.5"><CalendarDays className="size-3.5" />{trip.days.length}일</span>
                         <span className="flex items-center gap-1.5"><MapPin className="size-3.5" />일정 {counts.stops}</span>
-                        <span className="flex items-center gap-1.5"><Bookmark className="size-3.5" />후보 {counts.foods}</span>
+                        <span className="flex items-center gap-1.5"><Bookmark className="size-3.5" />후보 {counts.candidates}</span>
                     </div>
                     {trip.updatedAt && <small className="mt-3 block text-[11px] text-muted">{new Date(trip.updatedAt).toLocaleDateString('ko-KR')} 수정</small>}
                 </div>

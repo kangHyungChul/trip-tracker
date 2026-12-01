@@ -1,32 +1,25 @@
-// 여행 화면: 날짜 탭, 지도, 일정·맛집 목록과 각종 편집 모달.
-// 여행 데이터(useTrip) 상태를 받아 화면 영역과 모달에 나눠 주고, 데이터 변경 동작을 한곳에서 처리합니다.
+// 여행 화면에서 날짜, 지도 선택과 편집 흐름을 조정합니다.
 
-import { errorMessage } from '../lib/errors';
-import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Clock, MapPin, ArrowLeft, ArrowUpDown, ArrowUpRight, Check, Cloud, Plus, Search, Settings, TriangleAlert } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { MapPin, ArrowLeft, Check, Cloud, Plus, Settings, TriangleAlert } from 'lucide-react';
 import { AppHeader, headerButton, headerIconButton } from '../components/AppHeader';
 import type { SheetHeights, SheetSnap } from '../components/BottomSheet';
 import type { DayFields } from '../components/DayEditDialog';
 import { DesktopPlannerLayout, PhonePlannerLayout, RegularPlannerLayout } from '../components/PlannerLayouts';
 import { DayTabs } from '../components/DayTabs';
 import { PlannerHeading } from '../components/PlannerHeading';
-import { CandidateCard } from '../components/CandidateCard';
-import { CandidateEditDialog } from '../components/CandidateEditDialog';
-import { currentCandidateId, isScheduledFrom, scheduleCandidate, type ScheduleCandidateInput } from '../lib/itinerary';
-import { SortableStopList } from '../components/SortableStopList';
-import { VehicleLeg, ScheduleExtras } from '../components/ScheduleExtras';
-import { LiveSchedule } from '../components/LiveSchedule';
-import { CoordinateCorrection, applyCoordinateChanges } from '../components/CoordinateCorrection';
+import { type ScheduleCandidateInput } from '../lib/itinerary';
+import { CandidateList } from '../components/CandidateList';
+import { ScheduleList } from '../components/ScheduleList';
+import { DayInfoPanel } from '../components/DayInfoPanel';
+import { TripListSection, type TripListView } from '../components/TripListSection';
+import { applyCoordinateChanges } from '../components/CoordinateCorrection';
 import { effectiveStop } from '../lib/planning';
-import { StopCard } from '../components/StopCard';
-import { StopDetailDialog } from '../components/StopDetailDialog';
-import { TripInfoDialog, type TripInfo } from '../components/TripInfoDialog';
+import type { TripInfo } from '../components/TripInfoDialog';
 import { TripMap, type FocusRequest } from '../components/TripMap';
-import { TripStorageDialog } from '../components/TripStorageDialog';
-import { formatMoney } from '../lib/currency';
-import { addDays, shortDate } from '../lib/datetime';
+import { TripDialogs, type TripDialog } from '../components/TripDialogs';
+import { shortDate } from '../lib/datetime';
 import { lastDayKey, readItem, writeItem } from '../lib/storage';
-import { clone, dayCost, candidateMatches, newId, stopMatches, validateTrip } from '../lib/trip';
 import { formatDateRange } from '../lib/tripSummary';
 import { requestConflictPrompt } from '../lib/sync';
 import { useAutoLocateCandidates } from '../hooks/useAutoLocateCandidates';
@@ -34,28 +27,14 @@ import { useConfirm } from '../hooks/useConfirm';
 import { useMapsReady } from '../hooks/useMaps';
 import { PHONE_QUERY, useMediaQuery } from '../hooks/useMediaQuery';
 import { useToast } from '../hooks/useToast';
+import { createTripActions, type TripActionResult } from '../lib/tripActions';
 import { useTrip } from '../hooks/useTrip';
 import type { Day, Candidate, Stop, Trip } from '../types';
 
-const DayEditDialog = lazy(() => import('../components/DayEditDialog').then(module => ({ default: module.DayEditDialog })));
-const StopEditDialog = lazy(() => import('../components/StopEditDialog').then(module => ({ default: module.StopEditDialog })));
-const CandidateScheduleDialog = lazy(() => import('../components/CandidateScheduleDialog').then(module => ({ default: module.CandidateScheduleDialog })));
-
-/** 오른쪽 목록 보기 방식: 일정 / 맛집·카페 */
-type View = 'route' | 'candidates';
-
-/** 모달 열림 상태: undefined = 닫힘, null = 새 항목, 문자열 = 해당 항목 편집 */
-type TripDialog =
-    | { type: 'detail' | 'scheduleCandidate'; id: string }
-    | { type: 'editStop' | 'editDay' | 'editCandidate'; id: string | null }
-    | { type: 'info' | 'storage' | 'live' | 'correction' };
-
-/** 휴대폰 바텀시트에서 카드로 스크롤할 때, 위에 고정된 ‘일정/맛집’ 탭 줄에 가리지 않도록 띄울 높이(px) */
+/** 휴대폰 바텀시트에서 카드로 스크롤할 때, 위에 고정된 ‘일정/후보’ 탭 줄에 가리지 않도록 띄울 높이(px) */
 const SHEET_STICKY_OFFSET = 60;
 /** 휴대폰 화면의 동그란 아이콘 버튼 공통 스타일 (상단바·시트 머리) */
 const PHONE_ICON_BUTTON = 'grid h-9 w-9 shrink-0 place-items-center rounded-full p-0 text-[15px] leading-none';
-
-/** 사용자 메시지용 오류 문구 추출 */
 
 interface TripPageProps {
     initialTrip: Trip;
@@ -66,28 +45,19 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     const toast = useToast();
     const confirm = useConfirm(); // 앱 자체 확인창 (브라우저 confirm() 대신)
     const { trip, saveStatus, syncState, syncMessage, commit, update, replace, getTrip } = useTrip(initialTrip);
-    // 좌표 없는 맛집이 있으면 지도 스크립트가 준비된 뒤 자동으로 위치를 찾아 채웁니다.
+    // 좌표 없는 후보가 있으면 지도 스크립트가 준비된 뒤 자동으로 위치를 찾아 채웁니다.
     useAutoLocateCandidates(trip, update, useMapsReady(), toast);
 
     // ── 화면 상태 ──
     const [selectedDayId, setSelectedDayId] = useState(() => readItem(lastDayKey(trip.id)) ?? '');
-    /** 선택된 장소 또는 맛집 ID (지도와 목록이 공유) */
+    /** 선택된 일정 또는 후보 ID (지도와 목록이 공유) */
     const [selectedId, setSelectedId] = useState('');
-    const [view, setView] = useState<View>('route');
+    const [view, setView] = useState<TripListView>('route');
     const [search, setSearch] = useState('');
     const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
     /** 순서 편집 모드 (드래그로 장소 순서 변경) */
     const [reorder, setReorder] = useState(false);
     const reordered = useRef(false); // 순서 편집 중 실제로 바뀐 적이 있는지 (완료 시 안내용)
-    // 여행 인원 입력칸. 입력 도중의 빈 값도 허용하기 위해 문자열로 따로 보관합니다.
-    const [travelersInput, setTravelersInput] = useState(String(trip.travelers));
-    // 렌더링 중 상태 조정 패턴: 데이터 쪽 인원이 바뀌면(백업 불러오기 등) 입력칸도 맞춰 줍니다.
-    const [syncedTravelers, setSyncedTravelers] = useState(trip.travelers);
-    if (syncedTravelers !== trip.travelers) {
-        setSyncedTravelers(trip.travelers);
-        setTravelersInput(String(trip.travelers));
-    }
-
     // ── 휴대폰 화면(폭 480px 이하) 상태 ──
     const isPhone = useMediaQuery(PHONE_QUERY);
     const isDesktop = useMediaQuery('(min-width: 851px)');
@@ -104,11 +74,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     // ── 모달 상태 ──
     const [dialog, setDialog] = useState<TripDialog | null>(null);
     const closeDialog = (type: TripDialog['type']) => setDialog(current => current?.type === type ? null : current);
-    const detailId = dialog?.type === 'detail' ? dialog.id : null;
-    const editStopId = dialog?.type === 'editStop' ? dialog.id : undefined;
     const editDayId = dialog?.type === 'editDay' ? dialog.id : undefined;
-    const editCandidateId = dialog?.type === 'editCandidate' ? dialog.id : undefined;
-    const scheduleCandidateId = dialog?.type === 'scheduleCandidate' ? dialog.id : null;
 
     // 브라우저 탭 제목을 여행 제목과 맞춥니다.
     useEffect(() => {
@@ -124,20 +90,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
         ...item, stops: item.stops.map(stop => effectiveStop(stop, candidateMap)),
     })), [trip.days, candidateMap]);
     const visibleStops = effectiveDays.find(item => item.id === day?.id)?.stops;
-    const filteredStops = visibleStops?.filter((stop, index) => stopMatches(stop, search) ||
-        (day && day.stops[index] !== stop && stopMatches(day.stops[index], search))) ?? [];
-    const filteredCandidates = useMemo(() => (trip.candidates ?? []).filter(food => candidateMatches(food, search)), [trip.candidates, search]);
-    const detailStop = visibleStops && detailId ? visibleStops.find(stop => stop.id === detailId) ?? null : null;
-    const editStop = day && editStopId ? day.stops.find(stop => stop.id === editStopId) ?? null : null;
-    const editCandidate = editCandidateId ? trip.candidates?.find(food => food.id === editCandidateId) ?? null : null;
-    const schedulingCandidate = trip.candidates?.find(item => item.id === scheduleCandidateId);
     const editDay = editDayId ? trip.days.find(item => item.id === editDayId) ?? null : null;
-    // 장소 이름으로 검색할 때 이 근처 결과를 우선하도록 그날(없으면 여행) 첫 장소 좌표를 씁니다.
-    const firstStop = day?.stops[0] ?? trip.days.find(item => item.stops.length)?.stops[0];
-    const bias = firstStop ? { lat: firstStop.lat, lng: firstStop.lng } : null;
-    // 새 날짜의 기본값: 날짜가 정해진 마지막 날의 다음 날
-    const lastDated = [...trip.days].reverse().find(item => item.date);
-    const nextDate = lastDated ? addDays(lastDated.date, 1) : '';
     const dateRange = formatDateRange(trip);
     // 휴대폰 + 날짜가 있을 때만 ‘전체화면 지도 + 바텀시트’ 구성 (날짜가 없으면 안내 화면이라 일반 구성)
     const phoneLayout = isPhone && !!day;
@@ -154,22 +107,12 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
 
     // ── 데이터 변경 도우미 ──
 
-    /** 현재 날짜의 데이터만 바꿔서 저장 */
-    const updateDay = (recipe: (current: Day) => Day) => {
-        if (!day) return;
-        update(current => ({ ...current, days: current.days.map(item => (item.id === day.id ? recipe(item) : item)) }));
-    };
-
-    /** 전체 검증을 통과한 경우에만 저장. 실패하면 오류를 토스트로 보여주고 false */
-    const commitValidated = (next: Trip): boolean => {
-        try {
-            commit(validateTrip(next));
-            return true;
-        } catch (error) {
-            toast(errorMessage(error));
-            return false;
-        }
-    };
+    const actions = createTripActions({ getTrip, commit, update });
+    const commitValidated = (next: Trip) => report(actions.save(next)) !== undefined;
+    function report<T>(result: TripActionResult<T>): T | undefined {
+        if (result.ok) return result.value;
+        toast(result.error);
+    }
 
     // ── 날짜 선택 ──
     const selectDay = (id: string) => {
@@ -216,7 +159,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     /** 지도 핀·배지 클릭: 해당 종류의 탭으로 바꾸고 목록에서 카드가 보이도록 스크롤 */
     const onMapSelect = (id: string) => {
         setSelectedId(id);
-        const isCandidate = !!trip.candidates?.some(food => food.id === id);
+        const isCandidate = !!trip.candidates?.some(candidate => candidate.id === id);
         setView(isCandidate ? 'candidates' : 'route');
         setReorder(false);
         setSearch(''); // 검색으로 카드가 숨겨져 있을 수 있으므로 검색어를 지웁니다.
@@ -231,7 +174,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
 
     // ── 장소 동작 ──
     const toggleDone = (id: string, done: boolean) =>
-        updateDay(current => ({ ...current, stops: current.stops.map(stop => (stop.id === id ? { ...stop, done } : stop)) }));
+        day && actions.toggleDone(day.id, id, done);
 
     const openDetail = (id: string) => {
         setSelectedId(id);
@@ -245,7 +188,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     /** 순서 편집 모드에서 드래그로 바뀐 순서 저장 */
     const reorderStops = (stops: Stop[]) => {
         reordered.current = true;
-        updateDay(current => ({ ...current, stops }));
+        if (day) actions.reorderStops(day.id, stops);
     };
 
     const toggleReorder = () => {
@@ -259,7 +202,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
         const title = day?.stops.find(stop => stop.id === id)?.title ?? '이 장소';
         // await: 사용자가 확인창에서 고를 때까지 기다립니다. 취소하면 아무것도 하지 않음
         if (!(await confirm({ title: `'${title}'을(를) 일정에서 삭제할까요?`, message: '삭제한 장소는 되돌릴 수 없습니다.', confirmLabel: '삭제', danger: true }))) return;
-        updateDay(current => ({ ...current, stops: current.stops.filter(stop => stop.id !== id) }));
+        if (day) actions.deleteStop(day.id, id);
         closeDialog('detail');
         if (selectedId === id) setSelectedId('');
     };
@@ -267,70 +210,50 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     /** 장소 편집 저장. id 가 없으면 새 장소로 오늘 일정 끝에 추가합니다. */
     const saveStop = (input: Omit<Stop, 'id'> & { id?: string }) => {
         if (!day) return;
-        const stop: Stop = { ...input, id: input.id ?? newId() };
-        const next = clone(getTrip());
-        const target = next.days.find(item => item.id === day.id);
-        if (!target) return;
-        const index = target.stops.findIndex(item => item.id === stop.id);
-        if (index >= 0) target.stops[index] = stop;
-        else target.stops.push(stop);
-        if (!commitValidated(next)) return;
+        const stop = report(actions.saveStop(day.id, input));
+        if (!stop) return;
         setSelectedId(stop.id);
         closeDialog('editStop');
         toast(input.id ? '일정 변경 내용을 저장했습니다.' : '일정을 추가했습니다.');
     };
 
-    // ── 맛집 동작 ──
+    // ── 장소 후보 동작 ──
 
-    /** 맛집 저장. id 가 없으면 오늘 맛집 목록 끝에 추가합니다. */
+    /** 새 장소 후보는 여행 공통 목록에 추가합니다. */
     const saveCandidate = (input: Omit<Candidate, 'id'> & { id?: string }) => {
-        const food: Candidate = { ...input, id: input.id ?? newId() };
-        const next = clone(getTrip());
-        next.candidates ??= [];
-        const index = next.candidates.findIndex(item => item.id === food.id);
-        if (index >= 0) next.candidates[index] = food;
-        else next.candidates.push(food);
-        if (!commitValidated(next)) return;
-        setSelectedId(food.id);
+        const candidate = report(actions.saveCandidate(input));
+        if (!candidate) return;
+        setSelectedId(candidate.id);
         closeDialog('editCandidate');
-        toast((input.id ? '후보 변경 내용을 저장했습니다.' : '후보를 추가했습니다.') + (food.lat === null ? ' 위치를 지정하면 지도에서도 볼 수 있습니다.' : ''));
+        toast((input.id ? '후보 변경 내용을 저장했습니다.' : '후보를 추가했습니다.') + (candidate.lat === null ? ' 위치를 지정하면 지도에서도 볼 수 있습니다.' : ''));
     };
 
     const deleteCandidate = async (id: string) => {
-        const name = trip.candidates?.find(food => food.id === id)?.name ?? '이 후보';
+        const name = trip.candidates?.find(candidate => candidate.id === id)?.name ?? '이 후보';
         if (!(await confirm({ title: `'${name}' 후보를 삭제할까요?`, message: '후보함에서 삭제됩니다. 이미 추가한 일정은 유지됩니다.', confirmLabel: '삭제', danger: true }))) return;
-        update(current => ({ ...current, candidates: current.candidates?.filter(food => food.id !== id) ?? [] }));
+        actions.deleteCandidate(id);
         closeDialog('editCandidate');
         if (selectedId === id) setSelectedId('');
     };
 
     const addCandidateToSchedule = (input: ScheduleCandidateInput) => {
-        try {
-            const result = scheduleCandidate(getTrip(), input);
-            if (!commitValidated(result.trip)) return;
-            closeDialog('scheduleCandidate');
-            setSelectedDayId(input.dayId);
-            setSelectedId(result.stop.id);
-            setView('route');
-            setSearch('');
-            setReorder(false);
-            toast('선택한 위치에 일정을 추가했습니다.');
-        } catch (error) { toast(errorMessage(error)); }
+        const result = report(actions.addCandidate(input));
+        if (!result) return;
+        closeDialog('scheduleCandidate');
+        setSelectedDayId(result.dayId);
+        setSelectedId(result.stopId);
+        setView('route');
+        setSearch('');
+        setReorder(false);
+        toast('선택한 위치에 일정을 추가했습니다.');
     };
 
     // ── 날짜 동작 ──
 
     /** 날짜 저장. 편집 중인 날짜가 없으면 새 날짜를 맨 뒤에 추가하고 그 날짜로 이동합니다. */
     const saveDay = (fields: DayFields) => {
-        const next = clone(getTrip());
-        let targetId = editDayId;
-        if (targetId) {
-            next.days = next.days.map(item => (item.id === targetId ? { ...item, ...fields } : item));
-        } else {
-            targetId = newId();
-            next.days.push({ id: targetId, ...fields, stops: [] });
-        }
-        if (!commitValidated(next)) return;
+        const targetId = report(actions.saveDay(editDayId, fields));
+        if (!targetId) return;
         closeDialog('editDay');
         selectDay(targetId);
         toast(editDayId ? '날짜 정보를 저장했습니다.' : '새 날짜를 추가했습니다. ‘장소 추가’로 일정을 채우세요.');
@@ -345,36 +268,17 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
             danger: true,
         });
         if (!ok) return;
-        const index = trip.days.findIndex(item => item.id === editDay.id);
-        const days = trip.days.filter(item => item.id !== editDay.id);
-        update(current => ({ ...current, days: current.days.filter(item => item.id !== editDay.id) }));
+        const nextDayId = actions.deleteDay(editDay.id);
         closeDialog('editDay');
-        // 삭제한 자리의 바로 앞 날짜(첫째 날이었으면 새 첫째 날)로 이동. 남은 날짜가 없으면 빈 화면
-        selectDay(days[Math.max(0, index - 1)]?.id ?? '');
+        selectDay(nextDayId);
         toast('날짜를 삭제했습니다.');
     };
 
     // ── 기타 ──
 
-    /** 여행 인원 입력: 1~20 정수일 때만 즉시 반영 */
-    const changeTravelers = (value: string) => {
-        setTravelersInput(value);
-        const n = Number(value);
-        if (Number.isInteger(n) && n >= 1 && n <= 20) update(current => ({ ...current, travelers: n }));
-    };
-    /** 입력칸을 벗어날 때 잘못된 값이면 원래 값으로 되돌리기 */
-    const blurTravelers = () => {
-        if (travelersInput !== String(trip.travelers)) {
-            setTravelersInput(String(trip.travelers));
-            toast('인원은 1~20명입니다.');
-        }
-    };
-
     const saveInfo = (info: TripInfo) => {
         if (commitValidated({ ...getTrip(), ...info })) closeDialog('info');
     };
-
-    const checkedLabel = trip.checkedAt ? trip.checkedAt.replace(/-/g, '.') : '';
 
     // ── 화면 조각 ──
     // 넓은 화면(일반 구성)과 휴대폰(지도 + 바텀시트 구성)이 같은 조각을 배치만 다르게 해서 씁니다.
@@ -426,19 +330,9 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     /** 날짜 탭 (날짜가 많으면 가로 스크롤). [scrollbar-width:none]: 가로 스크롤은 유지하되 스크롤 막대는 숨깁니다. */
     const dayTabs = <DayTabs days={trip.days} selectedId={day?.id} activeRef={activeChipRef} onSelect={selectDay} onAdd={() => setDialog({ type: 'editDay', id: null })} />;
 
-    const candidateDestinations = new Map<string, string>();
-    for (const stop of visibleStops ?? []) {
-        const candidateId = currentCandidateId(stop);
-        if (candidateId && !candidateDestinations.has(candidateId)) candidateDestinations.set(candidateId, stop.id);
-    }
-    const selectedStop = visibleStops?.find(stop => stop.id === selectedId);
-    const selectedCandidateId = (selectedStop && currentCandidateId(selectedStop)) ?? selectedId;
-    const candidateList = <>
-        <p className="mb-3 text-[11px] text-muted">여행 전체에서 공유하는 장소 후보입니다. 방문을 정하면 ‘일정에 추가’에서 날짜와 순서를 선택하세요.</p>
-        {filteredCandidates.length ? filteredCandidates.map(food => (
-            <CandidateCard key={food.id} food={food} selected={food.id === selectedCandidateId} onFocus={id => focusItem(candidateDestinations.get(id) ?? id)} onEdit={id => setDialog({ type: 'editCandidate', id: id })} onSchedule={id => setDialog({ type: 'scheduleCandidate', id })} scheduled={trip.days.some(item => isScheduledFrom(item.stops, food.id))} />
-        )) : <Empty>{trip.candidates?.length ? '검색된 후보가 없습니다.' : '아직 장소 후보가 없습니다. ‘후보 추가’로 모아보세요.'}</Empty>}
-    </>;
+    const candidateList = <CandidateList trip={trip} stops={visibleStops} search={search} selectedId={selectedId}
+        onFocus={focusItem} onEdit={id => setDialog({ type: 'editCandidate', id })}
+        onSchedule={id => setDialog({ type: 'scheduleCandidate', id })} />;
 
     /** 날짜가 하나도 없을 때도 여행 공통 후보는 관리할 수 있습니다. */
     const noDays = (
@@ -470,219 +364,36 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     );
 
     /** 비용 합계·주의 문구·여행 인원·안내 (넓은 화면은 지도 아래, 휴대폰은 바텀시트 목록 아래) */
-    const dayInfo = day && (
-        <>
-            <div className="mt-5 rounded-xl bg-bg p-4">
-                <div className="min-w-0">
-                    <small className="text-[12px] text-muted">{trip.travelers}명 예상 비용</small>
-                    {/* formatMoney: 여행 통화의 기호·자릿수로 표시 (예: ₩19,500 / ¥1,950 / $19.5) */}
-                    <strong className="mt-1 block text-[25px] font-semibold tracking-[-0.8px]">{formatMoney(dayCost(day, trip.travelers), trip.currency)}</strong>
-                    <p className="mt-1 text-[11px] leading-relaxed text-muted">
-                        식비·숙박·렌트·유류·쇼핑 등 입력하지 않은 비용 제외{day.costNote ? ` / ${day.costNote}` : ''}
-                    </p>
-                </div>
-            </div>
+    const dayInfo = day && <DayInfoPanel day={day} trip={trip}
+        onTravelersChange={actions.setTravelers} onEditInfo={() => setDialog({ type: 'info' })} />;
 
-            {(day.pace || day.warning) && (
-                <div
-                    className={`mt-[15px] rounded-[10px] border px-[17px] py-[15px] text-[11px] max-tab:mt-2.5 ${
-                        day.tight ? 'border-[#e8d1c4] bg-[#f7ede5] text-[#935e43]' : 'border-[#e7dfcb] bg-[#f5f0e3] text-[#78613b]'
-                    }`}
-                >
-                    {[day.pace, day.warning].filter(Boolean).join(' · ')}
-                </div>
-            )}
+    const schedule = day && <ScheduleList day={day} stops={visibleStops ?? day.stops} candidateMap={candidateMap}
+        search={search} selectedId={selectedId} timeZone={trip.timeZone} onFocus={focusItem} onToggleDone={toggleDone}
+        onDetail={openDetail} onEdit={openStopEdit} onChoose={(stopId, candidateId) => actions.chooseCandidate(day.id, stopId, candidateId)} />;
 
-            <div className="my-3.5 flex items-center justify-between text-[11px] max-tab:my-2.5 max-phone:gap-2">
-                <label>
-                    여행 인원
-                    <input
-                        type="number"
-                        min={1}
-                        max={20}
-                        value={travelersInput}
-                        onChange={event => changeTravelers(event.target.value)}
-                        onBlur={blurTravelers}
-                        className="mx-[3px] w-[45px] px-[5px] py-[3px]"
-                    />
-                    명
-                </label>
-                <button type="button" className="btn btn-text" onClick={() => setDialog({ type: 'info' })}>
-                    여행 메모 편집<ArrowUpRight className="icon" />
-                </button>
-            </div>
-
-            <details className="border-t border-line pt-3 text-[11px] text-muted">
-                <summary className="cursor-pointer text-ink">일정·비용 안내 / 출처</summary>
-                {trip.notes && <p className="my-3 whitespace-pre-wrap">{trip.notes}</p>}
-                <p className="my-3">
-                    {checkedLabel ? `${checkedLabel} 확인. ` : ''}식당 예산과 이동·체류시간은 계획용 추정입니다. 휴무·입장료·주차는 현장 공지가 우선합니다.
-                    각 장소의 ‘자세히’에서 원문을 확인할 수 있습니다.
-                </p>
-                <p className="my-3">지도는 Google 지도입니다. 장소 좌표는 구글지도 URL 기준이며, 진입로는 구글지도 길찾기로 확인하세요.</p>
-            </details>
-        </>
-    );
-
-    /** 일정 / 맛집 탭과 목록 */
-    const listSection = day && (
-        <section className="min-w-0">
-            {/* 탭 줄 고정 위치: 휴대폰은 바텀시트 목록 맨 위(top-0), 좁은 화면은 상단 바·날짜 탭 아래 */}
-            <div
-                className={`mb-3.5 flex min-w-0 justify-between gap-2.5 print:hidden ${phoneLayout || desktopLayout ? 'flex-col items-stretch' : 'flex-wrap items-center'} ${
-                    phoneLayout || desktopLayout ? 'sticky top-0 z-[2] bg-paper py-3' : 'max-tab:sticky max-tab:top-[52px] max-tab:z-[2] max-tab:bg-bg max-tab:py-[9px] max-phone:top-[75px]'
-                }`}
-            >
-                <div role="group" aria-label="목록 보기" className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-bg p-1">
-                    {(
-                        [
-                            ['route', '일정', day.stops.length],
-                            ['candidates', '장소 후보', trip.candidates?.length ?? 0],
-                        ] as const
-                    ).map(([key, label, count]) => (
-                        <button
-                            key={key}
-                            type="button"
-                            onClick={() => {
-                                setView(key);
-                                setReorder(false);
-                            }}
-                            aria-pressed={view === key}
-                            className={`flex min-h-8 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold whitespace-nowrap ${view === key ? 'bg-paper text-accent-ink shadow-sm' : 'text-muted hover:bg-paper/70'}`}
-                        >
-                            {label}<span className={`rounded-full px-1.5 text-[10px] tabular-nums ${view === key ? 'bg-light' : 'bg-paper'}`}>{count}</span>
-                        </button>
-                    ))}
-                </div>
-                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                    {/* 순서 편집 중에는 검색으로 일부만 보이면 순서가 헷갈리므로 검색칸을 숨깁니다. */}
-                    {!reorder && (
-                        <label className="flex min-h-9 min-w-24 flex-1 items-center gap-2 rounded-[10px] border border-line bg-bg px-2.5">
-                            {/* 돋보기 SVG 아이콘 (장식용) */}
-                            <Search className="icon shrink-0 text-[12px] text-muted" />
-                            <input
-                                type="search"
-                                placeholder={view === 'candidates' ? '후보 검색' : '장소 검색'}
-                                aria-label={view === 'candidates' ? '후보 검색' : '장소 검색'}
-                                value={search}
-                                onChange={event => setSearch(event.target.value)}
-                                className="w-full min-w-0 border-0 bg-transparent p-[3px] text-[11px]"
-                            />
-                        </label>
-                    )}
-                    {view === 'route' && <button type="button" className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-[10px] border border-[#b9d7d9] bg-light px-2 text-xs font-semibold whitespace-nowrap text-accent-ink hover:bg-accent-hover" onClick={() => setDialog({ type: 'live' })}><Clock className="icon" />지금 일정</button>}
-                    {view === 'route' && (
-                        <button
-                            type="button"
-                            className={`inline-flex min-h-9 shrink-0 items-center gap-1 rounded-[10px] border border-line px-2 text-xs font-semibold whitespace-nowrap ${reorder ? 'bg-green text-white' : 'bg-paper text-ink hover:bg-bg'}`}
-                            onClick={toggleReorder}
-                            disabled={!reorder && day.stops.length < 2}
-                        >
-                            {reorder ? (
-                                <>
-                                    <Check className="icon" />완료
-                                </>
-                            ) : (
-                                <>
-                                    <ArrowUpDown className="icon" />순서 편집
-                                </>
-                            )}
-                        </button>
-                    )}
-                </div>
-            </div>
-
-            {view === 'candidates' ? (
-                candidateList
-            ) : reorder ? (
-                <>
-                    <p className="mb-3 text-[11px] text-muted">왼쪽 손잡이를 끌어 순서를 바꾸세요. 바뀐 순서는 바로 저장됩니다.</p>
-                    <SortableStopList stops={day.stops} onReorder={reorderStops} />
-                </>
-            ) : filteredStops.length ? (
-                filteredStops.map(stop => {
-                    const index = visibleStops?.indexOf(stop) ?? -1;
-                    const previous = visibleStops?.[index - 1];
-                    const original = day.stops[index];
-                    const linked = (original.candidateIds ?? []).flatMap(id => {
-                        const place = candidateMap.get(id);
-                        return place ? [place] : [];
-                    });
-                    return <Fragment key={stop.id}>
-                        {previous && <VehicleLeg origin={previous} destination={stop} />}
-                    <StopCard
-                        stop={stop}
-                        // 검색으로 걸러져도 지도와 같은 원래 순번을 표시
-                        number={index + 1}
-                        selected={stop.id === selectedId}
-                        onFocus={focusItem}
-                        onToggleDone={toggleDone}
-                        onDetail={openDetail}
-                        onEdit={openStopEdit}
-                        extras={<ScheduleExtras stop={stop} original={original} date={day.date} timeZone={trip.timeZone} candidates={linked} onChoose={id => {
-                            updateDay(current => ({ ...current, stops: current.stops.map(item => item.id === stop.id
-                                ? { ...item, selectedCandidateId: id || undefined } : item) }));
-                        }} />}
-                    />
-                    </Fragment>;
-                })
-            ) : (
-                <Empty>{day.stops.length ? '검색 결과가 없습니다.' : '아직 장소가 없습니다. ‘장소 추가’로 일정을 채우세요.'}</Empty>
-            )}
-        </section>
-    );
+    const listSection = day && <TripListSection stops={day.stops} candidateCount={trip.candidates?.length ?? 0}
+        layout={phoneLayout ? 'phone' : desktopLayout ? 'desktop' : 'regular'} view={view} onViewChange={view => { setView(view); setReorder(false); }}
+        search={search} onSearchChange={setSearch} reorder={reorder} toggleReorder={toggleReorder} reorderStops={reorderStops}
+        onLive={() => setDialog({ type: 'live' })} candidates={candidateList} schedule={schedule} />;
 
     /** 모달 모음 (두 구성 공통) */
-    const dialogs = (
-        <>
-            {dialog?.type === 'live' && <LiveSchedule days={effectiveDays} timeZone={trip.timeZone} onClose={() => closeDialog('live')} onVisit={(targetDay, stop) => {
-                closeDialog('live');
-                selectDay(targetDay.id);
-                setView('route');
-                openDetail(stop.id);
-            }} />}
-            {dialog?.type === 'correction' && <CoordinateCorrection trip={trip} onClose={() => closeDialog('correction')} onApply={changes => {
-                const result = applyCoordinateChanges(getTrip(), changes);
-                if (result.applied && !commitValidated(result.trip)) return;
-                closeDialog('correction');
-                toast(`${result.applied}개 좌표를 저장했습니다.${result.applied < changes.length ? ' 조회 후 수정된 위치는 다시 조회해 주세요.' : ''}`);
-            }} />}
-            <Suspense fallback={<p role="status" className="fixed top-4 right-4 z-50 rounded-lg border border-line bg-paper px-3 py-2 text-xs shadow-card">편집 화면을 불러오는 중…</p>}>
-                {schedulingCandidate && <CandidateScheduleDialog key={schedulingCandidate.id} candidate={schedulingCandidate} days={trip.days} initialDayId={day?.id ?? ''} onClose={() => closeDialog('scheduleCandidate')} onSave={addCandidateToSchedule} />}
-                {editStopId !== undefined && <StopEditDialog open stop={editStop} bias={bias} currency={trip.currency} candidates={trip.candidates ?? []} onClose={() => closeDialog('editStop')} onSave={saveStop} />}
-                {editDayId !== undefined && <DayEditDialog
-                    open
-                    day={editDay}
-                    defaultDate={nextDate}
-                    onClose={() => closeDialog('editDay')}
-                    onSave={saveDay}
-                    onDelete={deleteDay}
-                />}
-            </Suspense>
-            <CandidateEditDialog
-                open={editCandidateId !== undefined}
-                food={editCandidate}
-                bias={bias}
-                onClose={() => closeDialog('editCandidate')}
-                onSave={saveCandidate}
-                onDelete={deleteCandidate}
-            />
-            <StopDetailDialog stop={detailStop} date={day?.date ?? ''} timeZone={trip.timeZone} checkedAt={trip.checkedAt} onClose={() => closeDialog('detail')} onEdit={openStopEdit} onDelete={deleteStop} />
-            <TripInfoDialog
-                open={dialog?.type === 'info'}
-                info={{ title: trip.title, companion: trip.companion, tagline: trip.tagline, highlight: trip.highlight, highlightSub: trip.highlightSub, currency: trip.currency, notes: trip.notes, timeZone: trip.timeZone }}
-                onClose={() => closeDialog('info')}
-                onSave={saveInfo}
-            />
-            <TripStorageDialog
-                open={dialog?.type === 'storage'}
-                onClose={() => closeDialog('storage')}
-                getTrip={getTrip}
-                replace={replace}
-                saveStatus={saveStatus}
-            />
-        </>
-    );
+    const onVisit = (targetDay: Day, stop: Stop) => {
+        selectDay(targetDay.id);
+        setView('route');
+        openDetail(stop.id);
+    };
+    const onApplyCoordinates = (changes: Parameters<typeof applyCoordinateChanges>[1]) => {
+        const result = applyCoordinateChanges(getTrip(), changes);
+        if (result.applied && !commitValidated(result.trip)) return;
+        closeDialog('correction');
+        toast(`${result.applied}개 좌표를 저장했습니다.${result.applied < changes.length ? ' 조회 후 수정된 위치는 다시 조회해 주세요.' : ''}`);
+    };
+    const dialogs = <TripDialogs dialog={dialog} closeDialog={closeDialog} trip={trip} day={day}
+        effectiveDays={effectiveDays} visibleStops={visibleStops}
+        onVisit={onVisit} onApplyCoordinates={onApplyCoordinates} addCandidateToSchedule={addCandidateToSchedule}
+        openStopEdit={openStopEdit} saveStop={saveStop} deleteStop={deleteStop} saveDay={saveDay} deleteDay={deleteDay}
+        saveCandidate={saveCandidate} deleteCandidate={deleteCandidate} saveInfo={saveInfo}
+        getTrip={getTrip} replace={replace} saveStatus={saveStatus} />;
 
     // ── PC: 왼쪽 일정 목록 / 오른쪽 지도. 전체 탭 없이 날짜별로 선택합니다. ──
     if (desktopLayout && day) {
@@ -720,7 +431,4 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
         heading={heading('regular')} map={tripMap} dayInfo={dayInfo} list={listSection} dialogs={dialogs} />;
 }
 
-/** 목록이 비었을 때 안내 */
-function Empty({ children }: { children: string }) {
-    return <div className="p-[35px] text-center text-muted">{children}</div>;
-}
+

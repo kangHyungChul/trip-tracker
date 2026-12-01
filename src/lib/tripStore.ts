@@ -6,7 +6,8 @@
 import { errorMessage } from './errors';
 import seed from '../data/seed.json';
 import { toTripPayload } from './tripPayload';
-import { LEGACY_TRIP_ID, parseTrip } from './trip';
+import { parseTrip } from './trip';
+import { LEGACY_TRIP_ID } from './tripLegacy';
 import {
     cloudBaseKey, LEGACY_KEYS, lastDayKey, readItem, removeItem, SUPABASE_CONFIG_KEY, syncKey, TRIP_INDEX_KEY, tripKey, writeItem,
 } from './storage';
