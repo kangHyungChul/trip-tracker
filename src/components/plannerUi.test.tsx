@@ -17,7 +17,7 @@ describe('일정·후보 공통 UI', () => {
             stops={stops} variant="panel" open bottomInset={0} routeColor="#123456"
             setOpen={() => {}} setRouteColor={() => {}}
             route={{
-                currentRoute: { key: 'test', loading: false, error: '', results },
+                currentRoute: { key: 'test', scope: null, loading: false, error: '', results },
                 routesVisible: false, routeResults: undefined, hasRoutePaths: true, hadRoute: true,
                 setRoutesVisible: () => {}, calculateRoutes: async () => {},
             }}

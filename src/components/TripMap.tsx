@@ -122,7 +122,9 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
     // useMap(MAP_ID): 아래 <Map id={MAP_ID}> 가 만들어지면 그 google.maps.Map 인스턴스를 돌려줍니다. (그 전에는 null)
     const map = useMap(MAP_ID);
     /** 정보창을 열어 둔 항목 ID */
-    const [infoId, setInfoId] = useState<string | null>(null);
+    const [infoOverride, setInfoOverride] = useState<{ request: FocusRequest | null; id: string | null } | null>(null);
+    const infoId = infoOverride?.request === focusRequest ? infoOverride.id : map ? focusRequest?.id : null;
+    const setInfoId = (id: string | null) => setInfoOverride({ request: focusRequest, id });
     const [showCandidates, setShowCandidates] = useState(false);
     const [filtersOpen, setFiltersOpen] = useState(false);
     const [hiddenCategories, setHiddenCategories] = useState<Set<Category>>(() => new Set());
@@ -209,7 +211,6 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
         // 확대를 먼저 맞춘 뒤, 그 확대 수준 기준으로 바텀시트에 가리지 않는 위치로 이동합니다.
         if ((map.getZoom() ?? 0) < 14) map.setZoom(15);
         map.panTo(shiftForInset(map, item.position, insetRef.current));
-        setInfoId(item.id);
         // 좁은 화면에서는 지도가 목록 위에 있어 화면 밖일 수 있으므로 지도까지 스크롤합니다.
         // (넓은 화면은 지도가 sticky 로 고정돼 항상 보이고, fill 모드는 페이지가 스크롤되지 않으므로 제외)
         // 판단 기준: 지도 아래쪽 1/3 이 화면 위로 가려졌거나, 지도 위쪽이 화면 아래로 벗어난 경우

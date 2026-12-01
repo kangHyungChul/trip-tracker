@@ -117,6 +117,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     // ── 날짜 선택 ──
     const selectDay = (id: string) => {
         setSelectedDayId(id);
+        setFocusRequest(null);
         writeItem(lastDayKey(trip.id), id); // 새로고침해도 같은 날짜를 보여주기 위해 기억
         setSelectedId('');
         setSearch('');

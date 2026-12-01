@@ -6,8 +6,7 @@ import type { ChangeEvent } from 'react';
 import { Download, Upload } from 'lucide-react';
 import { exportTrip, readTripFile } from '../lib/backup';
 import { isCloudEnabled } from '../lib/cloudTrips';
-import { clone } from '../lib/trip';
-import { SAMPLE_TRIP } from '../lib/tripStore';
+import { loadSampleTrip, SAMPLE_TRIP_ID } from '../lib/sampleTrip';
 import { useConfirm } from '../hooks/useConfirm';
 import { useToast } from '../hooks/useToast';
 import { Modal, ModalHead } from './Modal';
@@ -75,8 +74,12 @@ function StorageBody({ onClose, getTrip, replace, saveStatus }: TripStorageDialo
             danger: true,
         });
         if (!ok) return;
-        replace(clone(SAMPLE_TRIP)); // 원본 예시 객체가 공유되지 않도록 복사본으로 교체
-        toast('원래 예시 일정으로 초기화했습니다.');
+        try {
+            replace(await loadSampleTrip());
+            toast('원래 예시 일정으로 초기화했습니다.');
+        } catch (error) {
+            toast(errorMessage(error));
+        }
     };
 
     return (
@@ -110,7 +113,7 @@ function StorageBody({ onClose, getTrip, replace, saveStatus }: TripStorageDialo
                 </section>
 
                 {/* 예시 여행일 때만 원래 일정으로 초기화 제공 */}
-                {tripId === SAMPLE_TRIP.id && (
+                {tripId === SAMPLE_TRIP_ID && (
                     <section className={block}>
                         <button type="button" className="btn btn-danger" onClick={reset}>원래 예시 일정으로 초기화</button>
                         <p className={desc}>초기화 전에 백업을 권장합니다.</p>

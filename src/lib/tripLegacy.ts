@@ -1,5 +1,6 @@
-import seed from '../data/seed.json';
+import legacyCandidateLocations from '../data/legacy-candidate-locations.json';
 import type { CandidateCategory } from '../types';
+import { isStopIcon } from './stopIcons';
 import { LEGACY_CURRENCY } from './currency';
 import { parseISODate, splitTimeText } from './datetime';
 import { isRecord as isObject } from './record';
@@ -36,19 +37,13 @@ export function migrateV1(value: Record<string, unknown>): Record<string, unknow
     return { ...value, version: 2, days };
 }
 
-/** 예시 여행(seed)에 들어 있는 맛집 정보: 검색어 → 좌표·종류. 예전 데이터 변환 때 좌표를 채우는 데 씁니다. */
-type KnownFood = { lat: number | null; lng: number | null; category: CandidateCategory };
-let knownFoods: Map<string, KnownFood> | null = null;
-function knownFood(query: string): KnownFood | undefined {
-    // 처음 필요할 때 한 번만 seed.json 을 훑어 표를 만듭니다. (seed 는 version 3 형식)
-    if (!knownFoods) {
-        knownFoods = new Map();
-        for (const day of (seed as { days: { foods: (KnownFood & { query: string })[] }[] }).days) {
-            for (const food of day.foods) knownFoods.set(food.query, { lat: food.lat, lng: food.lng, category: food.category });
-        }
-    }
-    return knownFoods.get(query);
-}
+/** 구형 백업에서 좌표가 없는 후보를 복원하기 위한 당시 위치 자료. */
+const knownFoods = new Map<string, { lat: number | null; lng: number | null; category: CandidateCategory }>(
+    Object.entries(legacyCandidateLocations).flatMap(([query, location]) => {
+        const { lat, lng, category } = location;
+        return isStopIcon(category) ? [[query, { lat, lng, category }]] : [];
+    }),
+);
 
 /** 예시 데이터에 없는 맛집은 이름·메뉴·설명으로 카페 여부를 추측합니다. */
 export function guessCategory(food: { name?: unknown; kind?: unknown; menu?: unknown }): CandidateCategory {
@@ -103,7 +98,7 @@ export function migrateV2(value: Record<string, unknown>): Record<string, unknow
                   for (const item of Array.isArray(food) ? food : []) {
                       if (!isObject(item) || typeof item.query !== 'string' || seen.has(item.query)) continue;
                       seen.add(item.query);
-                      const known = knownFood(item.query);
+                      const known = knownFoods.get(item.query);
                       foods.push({
                           ...item,
                           id: `${text(day.id)}-food-${foods.length + 1}`,

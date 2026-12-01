@@ -151,10 +151,10 @@ function SupabaseSection() {
     };
 
     // 현재 연결 상태: 연결됨(프로젝트 주소 앞부분) / 설정 오류 / 미설정
-    const status = isCloudEnabled()
-        ? '여행을 저장하고 다른 기기에서 이어서 볼 수 있습니다.'
-        : cloudConnectError()
-          ? '여행 저장 연결을 확인해 주세요.'
+    const status = cloudConnectError()
+        ? '여행 저장 연결을 확인해 주세요.'
+        : isCloudEnabled()
+          ? '여행을 저장하고 다른 기기에서 이어서 볼 수 있습니다.'
           : '여행은 이 기기에 저장됩니다.';
 
     return (

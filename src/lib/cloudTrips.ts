@@ -29,25 +29,28 @@ export interface CloudRow {
 
 // 연결 설정은 페이지를 열 때 한 번 정합니다. (설정을 바꾸면 새로고침으로 적용)
 const config = loadSupabaseConfig();
-let client: SupabaseClient | null = null;
-let connectError = '';
-try {
-    client = getSupabaseClient(config);
-} catch (error) {
-    // URL 형식이 잘못되면 createClient 가 예외를 던집니다. 이때는 기기 저장만 사용합니다.
-    connectError = errorMessage(error);
-}
+const configured = !!(config.url.trim() && config.key.trim());
+const validUrl = URL.canParse(config.url) && /^https?:\/\//i.test(config.url.trim());
+const configError = configured && !validUrl ? 'Supabase URL 형식이 올바르지 않습니다.' : '';
+let connectError = configError;
 
-/** Supabase 를 쓸 수 있는지 (URL·키가 설정되어 있고 클라이언트 생성 성공) */
-export const isCloudEnabled = () => client !== null;
+/** 클라우드 요청에 필요한 설정이 있는지 확인합니다. */
+export const isCloudEnabled = () => configured && !configError;
 /** 현재 연결한 Supabase 프로젝트 URL (동기화 기록이 어느 프로젝트 것인지 구분용) */
 export const cloudUrl = () => config.url;
 /** 연결 설정 오류 문구 (없으면 빈 문자열) */
 export const cloudConnectError = () => connectError;
 
-function requireClient(): SupabaseClient {
-    if (!client) throw new Error('Supabase 연결 설정이 없습니다.');
-    return client;
+async function requireClient(): Promise<SupabaseClient> {
+    if (!isCloudEnabled()) throw new Error(configError || 'Supabase 연결 설정이 없습니다.');
+    try {
+        const client = await getSupabaseClient(config);
+        connectError = '';
+        return client;
+    } catch (error) {
+        connectError = errorMessage(error);
+        throw error;
+    }
 }
 
 /** DB 행 → CloudRow (여행 ID 는 행 id 로 고정, 예전 형식 payload 도 자동 변환) */
@@ -64,14 +67,14 @@ const COLUMNS = 'id,payload,revision,updated_at,deleted_at';
 
 /** 삭제되지 않은 모든 여행 (최근 수정 순) */
 export async function listCloudTrips(): Promise<CloudRow[]> {
-    const { data, error } = await requireClient().from('trips').select(COLUMNS).is('deleted_at', null).order('updated_at', { ascending: false });
+    const { data, error } = await (await requireClient()).from('trips').select(COLUMNS).is('deleted_at', null).order('updated_at', { ascending: false });
     if (error) throw new Error(error.message);
     return (data ?? []).map(toRow);
 }
 
 /** 휴지통의 여행 (최근 삭제 순, 최대 50개) */
 export async function listDeletedTrips(): Promise<CloudRow[]> {
-    const { data, error } = await requireClient()
+    const { data, error } = await (await requireClient())
         .from('trips')
         .select(COLUMNS)
         .not('deleted_at', 'is', null)
@@ -83,13 +86,14 @@ export async function listDeletedTrips(): Promise<CloudRow[]> {
 
 /** 여행 1개 (휴지통 포함). 없으면 null */
 export async function fetchCloudTrip(id: string): Promise<CloudRow | null> {
-    const { data, error } = await requireClient().from('trips').select(COLUMNS).eq('id', id).maybeSingle();
+    const { data, error } = await (await requireClient()).from('trips').select(COLUMNS).eq('id', id).maybeSingle();
     if (error) throw new Error(error.message);
     return data ? toRow(data) : null;
 }
 
 /** DB 함수 오류 문구를 앱 오류 종류로 바꿉니다. */
 function mapRpcError(error: { message: string }): Error {
+    if (error.message.includes('client_upgrade_required')) return new InvalidRequestError('이 여행을 저장하려면 앱을 새로고침해 주세요.');
     if (error.message.includes('revision_conflict')) return new ConflictError('다른 기기에서 이 여행이 먼저 수정되었습니다.');
     if (error.message.includes('invalid_request')) return new InvalidRequestError('Supabase 가 요청을 거부했습니다. 최신 마이그레이션(npm run db:push)을 적용했는지 확인하세요.');
     if (error.message.includes('not_found')) return new InvalidRequestError('휴지통에서 여행을 찾지 못했습니다.');
@@ -106,20 +110,25 @@ function mapRpcError(error: { message: string }): Error {
  * @throws ConflictError 다른 기기가 먼저 저장·삭제한 경우
  */
 export async function saveCloudTrip(trip: Trip, expected: number): Promise<number> {
-    const { data, error } = await requireClient().rpc('save_trip', { p_id: trip.id, p_payload: toTripPayload(trip), p_expected_revision: expected });
+    const client = await requireClient();
+    const args = { p_id: trip.id, p_payload: toTripPayload(trip), p_expected_revision: expected };
+    const upgraded = await client.rpc('save_trip_v2', args);
+    // DB를 먼저 배포하지 않은 환경은 이전 저장 함수로 계속 동작합니다.
+    const { data, error } = upgraded.error?.code === 'PGRST202' && upgraded.error.message.includes('save_trip_v2')
+        ? await client.rpc('save_trip', args) : upgraded;
     if (error) throw mapRpcError(error);
     return data as number;
 }
 
 /** 휴지통으로 보내기 (이미 없거나 삭제된 여행이면 아무 일 없음) */
 export async function deleteCloudTrip(id: string): Promise<void> {
-    const { error } = await requireClient().rpc('delete_trip', { p_id: id });
+    const { error } = await (await requireClient()).rpc('delete_trip', { p_id: id });
     if (error) throw mapRpcError(error);
 }
 
 /** 휴지통에서 복구. @returns 새 revision */
 export async function restoreCloudTrip(id: string): Promise<number> {
-    const { data, error } = await requireClient().rpc('restore_trip', { p_id: id });
+    const { data, error } = await (await requireClient()).rpc('restore_trip', { p_id: id });
     if (error) throw mapRpcError(error);
     return data as number;
 }

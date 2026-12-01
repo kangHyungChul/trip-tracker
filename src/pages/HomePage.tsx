@@ -10,9 +10,10 @@ import { NewTripDialog } from '../components/NewTripDialog';
 import { downloadText } from '../lib/backup';
 import { isCloudEnabled } from '../lib/cloudTrips';
 import { markDirty, onSyncEvent, removeTrip, syncAll } from '../lib/sync';
-import { clone, createTrip } from '../lib/trip';
+import { loadSampleTrip, SAMPLE_TRIP_ID } from '../lib/sampleTrip';
+import { createTrip } from '../lib/trip';
 import { countItems, formatDateRange } from '../lib/tripSummary';
-import { canAddTrip, deleteTrip, MAX_TRIPS, readAllTrips, readTrip, SAMPLE_TRIP, writeTrip, type StoredTrip } from '../lib/tripStore';
+import { canAddTrip, deleteTrip, MAX_TRIPS, readAllTrips, readTrip, writeTrip, type StoredTrip } from '../lib/tripStore';
 import { useConfirm } from '../hooks/useConfirm';
 import { goTrip } from '../hooks/useHashRoute';
 import { useToast } from '../hooks/useToast';
@@ -102,14 +103,20 @@ export function HomePage({ onOpenSettings }: HomePageProps) {
         toast('여행을 삭제했습니다.');
     };
 
-    const addSample = () => {
-        writeTrip(clone(SAMPLE_TRIP));
-        markDirty(SAMPLE_TRIP.id);
-        refresh();
-        toast('예시 여행을 추가했습니다.');
+    const addSample = async () => {
+        try {
+            const sample = await loadSampleTrip();
+            if (readTrip(sample.id).status !== 'missing') return;
+            if (!canAddTrip() || !writeTrip(sample)) throw new Error('예시 여행을 저장할 공간이 없습니다.');
+            markDirty(sample.id);
+            refresh();
+            toast('예시 여행을 추가했습니다.');
+        } catch (error) {
+            toast(errorMessage(error));
+        }
     };
 
-    const hasSample = entries.some(entry => entry.id === SAMPLE_TRIP.id);
+    const hasSample = entries.some(entry => entry.id === SAMPLE_TRIP_ID);
     return (
         <>
             <AppHeader>

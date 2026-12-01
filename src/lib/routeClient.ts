@@ -50,14 +50,13 @@ export function createRouteClient(fetchRoute: FetchRoute, paths: PathCache) {
             if (!data.warnings.length) paths.set(key, leg.path);
         });
     };
-    const read = (batch: RouteBatch) => {
+    const read = (batch: RouteBatch, readPath = paths.get) => {
         const key = keyOf(batch);
         const entry = memory.get(key);
         if (entry && (entry.pending || entry.expires > Date.now())) return { promise: entry.promise, ready: !entry.pending, value: entry.value };
-        if (entry) memory.delete(key);
         const leg = legs.get(key);
         if (leg && leg.expires > Date.now()) return { promise: Promise.resolve(leg.data), ready: true, value: leg.data };
-        const path = paths.get(key);
+        const path = readPath(key);
         if (path) {
             const value: RouteData = { path, legs: [], warnings: [], geometryOnly: true };
             return { promise: Promise.resolve(value), ready: true, value };
@@ -88,17 +87,17 @@ export function createRouteClient(fetchRoute: FetchRoute, paths: PathCache) {
     };
 
     /** 재사용 가능한 구간은 분리하고, 확인하지 않은 연속 구간만 묶어 요청합니다. */
-    const plan = (stops: RouteStop[], refresh: boolean) => {
+    const plan = (stops: RouteStop[], refresh: boolean, lookup = read) => {
         const batches: RouteBatch[] = [];
         for (const group of buildRouteBatches(stops)) {
             let cursor = group.start;
             while (cursor < group.end) {
                 const remaining = batchAt(stops, cursor, group.end);
-                if (refresh || read(remaining)) { batches.push(remaining); break; }
+                if (refresh || lookup(remaining)) { batches.push(remaining); break; }
                 const single = batchAt(stops, cursor, cursor + 1);
-                if (read(single)) { batches.push(single); cursor++; continue; }
+                if (lookup(single)) { batches.push(single); cursor++; continue; }
                 let end = cursor + 1;
-                while (end < group.end && !read(batchAt(stops, end, end + 1))) end++;
+                while (end < group.end && !lookup(batchAt(stops, end, end + 1))) end++;
                 batches.push(batchAt(stops, cursor, end));
                 cursor = end;
             }
@@ -106,11 +105,14 @@ export function createRouteClient(fetchRoute: FetchRoute, paths: PathCache) {
         return batches;
     };
     return {
+        pruneStoredPaths: paths.prune,
         /** 날짜를 바꿀 때도 추가 호출 없이 이전 경로를 복원합니다. */
         peek(stops: RouteStop[]): RouteResult[] | null {
             const result: RouteResult[] = [];
-            for (const batch of plan(stops, false)) {
-                const hit = read(batch);
+            const readPath = paths.snapshot();
+            const lookup = (batch: RouteBatch) => read(batch, readPath);
+            for (const batch of plan(stops, false, lookup)) {
+                const hit = lookup(batch);
                 if (!hit?.ready) return null;
                 result.push({ batch, data: hit.value ?? null });
             }

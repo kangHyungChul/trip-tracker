@@ -19,6 +19,19 @@ describe('경로 좌표 임시 저장', () => {
         cache.get('route')![0].lat = 0;
         expect(createRoutePathCache(storage).get('route')).toEqual(path);
     });
+    it('복원용 조회는 만료된 데이터를 읽지 않고 저장소를 수정하지 않는다', () => {
+        const clock = vi.spyOn(Date, 'now').mockReturnValue(1000);
+        const storage = fakeStorage();
+        createRoutePathCache(storage).set('route', path);
+        const stored = storage.getItem(ROUTE_PATH_STORAGE_KEY);
+        const reader = createRoutePathCache(storage);
+        expect(reader.snapshot()('route')).toEqual(path);
+        clock.mockReturnValue(1000 + ROUTE_PATH_TTL);
+        expect(reader.snapshot()('route')).toBeUndefined();
+        expect(storage.getItem(ROUTE_PATH_STORAGE_KEY)).toBe(stored);
+        reader.prune();
+        expect(storage.getItem(ROUTE_PATH_STORAGE_KEY)).toBeNull();
+    });
     it('조회로 수명을 연장하지 않고 24시간 뒤 삭제한다', () => {
         const clock = vi.spyOn(Date, 'now').mockReturnValue(1000);
         const storage = fakeStorage();

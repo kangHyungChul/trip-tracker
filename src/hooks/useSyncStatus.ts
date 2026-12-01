@@ -1,7 +1,7 @@
 // 여행 1개의 Supabase 저장 상태를 구독하는 훅 + 상태별 표시 문구.
 
 import { useCallback, useSyncExternalStore } from 'react';
-import { getSyncStatus, subscribeSyncStatus, type SyncState, type SyncStatus } from '../lib/sync';
+import { getSyncStatus, subscribeSyncStatus, type SyncState, type SyncStatus } from '../lib/syncStatusStore';
 
 /** 여행의 저장 상태. 상태가 바뀌면 자동으로 다시 렌더링됩니다. */
 export function useSyncStatus(id: string): SyncStatus {

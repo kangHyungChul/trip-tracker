@@ -1,10 +1,9 @@
 // 여러 여행의 기기 저장소 관리.
 //  - 여행 ID 목록은 TRIP_INDEX_KEY 에, 각 여행은 tripKey(id) 에 따로 저장합니다.
 //    (한 여행 데이터가 깨져도 다른 여행에 영향이 없고, 탭 간 변경 감지도 여행 단위로 할 수 있음)
-//  - 처음 실행(목록 키 없음) 때 예전 가고시마 전용 데이터를 첫 여행으로 옮기거나, 없으면 예시 여행을 넣습니다.
+//  - 처음 실행에 예전 가고시마 전용 데이터가 있으면 첫 여행으로 옮깁니다.
 
 import { errorMessage } from './errors';
-import seed from '../data/seed.json';
 import { toTripPayload } from './tripPayload';
 import { parseTrip } from './trip';
 import { LEGACY_TRIP_ID } from './tripLegacy';
@@ -13,8 +12,6 @@ import {
 } from './storage';
 import type { Trip } from '../types';
 
-/** 기본 예시 여행(가고시마). 시드 JSON 을 한 번 검증해 타입이 보장된 Trip 으로 만듭니다. */
-export const SAMPLE_TRIP: Trip = parseTrip(seed);
 
 /** 기기에 둘 수 있는 여행 개수 상한 (localStorage 용량 약 5MB 고려) */
 export const MAX_TRIPS = 50;
@@ -76,12 +73,9 @@ export function deleteTrip(id: string): void {
 export const canAddTrip = () => listTripIds().length < MAX_TRIPS;
 
 /**
- * 앱 시작 시 한 번 실행: 처음 실행이면 예전 데이터 이전 또는 예시 여행 추가.
- * 이미 목록 키가 있으면 아무것도 하지 않습니다.
- * @param seedSample 예전 데이터가 없을 때 예시 여행을 넣을지.
- *   Supabase 를 쓰면 클라우드 여행 목록이 기준이므로 false (새 기기마다 예시가 다시 올라가는 것을 막음)
+ * 첫 실행에서 예전 여행을 이전하거나 빈 목록을 준비합니다.
  */
-export function initTripStore({ seedSample }: { seedSample: boolean }): void {
+export function initTripStore(): void {
     if (readItem(TRIP_INDEX_KEY) !== null) return;
 
     const legacyRaw = readItem(LEGACY_KEYS.trip);
@@ -100,10 +94,6 @@ export function initTripStore({ seedSample }: { seedSample: boolean }): void {
         const cloudBase = readItem(LEGACY_KEYS.cloudBase);
         if (cloudBase) writeItem(cloudBaseKey(LEGACY_TRIP_ID), cloudBase);
         writeIds([LEGACY_TRIP_ID]);
-    } else if (seedSample) {
-        // 처음 쓰는 사람에게는 예시 여행을 보여줍니다.
-        writeItem(tripKey(SAMPLE_TRIP.id), JSON.stringify(toTripPayload(SAMPLE_TRIP)));
-        writeIds([SAMPLE_TRIP.id]);
     } else {
         writeIds([]); // 빈 목록으로 시작 (클라우드 동기화가 채움)
     }

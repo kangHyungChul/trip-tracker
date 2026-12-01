@@ -9,6 +9,10 @@ const MAX_SIZE = 750_000;
 function browserStorage(): StorageAccess | null {
     try { return typeof localStorage === 'undefined' ? null : localStorage; } catch { return null; }
 }
+function isFresh(savedAt: number, now: number) {
+    return Number.isFinite(savedAt) && savedAt <= now && now - savedAt < ROUTE_PATH_TTL;
+}
+
 function validPoint(point: unknown): point is RoutePoint {
     if (!point || typeof point !== 'object') return false;
     const p = point as Record<string, unknown>;
@@ -27,33 +31,43 @@ export function createRoutePathCache(storage: StorageAccess | null = browserStor
             else storage.removeItem(ROUTE_PATH_STORAGE_KEY);
         } catch { /* 저장 공간이 없어도 현재 화면의 경로 계산은 계속합니다. */ }
     };
-    const load = () => {
-        if (entries) return;
-        entries = [];
+    const readEntries = (now: number): StoredPath[] => {
         try {
             const raw = storage?.getItem(ROUTE_PATH_STORAGE_KEY);
-            if (!raw) return;
-            if (raw.length > MAX_SIZE) { flush(); return; }
+            if (!raw || raw.length > MAX_SIZE) return [];
             const parsed: unknown = JSON.parse(raw);
-            if (!Array.isArray(parsed)) { flush(); return; }
-            for (const item of parsed.slice(-MAX_ENTRIES)) {
-                if (!item || typeof item !== 'object') continue;
+            if (!Array.isArray(parsed)) return [];
+            return parsed.slice(-MAX_ENTRIES).flatMap(item => {
+                if (!item || typeof item !== 'object') return [];
                 const row = item as Record<string, unknown>;
-                if (typeof row.key !== 'string' || row.key.length > 10000 || typeof row.savedAt !== 'number' || !Number.isFinite(row.savedAt) || row.savedAt > Date.now() || Date.now() - row.savedAt >= ROUTE_PATH_TTL) continue;
-                if (!Array.isArray(row.path) || row.path.length < 2 || row.path.length > 50000 || !row.path.every(validPoint)) continue;
-                // 예상하지 못한 반환 필드는 읽을 때도 버립니다.
-                entries.push({ key: row.key, savedAt: row.savedAt, path: row.path.map(p => ({ lat: p.lat, lng: p.lng })) });
-            }
-            flush();
-        } catch { flush(); }
+                if (typeof row.key !== 'string' || row.key.length > 10000 || typeof row.savedAt !== 'number' || !isFresh(row.savedAt, now)) return [];
+                if (!Array.isArray(row.path) || row.path.length < 2 || row.path.length > 50000 || !row.path.every(validPoint)) return [];
+                return [{ key: row.key, savedAt: row.savedAt, path: row.path.map(p => ({ lat: p.lat, lng: p.lng })) }];
+            });
+        } catch {
+            return [];
+        }
+    };
+    const load = () => {
+        if (entries) return;
+        entries = readEntries(Date.now());
+        flush();
     };
     const prune = () => {
         load();
         const before = entries!.length;
-        entries = entries!.filter(item => Date.now() - item.savedAt < ROUTE_PATH_TTL && item.savedAt <= Date.now());
+        const now = Date.now();
+        entries = entries!.filter(item => isFresh(item.savedAt, now));
         if (entries.length !== before) flush();
     };
     return {
+        prune,
+        /** 복원용 읽기 자료. 저장소와 접근 순서를 변경하지 않습니다. */
+        snapshot() {
+            const now = Date.now();
+            const index = new Map((entries ?? readEntries(now)).filter(item => isFresh(item.savedAt, now)).map(item => [item.key, item.path]));
+            return (key: string) => index.get(key)?.map(point => ({ ...point }));
+        },
         delete(key: string) {
             prune();
             entries = entries!.filter(item => item.key !== key);

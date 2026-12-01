@@ -71,7 +71,8 @@ src/
   App.tsx                 #/ (여행 목록) · #/trip/<id> (여행 화면) 라우팅
   pages/                  HomePage(여행 목록) · TripPage(여행 화면)
   types.ts                여행 데이터 타입 (version 3)
-  data/seed.json          예시 여행 (scripts/make-seed.py 로 생성)
+  data/seed.json          홈에서 추가할 때 불러오는 예시 여행 (scripts/make-seed.py 로 생성)
+  data/legacy-candidate-locations.json  구형 백업의 후보 좌표 보정 자료
   lib/trip.ts             현재 일정 검증 · 가져오기 처리 · 기본값
   lib/tripCost.ts         일자별 비용 계산
   lib/tripSearch.ts       일정·후보 검색
@@ -152,6 +153,7 @@ Supabase URL·공개 키가 있으면 모든 저장·편집이 Supabase 공용 �
 - **처음 연결:** 이 기기에만 있던 여행은 자동으로 올라갑니다. 같은 ID가 클라우드에 다른 내용으로 있으면 충돌로 물어봅니다.
 - **삭제:** 휴지통 방식(`deleted_at`). 첫 화면 ‘저장·백업 → 휴지통’에서 복구할 수 있습니다. 완전 삭제는 Supabase 대시보드에서 직접 합니다.
 - **주의 · 접근:** 아직 로그인이 없어 **공개 키를 가진 누구나(= 앱 주소에 접속한 누구나) 모든 여행을 읽고·수정하고·휴지통으로 보낼 수 있습니다.** 공개 배포 시 주의하세요. 쓰기는 DB 함수(`save_trip`·`delete_trip`·`restore_trip`)로만 가능해 형식 검증과 revision 비교는 항상 거칩니다.
+- 구버전 탭의 저장 보호는 `20261201060024_versioned_trip_writes.sql`을 DB에 먼저 적용하고 앱을 배포합니다. 새 저장 API로 한 번 저장된 여행부터 이전 탭의 편집 저장이 차단됩니다. 마이그레이션이 없는 DB는 이전 저장 API를 사용합니다.
 - 예전 로그인용 `travel_plans` 테이블은 나중 로그인 작업 때 정리하기 위해 DB에 남아 있습니다(앱은 사용하지 않음).
 
 ## 예시 여행(가고시마) 기준

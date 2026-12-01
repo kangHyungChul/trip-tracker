@@ -15,7 +15,8 @@ import {
     cloudUrl, ConflictError, deleteCloudTrip, fetchCloudTrip, InvalidRequestError, isCloudEnabled, listCloudTrips, saveCloudTrip,
     type CloudRow,
 } from './cloudTrips';
-import { PENDING_DELETES_KEY, readItem, removeItem, syncKey, writeItem } from './storage';
+import { readMeta, writeMeta, syncedRevision, readPendingDeletes, writePendingDeletes } from './syncMetadata';
+import { clearStatus, setStatus } from './syncStatusStore';
 import { deleteTrip as deleteLocalTrip, listTripIds, readTrip, writeTrip } from './tripStore';
 import type { Trip } from '../types';
 
@@ -23,40 +24,6 @@ import type { Trip } from '../types';
 const DEBOUNCE_MS = 1000;
 /** 네트워크 오류 후 다시 시도하기까지 기다리는 시간 */
 const RETRY_MS = 15000;
-
-// ───────────────────────── 동기화 기록 (기기 저장) ─────────────────────────
-
-/** 여행 1개의 동기화 기록 */
-interface SyncMeta {
-    url: string;      // 어느 Supabase 프로젝트 기준인지 (프로젝트를 바꾸면 기록 무효)
-    revision: number; // 마지막으로 클라우드와 맞춘 revision (0 = 아직 올린 적 없음)
-    dirty: boolean;   // 기기에만 있고 아직 올리지 못한 변경이 있는지
-}
-
-function readMeta(id: string): SyncMeta | null {
-    try {
-        const value = JSON.parse(readItem(syncKey(id)) ?? 'null') as SyncMeta | null;
-        return value && typeof value.revision === 'number' ? value : null;
-    } catch {
-        return null;
-    }
-}
-
-const writeMeta = (id: string, meta: SyncMeta) => writeItem(syncKey(id), JSON.stringify(meta));
-
-/** 현재 프로젝트 기준으로 맞춘 revision. 기록이 없거나 다른 프로젝트 것이면 null (= 한 번도 안 올림) */
-const syncedRevision = (meta: SyncMeta | null) => (meta && meta.url === cloudUrl() && meta.revision > 0 ? meta.revision : null);
-
-/** 오프라인 중 삭제해 아직 클라우드에 반영 못 한 여행 ID 들 */
-function readPendingDeletes(): string[] {
-    try {
-        const value = JSON.parse(readItem(PENDING_DELETES_KEY) ?? '[]') as unknown;
-        return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [];
-    } catch {
-        return [];
-    }
-}
-const writePendingDeletes = (ids: string[]) => (ids.length ? writeItem(PENDING_DELETES_KEY, JSON.stringify(ids)) : removeItem(PENDING_DELETES_KEY));
 
 // ───────────────────────── 기기·클라우드 비교 (순수 함수) ─────────────────────────
 
@@ -102,47 +69,6 @@ export function reconcile(local: LocalState, remote: RemoteState | null): SyncAc
 export const sameTrip = (a: Trip, b: Trip) => JSON.stringify({ ...a, updatedAt: undefined }) === JSON.stringify({ ...b, updatedAt: undefined });
 
 // ───────────────────────── 상태·이벤트 구독 ─────────────────────────
-
-/**
- * 여행별 저장 상태
- *  - local: Supabase 미설정 (기기에만 저장)
- *  - pending: 올릴 변경이 있음 (곧 저장)   - saving: 저장 중   - saved: 클라우드와 같음
- *  - offline: 오프라인이라 대기 중          - error: 실패 (message 참고)
- *  - conflict: 다른 기기 변경과 충돌, 사용자 선택 필요
- */
-export type SyncState = 'local' | 'pending' | 'saving' | 'saved' | 'offline' | 'error' | 'conflict';
-export interface SyncStatus {
-    state: SyncState;
-    message: string;
-}
-
-const statuses = new Map<string, SyncStatus>();
-const statusListeners = new Set<() => void>();
-
-function setStatus(id: string, state: SyncState, message = '') {
-    statuses.set(id, { state, message });
-    statusListeners.forEach(listener => listener());
-}
-
-/**
- * 여행의 현재 저장 상태. useSyncExternalStore 가 같은 객체를 받아야 다시 그리지 않으므로,
- * 처음 물을 때 계산한 값을 Map 에 넣어 두고 이후에는 같은 객체를 돌려줍니다.
- */
-export function getSyncStatus(id: string): SyncStatus {
-    let status = statuses.get(id);
-    if (!status) {
-        const meta = readMeta(id);
-        const state: SyncState = !isCloudEnabled() ? 'local' : meta?.dirty || syncedRevision(meta) === null ? 'pending' : 'saved';
-        status = { state, message: '' };
-        statuses.set(id, status);
-    }
-    return status;
-}
-
-export function subscribeSyncStatus(listener: () => void) {
-    statusListeners.add(listener);
-    return () => void statusListeners.delete(listener);
-}
 
 /**
  * 화면에 알릴 사건
@@ -276,7 +202,7 @@ function applyRow(id: string, row: CloudRow | null) {
             break;
         case 'delete-local':
             deleteLocalTrip(id);
-            statuses.delete(id);
+            clearStatus(id);
             emit({ type: 'remote', id, trip: null });
             break;
     }
@@ -336,7 +262,7 @@ export async function removeTrip(id: string): Promise<void> {
     timers.delete(id);
     conflicts.delete(id);
     deleteLocalTrip(id);
-    statuses.delete(id);
+    clearStatus(id);
     if (!isCloudEnabled()) return;
     writePendingDeletes([...readPendingDeletes().filter(item => item !== id), id]);
     await flushDeletes();
@@ -370,7 +296,7 @@ export async function resolveConflict(id: string, choice: 'mine' | 'cloud'): Pro
         emit({ type: 'remote', id, trip: row.trip });
     } else {
         deleteLocalTrip(id);
-        statuses.delete(id);
+        clearStatus(id);
         emit({ type: 'remote', id, trip: null });
     }
 }
