@@ -24,7 +24,7 @@ export function StopCreateForm({ bias, hasPrevious, onClose, onSave }: {
         const lat = Number(value('lat'));
         const lng = Number(value('lng'));
         if (!value('lat') || !value('lng') || !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
-            setError('지도 링크나 이름으로 위치를 가져오거나 좌표를 입력해 주세요.');
+            setError('지도에서 위치를 선택하거나 Google 지도 링크로 위치를 가져와 주세요.');
             return;
         }
         const address = value('address');

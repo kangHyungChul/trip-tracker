@@ -76,7 +76,7 @@ export function TripDialogs({ dialog, onPickRegistered, onBackToAddMode, onPickC
                         </button>
                         <button type="button" className="flex items-start gap-3 rounded-xl border border-line p-3 text-left hover:bg-bg" onClick={() => openStopEdit(null)}>
                             <MapPinPlus className="mt-0.5 size-5 text-green" aria-hidden="true" />
-                            <span><span className="block font-semibold">장소 직접 등록</span><span className="text-sm text-muted">지도 링크나 이름으로 찾아 이 여행에 추가</span></span>
+                            <span><span className="block font-semibold">장소 직접 등록</span><span className="text-sm text-muted">지도에서 위치를 고르거나 Google 지도 링크로 추가</span></span>
                         </button>
                     </div>)}
                 </Modal>

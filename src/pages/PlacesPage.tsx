@@ -9,7 +9,7 @@ import { Bookmark, ChevronRight, LocateFixed, MapPin, Search } from 'lucide-reac
 import { useMaps, useMapsReady } from '../hooks/useMaps';
 import { PHONE_QUERY, useMediaQuery } from '../hooks/useMediaQuery';
 import { errorMessage } from '../lib/errors';
-import { categoryPlaceFields } from '../lib/catalogDetails';
+import { catalogDetailText, catalogMenu, catalogMenuPhoto, categoryPlaceFields, hasCatalogMenu } from '../lib/catalogDetails';
 import { BASE_MAP_OPTIONS, DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM, PLACE_MAP_ZOOM } from '../lib/googleMaps';
 import { gmaps, safeURL } from '../lib/links';
 import { getMemberClient, memberAuthConfigured } from '../lib/memberAuth';
@@ -338,7 +338,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                                 ['소개', selected.description],
                                 ['주소', selected.address],
                                 ['영업 정보', selected.hours],
-                                ...categoryPlaceFields(selected.category).map(([key, label]) => [label, selected.category_details?.[key]] as const),
+                                ...categoryPlaceFields(selected.category).map(([key, label]) => [label, catalogDetailText(selected.category_details, key)] as const),
                             ] as const).filter(([, value]) => value).map(([label, value]) => (
                                 <div key={label}>
                                     <dt className="mb-1 font-semibold">{label}</dt>
@@ -346,6 +346,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                                 </div>
                             ))}
                         </dl>
+                        {hasCatalogMenu(selected.category) && <PlaceMenu details={selected.category_details} />}
                         <div className="flex flex-wrap gap-2">
                             <a className="btn btn-outline" href={gmaps(selected.lat !== null && selected.lng !== null ? `${selected.lat},${selected.lng}` : selected.local_name || selected.name)} target="_blank" rel="noreferrer">지도 열기 ↗</a>
                             {safeURL(selected.website) && <a className="btn btn-outline" href={safeURL(selected.website)} target="_blank" rel="noreferrer">공식 사이트 ↗</a>}
@@ -375,6 +376,25 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     );
 }
 
+function PlaceMenu({ details }: { details: CatalogPlace['category_details'] }) {
+    const items = catalogMenu(details);
+    if (!items.length) return null;
+    return <section aria-label="메뉴" className="grid gap-3">
+        <h3 className="font-semibold">메뉴</h3>
+        <ul className="grid gap-2 sm:grid-cols-2">
+            {items.map((item, index) => {
+                const photo = catalogMenuPhoto(item.photo);
+                return <li key={index} className="flex min-w-0 items-center gap-3 rounded-lg border border-line p-2.5">
+                    {photo && <img src={photo} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-16 shrink-0 rounded-md object-cover" />}
+                    <div className="min-w-0 break-words text-sm">
+                        <p className="font-semibold">{item.name}</p>
+                        {item.price && <p className="text-muted">{item.price}</p>}
+                    </div>
+                </li>;
+            })}
+        </ul>
+    </section>;
+}
 
 function isPlaceInViewport(place: CatalogPlace, { south, north, west, east }: Bounds) {
     const { lat, lng } = place;

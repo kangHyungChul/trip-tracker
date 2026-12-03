@@ -17,6 +17,7 @@ interface Props {
 export function PlaceRegistrationFields({ initial, bias, showAddress, mapIcon, onLocated, onCategoryChange }: Props) {
     const [name, setName] = useState(initial?.name ?? '');
     const [address, setAddress] = useState(initial?.address ?? '');
+    const [category, setCategory] = useState<CandidateCategory>(initial?.category ?? 'sightseeing');
     const [lat, setLat] = useState(initial?.lat?.toString() ?? '');
     const [lng, setLng] = useState(initial?.lng?.toString() ?? '');
     const field = 'w-full min-w-0 rounded-lg border border-line bg-paper px-3 py-2 text-sm';
@@ -34,7 +35,7 @@ export function PlaceRegistrationFields({ initial, bias, showAddress, mapIcon, o
 
     return (
         <div className="grid gap-3">
-            {mapIcon && <PlacePositionMap position={position} bias={bias} icon={mapIcon} onSelect={selectPosition} />}
+            <PlacePositionMap position={position} bias={bias} icon={mapIcon ?? { category }} onSelect={selectPosition} />
             <PlaceLocator lat={latitude} lng={longitude} bias={bias} query={name}
                 onFound={place => {
                     selectPosition(place);
@@ -46,7 +47,11 @@ export function PlaceRegistrationFields({ initial, bias, showAddress, mapIcon, o
                     <input className={field} name="name" value={name} onChange={event => setName(event.target.value)} maxLength={250} required />
                 </label>
                 <label className={label}>카테고리
-                    <select className={field} name="category" defaultValue={initial?.category ?? 'sightseeing'} onChange={event => onCategoryChange?.(event.target.value as CandidateCategory)}>
+                    <select className={field} name="category" value={category} onChange={event => {
+                        const value = event.target.value as CandidateCategory;
+                        setCategory(value);
+                        onCategoryChange?.(value);
+                    }}>
                         <PlaceCategoryOptions existing={initial?.category} />
                     </select>
                 </label>

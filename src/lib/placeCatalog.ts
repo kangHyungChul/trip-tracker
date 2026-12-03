@@ -8,6 +8,7 @@ import { scheduleCandidate } from './itinerary';
 import { markDirty } from './sync';
 import { readTrip, writeTrip } from './tripStore';
 import type { CandidateCategory, Trip } from '../types';
+import { catalogDetailText, type CatalogDetails } from './catalogDetails';
 
 export interface CatalogPlace {
     id: string;
@@ -17,7 +18,7 @@ export interface CatalogPlace {
     category: CandidateCategory;
     icon?: CandidateCategory | null;
     icon_color?: string | null;
-    category_details?: Record<string, string>;
+    category_details?: CatalogDetails;
     lat: number | null;
     lng: number | null;
     address: string;
@@ -71,7 +72,7 @@ export function scheduleCatalogPlace(current: Trip, place: CatalogPlace, dayId: 
                 query: place.address ? place.name + ' ' + place.address : place.name,
                 category: place.category, lat: place.lat, lng: place.lng, iconColor: marker.color,
                 kind: place.description, hours: place.hours, source: place.website,
-                menu: place.category_details?.menu ?? '', budget: place.category_details?.price ?? '', parking: '',
+                menu: catalogDetailText(place.category_details, 'menu') ?? '', budget: catalogDetailText(place.category_details, 'price') ?? '', parking: '',
             },
         ],
     };
@@ -89,7 +90,7 @@ export function catalogDraftsFromTrip(payload: unknown, existing: PlaceDraft[]):
     const drafts: Omit<PlaceDraft, 'id'>[] = [];
     const seen = new Set(existing.map(draftKey));
     const candidateIds = new Set(trip.candidates?.map(candidate => candidate.id));
-    const review_note = '여행 JSON 가져오기 · ' + trip.title.slice(0, 250);
+    const review_note = '';
     function add(place: Omit<PlaceDraft, 'id'>) {
         const category = placeCategoryGroup(place.category)?.key ?? place.category;
         const key = draftKey(place);
@@ -103,7 +104,8 @@ export function catalogDraftsFromTrip(payload: unknown, existing: PlaceDraft[]):
             name: candidate.name.trim().slice(0, 250), local_name: (candidate.localQuery ?? '').slice(0, 250),
             aliases: candidate.query.slice(0, 1000), category: candidate.category,
             lat: candidate.lat, lng: candidate.lng, address: '', description: candidate.kind.slice(0, 3000),
-            hours: candidate.hours.slice(0, 1000), website: safeURL(candidate.source).slice(0, 2000), review_note,
+            hours: candidate.hours.replace(/^기존 여행 기록(?:[^\S\r\n]*·[^\S\r\n]*|$)/u, '').slice(0, 1000),
+            website: safeURL(candidate.source).slice(0, 2000), review_note,
         });
     }
 

@@ -5,6 +5,7 @@ import { BASE_MAP_OPTIONS, DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM } from '../lib/g
 import { catalogPlaceMarker, type PlaceDraft } from '../lib/placeCatalog';
 import { CatalogMapPin } from './CatalogMapPin';
 import { LoadingSkeleton } from './LoadingSkeleton';
+import { PlaceCategoryIcon } from './PlaceCategoryIcon';
 
 export function CatalogAdminMap({ places, selectedId, onSelect }: {
     places: PlaceDraft[];
@@ -55,8 +56,10 @@ export function CatalogAdminMap({ places, selectedId, onSelect }: {
                         <button type="button" className="btn btn-text" onClick={() => setGroupId(undefined)}>닫기</button>
                     </div>
                     {openedGroup.map(place => <button key={place.id} type="button"
-                        className="block w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-bg"
-                        onClick={() => { setGroupId(undefined); onSelect(place.id); }}>{place.name}</button>)}
+                        className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-bg"
+                        onClick={() => { setGroupId(undefined); onSelect(place.id); }}>
+                        <PlaceCategoryIcon {...catalogPlaceMarker(place)} />{place.name}
+                    </button>)}
                 </section>
             )}
         </div>

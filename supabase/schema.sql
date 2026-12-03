@@ -10,7 +10,8 @@
 --    - 20261203014247_member_access.sql : 회원 레벨과 접근 정책
 --    - 20261203014305_place_catalog.sql : 장소 초안, 공개 카탈로그, 지도 검색, 회원별 저장 목록
 --    - 20261203035029_member_role_directory.sql : 이메일로 관리하는 회원 역할
---    - 20261203042836_catalog_place_details.sql : 장소 아이콘 및 카테고리 상세 정보
---    - 20261203050426_expand_catalog_map_icons.sql : 지도 아이콘 선택지 확대
+--    - 20261203051435_catalog_place_details.sql : 장소 아이콘 및 카테고리 상세 정보
+--    - 20261203051448_expand_catalog_map_icons.sql : 지도 아이콘 선택지 확대
+--    - 20261203051813_remove_catalog_import_labels.sql : 장소 정보의 여행 자료 출처 문구 정리
 --    이미 적용한 SQL은 다시 실행하지 마세요. 이전 파일을 재실행하면 현재 쓰기 보호가 해제될 수 있습니다.
 --    SQL Editor 실행은 CLI 적용 이력에 남지 않습니다. 운영 DB 변경에는 위 CLI 방식을 사용하세요.

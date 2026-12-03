@@ -10,7 +10,7 @@ import { LoadingSkeleton } from './LoadingSkeleton';
 import { PlaceCategoryIcon } from './PlaceCategoryIcon';
 import { CatalogAdminMap } from './CatalogAdminMap';
 import { CatalogPlaceFields } from './CatalogPlaceFields';
-import { categoryPlaceFields } from '../lib/catalogDetails';
+import { categoryPlaceFields, hasCatalogMenu, readCatalogMenuForm, type CatalogDetails } from '../lib/catalogDetails';
 
 const blank = { name: '', local_name: '', aliases: '', category: 'sightseeing', lat: null, lng: null,
     address: '', description: '', hours: '', website: '', review_note: '' } satisfies Omit<PlaceDraft, 'id'>;
@@ -77,10 +77,14 @@ export function CatalogAdmin() {
             }
             const category = value('category');
             if (!isStopIcon(category)) throw new Error('카테고리를 선택해 주세요.');
-            const categoryDetails = Object.fromEntries(categoryPlaceFields(category).flatMap(([key]) => {
+            const categoryDetails: CatalogDetails = Object.fromEntries(categoryPlaceFields(category).flatMap(([key]) => {
                 const detail = value('detail_' + key);
                 return detail ? [[key, detail]] : [];
             }));
+            if (hasCatalogMenu(category)) {
+                const menu = readCatalogMenuForm(data);
+                if (menu.length) categoryDetails.menuItems = menu;
+            }
             const icon = value('icon');
             const iconColor = value('icon_color');
             const custom = icon || iconColor || Object.keys(categoryDetails).length || draft?.icon !== undefined;
