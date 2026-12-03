@@ -1,3 +1,4 @@
+import { matchesPlaceSearch, placeSearchKeyword } from '../lib/placeSearchText';
 import { useEffect, useMemo, useState } from 'react';
 import type { Candidate } from '../types';
 import { catalogPlaceMarker, findCatalogPlaces, type CatalogPlace } from '../lib/placeCatalog';
@@ -20,9 +21,9 @@ export function RegisteredPlacePicker({ candidates, onCatalog, onCandidate }: {
     const [pending, setPending] = useState(memberAuthConfigured);
     const [error, setError] = useState('');
     const [selectedId, setSelectedId] = useState('');
-    const keyword = query.trim().toLocaleLowerCase('ko');
+    const keyword = placeSearchKeyword(query);
     const local = useMemo(() => candidates.filter(place => !place.id.startsWith('catalog-') && categoryMatches(place.category, category) &&
-        [place.name, place.query, place.localQuery ?? ''].some(text => text.toLocaleLowerCase('ko').includes(keyword))), [candidates, category, keyword]);
+        matchesPlaceSearch(keyword, [place.name, place.query, place.localQuery ?? ''])), [candidates, category, keyword]);
     const mapPlaces = useMemo(() => [
         ...local.map(place => ({
             id: 'candidate:' + place.id, name: place.name, category: place.category, lat: place.lat, lng: place.lng, icon_color: place.iconColor,
@@ -46,7 +47,7 @@ export function RegisteredPlacePicker({ candidates, onCatalog, onCandidate }: {
 
     return <div className="grid gap-3 p-5">
         <input type="search" aria-label="등록된 장소 검색" placeholder="장소 이름·현지어로 검색" value={query} onChange={event => {
-            if (event.target.value.trim().toLocaleLowerCase('ko') !== keyword) {
+            if (placeSearchKeyword(event.target.value) !== keyword) {
                 setPending(memberAuthConfigured);
                 setError('');
             }

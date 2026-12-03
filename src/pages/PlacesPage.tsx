@@ -1,20 +1,24 @@
+import { getCurrentPosition } from '../lib/geolocation';
+import { PlaceCategoryChips } from '../components/PlaceCategoryChips';
+import { framePlacePoints } from '../lib/mapCamera';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { AdvancedMarker, APILoadingStatus, Map, useMap, type MapCameraChangedEvent, type MapEvent } from '@vis.gl/react-google-maps';
+import { AdvancedMarker, Map, useMap, type MapCameraChangedEvent, type MapEvent } from '@vis.gl/react-google-maps';
 import { AppHeader } from '../components/AppHeader';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { Modal, ModalHead } from '../components/Modal';
 import { PlaceCategoryIcon } from '../components/PlaceCategoryIcon';
 import { CatalogMapPin } from '../components/CatalogMapPin';
 import { Bookmark, ChevronRight, LocateFixed, MapPin, Search } from 'lucide-react';
-import { useMaps, useMapsReady } from '../hooks/useMaps';
+import { isMapsLoading, useMaps, useMapsReady } from '../hooks/useMaps';
 import { PHONE_QUERY, useMediaQuery } from '../hooks/useMediaQuery';
 import { errorMessage } from '../lib/errors';
 import { catalogDetailText, catalogMenu, catalogMenuPhoto, categoryPlaceFields, hasCatalogMenu } from '../lib/catalogDetails';
 import { BASE_MAP_OPTIONS, DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM, PLACE_MAP_ZOOM } from '../lib/googleMaps';
-import { gmaps, safeURL } from '../lib/links';
+import { gmaps } from '../lib/links';
+import { ExternalLink, SourceLink } from '../components/common';
 import { getMemberClient, memberAuthConfigured } from '../lib/memberAuth';
 import { addCatalogPlaceToTrip, catalogPlaceMarker, findCatalogPlaces, type CatalogPlace, type PlaceResult, type SearchArea } from '../lib/placeCatalog';
-import { PLACE_CATEGORIES, placeCategoryLabel } from '../lib/placeCategories';
+import { placeCategoryLabel } from '../lib/placeCategories';
 import { readAllTrips } from '../lib/tripStore';
 import { lastDayKey, writeItem } from '../lib/storage';
 
@@ -25,7 +29,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     const ready = useMapsReady();
     const isPhone = useMediaQuery(PHONE_QUERY);
     const { config, status: mapsStatus } = useMaps();
-    const mapLoading = mapsStatus === APILoadingStatus.NOT_LOADED || mapsStatus === APILoadingStatus.LOADING;
+    const mapLoading = isMapsLoading(mapsStatus);
     const [viewport, setViewport] = useState<Bounds>();
     const map = useRef<google.maps.Map>(undefined);
     const sequence = useRef(0);
@@ -55,7 +59,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     const days = targetTrip?.days ?? [];
     const fixedDay = initialTripId === tripId && initialDayId ? days.find(day => day.id === initialDayId) : undefined;
     const firstPin = visibleFirstPin(places);
-    const field = 'w-full rounded-lg border border-line bg-paper px-3 py-2';
+    const field = 'place-field';
 
     useEffect(() => {
         if (!memberAuthConfigured) return;
@@ -142,20 +146,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
             const results = await findCatalogPlaces(keyword, categoryFilter, area);
             if (request !== sequence.current) return;
             setPlaces(results);
-            if (catalogWide && map.current) {
-                const bounds = new google.maps.LatLngBounds();
-                for (const { place } of results) {
-                    if (place.lat !== null && place.lng !== null) bounds.extend({ lat: place.lat, lng: place.lng });
-                }
-                if (!bounds.isEmpty()) {
-                    if (bounds.getNorthEast().equals(bounds.getSouthWest())) {
-                        map.current.setCenter(bounds.getCenter());
-                        map.current.setZoom(15);
-                    } else {
-                        map.current.fitBounds(bounds, 32);
-                    }
-                }
-            }
+            if (catalogWide && map.current) framePlacePoints(map.current, results.map(({ place }) => place));
             setInitialized(true);
             setActivePlaceId(undefined);
             setNearbyArea(area && 'center_lat' in area
@@ -242,14 +233,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                         </button>
                     </div>
                 </div>
-                <div role="group" aria-label="장소 카테고리" className="mb-4 flex flex-wrap gap-1.5">
-                    {[{ key: '', label: '전체' }, ...PLACE_CATEGORIES].map(group => (
-                        <button key={group.key} type="button" aria-pressed={category === group.key}
-                            disabled={!memberAuthConfigured || !initialized}
-                            className={`rounded-full border px-3 py-1.5 text-sm font-medium ${category === group.key ? 'border-green bg-light text-accent-ink' : 'border-line bg-paper text-muted hover:text-ink'}`}
-                            onClick={() => selectCategory(group.key)}>{group.label}</button>
-                    ))}
-                </div>
+                <PlaceCategoryChips value={category} onChange={selectCategory} disabled={!memberAuthConfigured || !initialized} className="mb-4" />
                 {error && <p role="alert" className="mb-3 rounded-lg border border-danger/20 bg-paper p-3 text-sm text-danger">{error}</p>}
 
                 <div className="grid overflow-hidden rounded-xl border border-line bg-paper lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -348,8 +332,8 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                         </dl>
                         {hasCatalogMenu(selected.category) && <PlaceMenu details={selected.category_details} />}
                         <div className="flex flex-wrap gap-2">
-                            <a className="btn btn-outline" href={gmaps(selected.lat !== null && selected.lng !== null ? `${selected.lat},${selected.lng}` : selected.local_name || selected.name)} target="_blank" rel="noreferrer">지도 열기 ↗</a>
-                            {safeURL(selected.website) && <a className="btn btn-outline" href={safeURL(selected.website)} target="_blank" rel="noreferrer">공식 사이트 ↗</a>}
+                            <ExternalLink className="btn btn-outline" href={gmaps(selected.lat !== null && selected.lng !== null ? `${selected.lat},${selected.lng}` : selected.local_name || selected.name)}>지도 열기</ExternalLink>
+                            <SourceLink className="btn btn-outline" url={selected.website} label="공식 사이트" />
                             {authenticated && <button type="button" className="btn btn-outline" disabled={saving} onClick={() => void toggleSaved(selected)}><Bookmark className="size-4" aria-hidden="true" />{saved.includes(selected.id) ? '저장 취소' : '장소 저장'}</button>}
                         </div>
                         {days.length > 0 ? <form className="grid gap-2 sm:grid-cols-2" onSubmit={addSelected}>
@@ -402,13 +386,9 @@ function isPlaceInViewport(place: CatalogPlace, { south, north, west, east }: Bo
     return west <= east ? lng >= west && lng <= east : lng >= west || lng <= east;
 }
 
-function currentLocation(): Promise<google.maps.LatLngLiteral> {
-    if (!navigator.geolocation) return Promise.reject(new Error('기기에서 현재 위치를 지원하지 않습니다.'));
-    return new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(
-        ({ coords }) => resolve({ lat: coords.latitude, lng: coords.longitude }),
-        () => reject(new Error('기기의 위치 권한을 확인해 주세요.')),
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
-    ));
+function currentLocation() {
+    return getCurrentPosition({ enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
+        '기기에서 현재 위치를 지원하지 않습니다.', '기기의 위치 권한을 확인해 주세요.');
 }
 
 function visibleFirstPin(results: PlaceResult[]) {

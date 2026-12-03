@@ -5,7 +5,7 @@
 import { useState, type FormEvent } from 'react';
 import { currencySymbol } from '../lib/currency';
 import { blankStop, clone } from '../lib/trip';
-import type { LatLng } from '../lib/placeLookup';
+import { parseCoordinateFields, type LatLng } from '../lib/coordinates';
 import { Hint } from './common';
 import { Field, Row2 } from './FormFields';
 import { Modal, ModalFooter, ModalHead } from './Modal';
@@ -93,16 +93,15 @@ function EditForm({ stop, bias, currency, candidates, onClose, onSave }: StopEdi
             setError('지도 위치가 없습니다. 위의 "위치 가져오기"로 구글지도 URL이나 장소 이름을 입력하세요.');
             return;
         }
-        const actualLat = toCoord(arrivalLat);
-        const actualLng = toCoord(arrivalLng);
-        if (arrivalType && (actualLat === null || actualLng === null || Math.abs(actualLat) > 90 || Math.abs(actualLng) > 180)) {
+        const arrivalPosition = parseCoordinateFields(arrivalLat, arrivalLng);
+        if (arrivalType && !arrivalPosition) {
             setError('주차장·출입구의 위치를 가져오거나 올바른 좌표를 입력해 주세요.');
             return;
         }
         // 문자열은 앞뒤 공백 제거, 숫자 필드는 Number 로 변환합니다.
         onSave({
             ...draft,
-            arrival: arrivalType && actualLat !== null && actualLng !== null ? { type: arrivalType, name: arrivalName.trim(), lat: actualLat, lng: actualLng } : undefined,
+            arrival: arrivalType && arrivalPosition ? { type: arrivalType, name: arrivalName.trim(), ...arrivalPosition } : undefined,
             timeNote: draft.timeNote.trim(), title: draft.title.trim(), query: draft.query.trim() || draft.title.trim(), duration: draft.duration.trim(),
             kind: draft.kind.trim(), fee: draft.fee.trim(), parking: draft.parking.trim(), parkingQuery: draft.parkingQuery.trim(),
             note: draft.note.trim(), source: draft.source.trim(),

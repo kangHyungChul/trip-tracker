@@ -1,9 +1,10 @@
+import { Disclosure } from './common';
 import { useState } from 'react';
 import type { PlaceDraft } from '../lib/placeCatalog';
 import { catalogDetailText, catalogMenu, catalogMenuPhoto, categoryPlaceFields, hasCatalogMenu, MAX_CATALOG_MENU_ITEMS, type CatalogMenuItem } from '../lib/catalogDetails';
 import { PlaceRegistrationFields } from './PlaceRegistrationFields';
 import { PlaceIconPicker } from './PlaceIconPicker';
-import type { LatLng } from '../lib/placeLookup';
+import type { LatLng } from '../lib/coordinates';
 
 export function CatalogPlaceFields({ place, bias, onChange }: {
     place: Omit<PlaceDraft, 'id'>;
@@ -18,8 +19,7 @@ export function CatalogPlaceFields({ place, bias, onChange }: {
     return <>
         <PlaceRegistrationFields initial={place} bias={bias} showAddress mapIcon={{ category: icon ?? category, color }}
             onLocated={onChange} onCategoryChange={setCategory} />
-        <details className="rounded-xl border border-line p-4">
-            <summary className="cursor-pointer text-sm font-semibold">지도 아이콘</summary>
+        <Disclosure title="지도 아이콘">
             <div className="mt-3">
                 <PlaceIconPicker value={icon ?? category} color={color}
                     onChange={value => { setIcon(value); onChange(); }}
@@ -30,11 +30,10 @@ export function CatalogPlaceFields({ place, bias, onChange }: {
                     onChange();
                 }}>카테고리 기본 아이콘 사용</button>
             </div>
-        </details>
+        </Disclosure>
         <input type="hidden" name="icon" value={icon ?? ''} />
         <input type="hidden" name="icon_color" value={color ?? ''} />
-        {fields.length > 0 && <details className="rounded-xl border border-line p-4">
-            <summary className="cursor-pointer text-sm font-semibold">카테고리 상세 정보</summary>
+        {fields.length > 0 && <Disclosure title="카테고리 상세 정보">
             <div key={category} className="mt-3 grid gap-3 sm:grid-cols-2">
                 {fields.map(([key, label]) => (
                     <label key={key} className="grid gap-1.5 text-sm font-medium">{label}
@@ -43,7 +42,7 @@ export function CatalogPlaceFields({ place, bias, onChange }: {
                 ))}
             </div>
             {hasCatalogMenu(category) && <CatalogMenuFields initial={catalogMenu(place.category_details)} onChange={onChange} />}
-        </details>}
+        </Disclosure>}
     </>;
 }
 

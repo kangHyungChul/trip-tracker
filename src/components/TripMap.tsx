@@ -7,6 +7,9 @@ import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRe
 import { AdvancedMarker, APILoadingStatus, InfoWindow, Map, useMap } from '@vis.gl/react-google-maps';
 import { Layers, LocateFixed, Scan, Settings } from 'lucide-react';
 import { gmaps } from '../lib/links';
+import { getCurrentPosition } from '../lib/geolocation';
+import { errorMessage } from '../lib/errors';
+import { groupByPosition, positionKey } from '../lib/coordinates';
 import { useMaps } from '../hooks/useMaps';
 import { useToast } from '../hooks/useToast';
 import { ExternalLink } from './common';
@@ -168,16 +171,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
         return list.filter(item => !hiddenCategories.has(item.type === 'stop' ? stopCategory(item.stop) : item.candidate.category));
     }, [stops, candidates, showCandidates, hiddenCategories, selectedId, searchPins]);
 
-    const groups = useMemo(() => {
-        const byPosition = new globalThis.Map<string, MapItem[]>();
-        for (const item of items) {
-            const key = positionKey(item.position);
-            const group = byPosition.get(key);
-            if (group) group.push(item);
-            else byPosition.set(key, [item]);
-        }
-        return byPosition;
-    }, [items]);
+    const groups = useMemo(() => groupByPosition(items, item => item.position), [items]);
 
     /** 모든 핀·배지가 보이도록 확대·이동 */
     const fitAll = useCallback(() => {
@@ -201,7 +195,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
 
     // 날짜가 바뀌거나 좌표가 바뀐 경우에만 전체 보기로 맞춥니다.
     // (체크 표시 같은 다른 변경 때 사용자가 움직인 지도가 되돌아가지 않도록 좌표 문자열을 의존성으로 사용)
-    const coordsKey = items.map(item => `${item.id}:${item.position.lat},${item.position.lng}`).join('|');
+    const coordsKey = items.map(item => `${item.id}:${positionKey(item.position)}`).join('|');
     const fitVisibleItems = useEffectEvent(fitAll);
     useEffect(() => { fitVisibleItems(); }, [map, coordsKey, routeResults]);
 
@@ -227,22 +221,21 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
     useEffect(() => { showFocusedItem(); }, [focusRequest, map]);
 
     /** 브라우저 위치 권한으로 현재 위치 표시 */
-    const locate = () => {
-        if (!map || !navigator.geolocation) {
+    const locate = async () => {
+        if (!map) {
             toast('이 환경에서는 위치를 사용할 수 없습니다.');
             return;
         }
-        navigator.geolocation.getCurrentPosition(
-            position => {
-                const point = { lat: position.coords.latitude, lng: position.coords.longitude };
-                setMyPosition(point);
-                map.panTo(point);
-                map.setZoom(14);
-                toast('내 위치를 표시했습니다. 구글지도에서는 현재 위치로 길찾기합니다.');
-            },
-            () => toast('위치 접근이 허용되지 않았습니다. 브라우저 권한을 확인하세요.'),
-            { timeout: 12000 },
-        );
+        try {
+            const point = await getCurrentPosition({ timeout: 12000 }, '이 환경에서는 위치를 사용할 수 없습니다.',
+                '위치 접근이 허용되지 않았습니다. 브라우저 권한을 확인하세요.');
+            setMyPosition(point);
+            map.panTo(point);
+            map.setZoom(14);
+            toast('내 위치를 표시했습니다. 구글지도에서는 현재 위치로 길찾기합니다.');
+        } catch (problem) {
+            toast(errorMessage(problem));
+        }
     };
 
     const infoItem = infoId ? items.find(item => item.id === infoId) : undefined;
@@ -388,7 +381,6 @@ function shiftForInset(map: google.maps.Map, position: google.maps.LatLngLiteral
     return projection.fromPointToLatLng(shifted)?.toJSON() ?? position;
 }
 
-const positionKey = ({ lat, lng }: google.maps.LatLngLiteral) => `${lat},${lng}`;
 
 function GroupedPin({ group, active }: { group: MapItem[]; active?: MapItem }) {
     const preview = group.flatMap(item => item.type === 'stop' ? [item.number] : []).slice(0, 3);

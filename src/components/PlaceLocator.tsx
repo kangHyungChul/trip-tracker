@@ -1,3 +1,4 @@
+import type { LatLng } from '../lib/coordinates';
 // "구글지도 URL 붙여넣기 → 위치 가져오기" 입력 영역. 일정·장소 후보 편집 화면에서 함께 사용합니다.
 // URL 이 아닌 장소 이름·주소를 입력해도 Google 장소 검색으로 찾습니다.
 
@@ -5,7 +6,7 @@ import { errorMessage } from '../lib/errors';
 import { useId, useState } from 'react';
 import { MapPin, MapPinOff } from 'lucide-react';
 import { gmaps } from '../lib/links';
-import { resolveLocation, resolveLocationWithFallback, type FoundPlace, type LatLng } from '../lib/placeLookup';
+import { resolveLocation, resolveLocationWithFallback, type FoundPlace } from '../lib/placeLookup';
 import { ExternalLink } from './common';
 
 interface PlaceLocatorProps {

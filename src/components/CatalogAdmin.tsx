@@ -1,9 +1,12 @@
+import { PlaceCategoryChips } from './PlaceCategoryChips';
+import { Disclosure } from './common';
+import { matchesPlaceSearch, placeSearchKeyword } from '../lib/placeSearchText';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Pencil, Plus, Search, X } from 'lucide-react';
 import { Modal, ModalHead } from './Modal';
 import { getMemberClient } from '../lib/memberAuth';
 import { isStopIcon } from '../lib/stopIcons';
-import { categoryMatches, placeCategoryLabel, PLACE_CATEGORIES } from '../lib/placeCategories';
+import { categoryMatches, placeCategoryLabel } from '../lib/placeCategories';
 import { errorMessage } from '../lib/errors';
 import { catalogDraftsFromTrip, catalogPlaceMarker, type CatalogPlace, type PlaceDraft } from '../lib/placeCatalog';
 import { catalogPublication, type CatalogPublication } from '../lib/catalogPublication';
@@ -170,11 +173,11 @@ export function CatalogAdmin() {
         return new Map(drafts.map(item => [item.id, catalogPublication(item, live.get(item.id))]));
     }, [drafts, published]);
     const editorStatus = draft ? publications.get(draft.id) ?? 'draft' : undefined;
-    const query = filter.trim().toLocaleLowerCase('ko');
+    const query = placeSearchKeyword(filter);
     const visibleDrafts = useMemo(() => drafts.filter(item => {
         return categoryMatches(item.category, category)
             && (publication === 'all' || publications.get(item.id) === publication)
-            && [item.name, item.local_name, item.aliases, item.address].some(value => value.toLocaleLowerCase('ko').includes(query));
+            && matchesPlaceSearch(query, [item.name, item.local_name, item.aliases, item.address]);
     }), [drafts, publications, category, publication, query]);
     const counts = { all: drafts.length, draft: 0, published: 0, pending: 0 };
     for (const state of publications.values()) counts[state] += 1;
@@ -201,8 +204,8 @@ export function CatalogAdmin() {
         requestAnimationFrame(() => editorForm.current?.querySelector<HTMLInputElement>('input[name="name"]')?.focus());
     }
 
-    const field = 'w-full min-w-0 rounded-lg border border-line bg-paper px-3 py-2 text-sm text-ink';
-    const labelClass = 'grid min-w-0 gap-1.5 text-sm font-medium';
+    const field = 'place-field min-w-0 text-sm text-ink';
+    const labelClass = 'place-field-label';
 
     const feedback = notice && (
         <div role="alert" className="flex items-start justify-between gap-2 rounded-lg border border-danger/25 bg-danger/5 px-4 py-2.5 text-sm text-danger">
@@ -254,13 +257,7 @@ export function CatalogAdmin() {
                                 <input type="search" aria-label="장소 검색" placeholder="이름·현지어·주소 검색"
                                     className={field + ' pl-8'} value={filter} onChange={event => setFilter(event.target.value)} />
                             </label>
-                            <div role="group" aria-label="장소 카테고리" className="flex flex-wrap gap-1.5">
-                                {[{ key: '', label: '전체' }, ...PLACE_CATEGORIES].map(group => (
-                                    <button key={group.key} type="button" aria-pressed={category === group.key}
-                                        className={category === group.key ? 'rounded-full border border-green bg-light px-3 py-1.5 text-sm font-medium text-accent-ink' : 'rounded-full border border-line bg-paper px-3 py-1.5 text-sm font-medium text-muted hover:text-ink'}
-                                        onClick={() => setCategory(group.key)}>{group.label}</button>
-                                ))}
-                            </div>
+                            <PlaceCategoryChips value={category} onChange={setCategory} />
                         </div>
                     </header>
 
@@ -299,8 +296,7 @@ export function CatalogAdmin() {
                     </div>
                     <fieldset disabled={busy} className="grid gap-6 p-4 sm:p-5">
                         <CatalogPlaceFields place={place} bias={bias} onChange={() => setDirty(true)} />
-                        <details className="rounded-xl border border-line p-4">
-                            <summary className="cursor-pointer text-sm font-semibold">추가 정보</summary>
+                        <Disclosure title="추가 정보">
                             <div className="mt-4 grid gap-3">
                                 <div className="grid gap-3 sm:grid-cols-2">
                                     {([['local_name', '현지어 이름', 250], ['aliases', '검색 별칭', 1000], ['website', '공식 링크', 2000]] as const).map(([name, label, maxLength]) => (
@@ -315,7 +311,7 @@ export function CatalogAdmin() {
                                     </label>
                                 ))}
                             </div>
-                        </details>
+                        </Disclosure>
                     </fieldset>
                     <footer className="sticky bottom-0 flex flex-wrap gap-2 rounded-b-xl border-t border-line bg-paper p-3 sm:p-4">
                         {feedback && <div className="w-full">{feedback}</div>}

@@ -1,5 +1,7 @@
+import type { LatLng } from '../lib/coordinates';
+import { parseCoordinateFields } from '../lib/coordinates';
 import { useEffect, useRef, useState } from 'react';
-import { lookupMapPlace, type LatLng } from '../lib/placeLookup';
+import { lookupMapPlace } from '../lib/placeLookup';
 import { PlaceCategoryOptions } from './PlaceCategoryOptions';
 import type { CandidateCategory } from '../types';
 import { PlaceLocator } from './PlaceLocator';
@@ -23,12 +25,11 @@ export function PlaceRegistrationFields({ initial, bias, showAddress, mapIcon, o
     const [mapStatus, setMapStatus] = useState<{ loading: boolean; message: string }>();
     const mapRequest = useRef(0);
     useEffect(() => () => { mapRequest.current += 1; }, []);
-    const field = 'w-full min-w-0 rounded-lg border border-line bg-paper px-3 py-2 text-sm';
-    const label = 'grid min-w-0 gap-1.5 text-sm font-medium';
+    const field = 'place-field min-w-0 text-sm';
+    const label = 'place-field-label';
     const latitude = lat.trim() ? Number(lat) : null;
     const longitude = lng.trim() ? Number(lng) : null;
-    const position = latitude !== null && longitude !== null && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180
-        ? { lat: latitude, lng: longitude } : null;
+    const position = parseCoordinateFields(lat, lng);
 
     function selectPosition(place: LatLng) {
         setLat(String(place.lat));

@@ -42,3 +42,12 @@ export function EmptyList({ children }: { children: ReactNode }) {
 export function Hint({ children, className = '' }: { children: ReactNode; className?: string }) {
     return <p className={`text-[11px] text-muted ${className}`}>{children}</p>;
 }
+
+export function Disclosure({ title, children }: { title: string; children: ReactNode }) {
+    return (
+        <details className="rounded-xl border border-line p-4">
+            <summary className="cursor-pointer text-sm font-semibold">{title}</summary>
+            {children}
+        </details>
+    );
+}

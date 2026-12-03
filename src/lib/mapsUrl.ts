@@ -1,3 +1,4 @@
+import { isLatLng } from './coordinates.js';
 // 구글지도 URL 해석 (순수 함수 — 네트워크 없이 문자열만 분석).
 //
 // 구글지도 링크에는 여러 형태가 있습니다.
@@ -40,16 +41,12 @@ export function isShortMapsLink(value: string): boolean {
 /** 짧은 링크 처리용 도메인 허용 여부 (서버 함수의 리디렉션 추적에서도 사용) */
 export const isShortHost = (hostname: string) => SHORT_HOSTS.has(hostname);
 
-/** 위도·경도 범위 검사 */
-const validCoords = (lat: number, lng: number) =>
-    Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
-
 /** "31.59,130.55" 같은 좌표 문자열 → [위도, 경도] */
 function coordsFromText(text: string): [number, number] | null {
     const match = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/.exec(text);
     if (!match) return null;
     const [lat, lng] = [Number(match[1]), Number(match[2])];
-    return validCoords(lat, lng) ? [lat, lng] : null;
+    return isLatLng({ lat, lng }) ? [lat, lng] : null;
 }
 
 /** URL 경로 조각의 + 와 %XX 인코딩을 사람이 읽는 글자로 되돌립니다. */
@@ -82,7 +79,7 @@ export function parseMapsUrl(value: string): ParsedMapsUrl | null {
 
     // ── 좌표 1순위: data 파라미터의 !3d위도!4d경도 (실제 장소 핀) ──
     const pin = /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/.exec(full);
-    if (pin && validCoords(Number(pin[1]), Number(pin[2]))) {
+    if (pin && isLatLng({ lat: Number(pin[1]), lng: Number(pin[2]) })) {
         result.lat = Number(pin[1]);
         result.lng = Number(pin[2]);
     }
@@ -100,7 +97,7 @@ export function parseMapsUrl(value: string): ParsedMapsUrl | null {
     // ── 좌표 3순위: 경로의 @위도,경도,확대 (화면 중심. 장소 핀과 약간 다를 수 있음) ──
     if (result.lat === null) {
         const center = /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/.exec(url.pathname);
-        if (center && validCoords(Number(center[1]), Number(center[2]))) {
+        if (center && isLatLng({ lat: Number(center[1]), lng: Number(center[2]) })) {
             result.lat = Number(center[1]);
             result.lng = Number(center[2]);
         }

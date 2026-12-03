@@ -7,6 +7,7 @@
 //     (Google 지도 스크립트가 로드된 상태여야 함)
 
 import { isShortMapsLink, parseMapsUrl } from './mapsUrl';
+import type { LatLng } from './coordinates';
 
 /** 찾은 위치 */
 export interface FoundPlace {
@@ -16,12 +17,6 @@ export interface FoundPlace {
     name: string;
     /** 주소 (검색 결과에서만) */
     address: string;
-}
-
-/** 위·경도 객체 */
-export interface LatLng {
-    lat: number;
-    lng: number;
 }
 
 /** 짧은 링크 → 긴 주소 (서버 함수 호출) */

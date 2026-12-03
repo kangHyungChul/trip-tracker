@@ -9,6 +9,9 @@ import { loadGoogleMapsConfig, type GoogleMapsConfig } from '../lib/googleMaps';
 /** 지도 상태: 키 없음 + 라이브러리의 로딩 상태 값 */
 export type MapsStatus = 'no-key' | APILoadingStatus;
 
+export const isMapsLoading = (status: MapsStatus) =>
+    status === APILoadingStatus.NOT_LOADED || status === APILoadingStatus.LOADING;
+
 interface MapsContextValue {
     status: MapsStatus;
     config: GoogleMapsConfig;

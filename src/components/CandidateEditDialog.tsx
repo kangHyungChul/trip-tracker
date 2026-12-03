@@ -5,7 +5,7 @@ import { BusinessHoursFields } from './BusinessHoursFields';
 import { useState, type FormEvent } from 'react';
 import { DEFAULT_CANDIDATE_COLOR } from '../lib/iconColors';
 import { blankCandidate, clone } from '../lib/trip';
-import type { LatLng } from '../lib/placeLookup';
+import type { LatLng } from '../lib/coordinates';
 import { Hint } from './common';
 import { Field, Row2 } from './FormFields';
 import { Modal, ModalFooter, ModalHead } from './Modal';

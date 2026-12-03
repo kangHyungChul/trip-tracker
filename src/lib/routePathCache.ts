@@ -1,4 +1,5 @@
-export type RoutePoint = google.maps.LatLngLiteral;
+import { isLatLng, type LatLng } from './coordinates';
+export type RoutePoint = LatLng;
 type StorageAccess = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 interface StoredPath { key: string; savedAt: number; path: RoutePoint[] }
 export const ROUTE_PATH_TTL = 24 * 60 * 60_000;
@@ -11,12 +12,6 @@ function browserStorage(): StorageAccess | null {
 }
 function isFresh(savedAt: number, now: number) {
     return Number.isFinite(savedAt) && savedAt <= now && now - savedAt < ROUTE_PATH_TTL;
-}
-
-function validPoint(point: unknown): point is RoutePoint {
-    if (!point || typeof point !== 'object') return false;
-    const p = point as Record<string, unknown>;
-    return typeof p.lat === 'number' && Number.isFinite(p.lat) && Math.abs(p.lat) <= 90 && typeof p.lng === 'number' && Number.isFinite(p.lng) && Math.abs(p.lng) <= 180;
 }
 
 /** Google 서비스 약관 19.3의 좌표 임시 저장만 사용. 거리·시간·안내는 저장하지 않습니다. */
@@ -41,7 +36,7 @@ export function createRoutePathCache(storage: StorageAccess | null = browserStor
                 if (!item || typeof item !== 'object') return [];
                 const row = item as Record<string, unknown>;
                 if (typeof row.key !== 'string' || row.key.length > 10000 || typeof row.savedAt !== 'number' || !isFresh(row.savedAt, now)) return [];
-                if (!Array.isArray(row.path) || row.path.length < 2 || row.path.length > 50000 || !row.path.every(validPoint)) return [];
+                if (!Array.isArray(row.path) || row.path.length < 2 || row.path.length > 50000 || !row.path.every(isLatLng)) return [];
                 return [{ key: row.key, savedAt: row.savedAt, path: row.path.map(p => ({ lat: p.lat, lng: p.lng })) }];
             });
         } catch {
@@ -83,7 +78,7 @@ export function createRoutePathCache(storage: StorageAccess | null = browserStor
         },
         set(key: string, path: RoutePoint[]) {
             prune();
-            if (path.length < 2 || path.length > 50000 || !path.every(validPoint)) return;
+            if (path.length < 2 || path.length > 50000 || !path.every(isLatLng)) return;
             entries = entries!.filter(item => item.key !== key);
             entries.push({ key, savedAt: Date.now(), path: path.map(p => ({ lat: p.lat, lng: p.lng })) });
             if (entries.length > MAX_ENTRIES) entries.shift();

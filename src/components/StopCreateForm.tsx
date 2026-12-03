@@ -1,6 +1,7 @@
+import { parseCoordinateFields } from '../lib/coordinates';
 import { useState, type FormEvent } from 'react';
 import type { Stop, TravelMode } from '../types';
-import type { LatLng } from '../lib/placeLookup';
+import type { LatLng } from '../lib/coordinates';
 import { isStopIcon } from '../lib/stopIcons';
 import { placeCategoryLabel } from '../lib/placeCategories';
 import { blankStop } from '../lib/trip';
@@ -25,15 +26,14 @@ export function StopCreateForm({ bias, hasPrevious, onClose, onSave }: {
         const name = value('name');
         const category = value('category');
         if (!name || !isStopIcon(category)) return;
-        const lat = Number(value('lat'));
-        const lng = Number(value('lng'));
-        if (!value('lat') || !value('lng') || !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+        const position = parseCoordinateFields(value('lat'), value('lng'));
+        if (!position) {
             setError('지도에서 위치를 선택하거나 Google 지도 링크로 위치를 가져와 주세요.');
             return;
         }
         const address = value('address');
         const mode = value('mode') as TravelMode;
-        onSave({ ...blankStop(), title: name, query: [name, address].filter(Boolean).join(' '), lat, lng,
+        onSave({ ...blankStop(), title: name, query: [name, address].filter(Boolean).join(' '), ...position,
             icon: category, kind: placeCategoryLabel(category), mode: hasPrevious ? mode : 'walking',
             duration: '', fee: '', parking: '', note: value('note') });
     }

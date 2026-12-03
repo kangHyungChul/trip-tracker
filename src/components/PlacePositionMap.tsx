@@ -1,8 +1,9 @@
+import { focusMapPoint } from '../lib/mapCamera';
 import { useEffect, useId } from 'react';
 import { AdvancedMarker, APILoadingStatus, Map as GoogleMap, useMap } from '@vis.gl/react-google-maps';
-import { useMaps } from '../hooks/useMaps';
+import { isMapsLoading, useMaps } from '../hooks/useMaps';
 import { BASE_MAP_OPTIONS, DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM } from '../lib/googleMaps';
-import type { LatLng } from '../lib/placeLookup';
+import type { LatLng } from '../lib/coordinates';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { CatalogMapPin } from './CatalogMapPin';
 import type { StopIcon } from '../lib/stopIcons';
@@ -15,7 +16,7 @@ export function PlacePositionMap({ position, bias, icon, onSelect }: {
 }) {
     const { config, status } = useMaps();
     const id = useId();
-    if (status === APILoadingStatus.NOT_LOADED || status === APILoadingStatus.LOADING) {
+    if (isMapsLoading(status)) {
         return <LoadingSkeleton label="등록 지도 불러오는 중" shape="map" className="h-48 rounded-xl bg-bg p-3" />;
     }
     if (status !== APILoadingStatus.LOADED) {
@@ -44,8 +45,7 @@ function PositionCamera({ latitude, longitude }: { latitude?: number; longitude?
     const map = useMap();
     useEffect(() => {
         if (!map || latitude === undefined || longitude === undefined) return;
-        map.panTo({ lat: latitude, lng: longitude });
-        if ((map.getZoom() ?? 0) < 13) map.setZoom(15);
+        focusMapPoint(map, { lat: latitude, lng: longitude }, 13);
     }, [map, latitude, longitude]);
     return null;
 }

@@ -1,6 +1,8 @@
+import { focusMapPoint, framePlacePoints } from '../lib/mapCamera';
+import { groupByPosition } from '../lib/coordinates';
 import { useEffect, useId, useState } from 'react';
 import { AdvancedMarker, APILoadingStatus, Map as GoogleMap, useMap } from '@vis.gl/react-google-maps';
-import { useMaps } from '../hooks/useMaps';
+import { isMapsLoading, useMaps } from '../hooks/useMaps';
 import { BASE_MAP_OPTIONS, DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM } from '../lib/googleMaps';
 import { catalogPlaceMarker, type CatalogPlace } from '../lib/placeCatalog';
 import { CatalogMapPin } from './CatalogMapPin';
@@ -19,21 +21,14 @@ export function CatalogPlacesMap({ places, selectedId, onSelect, label, classNam
     const { config, status } = useMaps();
     const id = useId();
     const [groupId, setGroupId] = useState<string>();
-    if (status === APILoadingStatus.NOT_LOADED || status === APILoadingStatus.LOADING) {
+    if (isMapsLoading(status)) {
         return <LoadingSkeleton label="지도 불러오는 중" shape="map" className={className + ' bg-bg p-3'} />;
     }
     if (status !== APILoadingStatus.LOADED) {
         return <p className="border-b border-line bg-bg p-4 text-sm text-muted">지도 연결을 확인해 주세요. 장소 목록은 계속 사용할 수 있습니다.</p>;
     }
     const selected = places.find(place => place.id === selectedId);
-    const groups = new Map<string, MapPlace[]>();
-    for (const place of places) {
-        if (place.lat === null || place.lng === null) continue;
-        const key = place.lat + ',' + place.lng;
-        const group = groups.get(key);
-        if (group) group.push(place);
-        else groups.set(key, [place]);
-    }
+    const groups = groupByPosition(places, ({ lat, lng }) => lat === null || lng === null ? null : { lat, lng });
     const openedGroup = groupId ? groups.get(groupId) : undefined;
     return (
         <div className={className + ' relative'} aria-label={label}>
@@ -81,21 +76,10 @@ function CatalogMapCamera({ places, latitude, longitude }: {
     useEffect(() => {
         if (!map) return;
         if (latitude != null && longitude != null) {
-            map.panTo({ lat: latitude, lng: longitude });
-            if ((map.getZoom() ?? 0) < 13) map.setZoom(15);
+            focusMapPoint(map, { lat: latitude, lng: longitude }, 13);
             return;
         }
-        const bounds = new google.maps.LatLngBounds();
-        for (const place of places) {
-            if (place.lat !== null && place.lng !== null) bounds.extend({ lat: place.lat, lng: place.lng });
-        }
-        if (bounds.isEmpty()) return;
-        if (bounds.getNorthEast().equals(bounds.getSouthWest())) {
-            map.setCenter(bounds.getCenter());
-            map.setZoom(15);
-        } else {
-            map.fitBounds(bounds, 32);
-        }
+        framePlacePoints(map, places);
     }, [map, places, latitude, longitude]);
 
     return null;

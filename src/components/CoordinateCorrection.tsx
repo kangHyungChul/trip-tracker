@@ -1,6 +1,8 @@
+import type { LatLng } from '../lib/coordinates';
+import { isLatLng } from '../lib/coordinates';
 import { errorMessage } from '../lib/errors';
 import { useEffect, useRef, useState } from 'react';
-import { resolveLocationWithFallback, type FoundPlace, type LatLng } from '../lib/placeLookup';
+import { resolveLocationWithFallback, type FoundPlace } from '../lib/placeLookup';
 import type { Trip } from '../types';
 import { ExternalLink } from './common';
 import { Modal, ModalFooter, ModalHead } from './Modal';
@@ -62,7 +64,7 @@ async function lookup(input: string, fallback?: string, bias?: LatLng): Promise<
     const direct = input.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
     const place = direct ? { lat: Number(direct[1]), lng: Number(direct[2]), name: '직접 입력', address: '' } : await resolveLocationWithFallback(input, fallback, bias);
     if (!place) throw new Error('장소를 찾지 못했습니다. 이름, 지도 URL 또는 좌표를 다시 입력하세요.');
-    if (!Number.isFinite(place.lat) || !Number.isFinite(place.lng) || Math.abs(place.lat) > 90 || Math.abs(place.lng) > 180) throw new Error('좌표 범위를 확인하세요.');
+    if (!isLatLng(place)) throw new Error('좌표 범위를 확인하세요.');
     return place;
 }
 
