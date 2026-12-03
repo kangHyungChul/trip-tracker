@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Plus, Search } from 'lucide-react';
 import { Modal, ModalHead } from './Modal';
 import { getMemberClient } from '../lib/memberAuth';
@@ -8,6 +8,7 @@ import { errorMessage } from '../lib/errors';
 import { catalogDraftsFromTrip } from '../lib/placeCatalog';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { PlaceCategoryIcon } from './PlaceCategoryIcon';
+import { CatalogAdminMap } from './CatalogAdminMap';
 
 const blank = { name: '', local_name: '', aliases: '', category: 'sightseeing', lat: null, lng: null,
     address: '', description: '', hours: '', website: '', review_note: '' } satisfies Omit<PlaceDraft, 'id'>;
@@ -130,15 +131,15 @@ export function CatalogAdmin() {
 
 
     const place = draft ?? blank;
-    const liveIds = new Set(published);
+    const liveIds = useMemo(() => new Set(published), [published]);
     const isPublished = draft && liveIds.has(draft.id);
     const query = filter.trim().toLocaleLowerCase('ko');
-    const visibleDrafts = drafts.filter(item => {
+    const visibleDrafts = useMemo(() => drafts.filter(item => {
         const live = liveIds.has(item.id);
         return (!category || item.category === category)
             && (publication === 'all' || live === (publication === 'published'))
             && [item.name, item.local_name, item.aliases, item.address].some(value => value.toLocaleLowerCase('ko').includes(query));
-    });
+    }), [drafts, liveIds, category, publication, query]);
     const publishedCount = drafts.filter(item => liveIds.has(item.id)).length;
     const filtered = Boolean(query || category || publication !== 'all');
 
@@ -193,7 +194,7 @@ export function CatalogAdmin() {
                                             if (file) void importDrafts(file);
                                         }} />
                                 </label>
-                                <button type="button" className="btn btn-primary btn-mini" disabled={busy || loading} onClick={() => selectDraft('')}>
+                                <button type="button" className="btn btn-primary min-h-10 shrink-0 px-3" disabled={busy || loading} onClick={() => selectDraft('')}>
                                     <Plus className="size-4" aria-hidden="true" />새 장소
                                 </button>
                             </div>
@@ -211,8 +212,9 @@ export function CatalogAdmin() {
                         </div>
                     </header>
 
+                    {!loading && <CatalogAdminMap places={visibleDrafts} selectedId={selection} onSelect={id => { if (!busy) selectDraft(id); }} />}
                     {loading ? <LoadingSkeleton label="관리자 장소 목록 불러오는 중" count={6} className="p-2" /> : (
-                        <ul className="max-h-[65dvh] divide-y divide-line overflow-y-auto lg:max-h-[calc(100dvh-15rem)]">
+                        <ul className="max-h-[65dvh] divide-y divide-line overflow-y-auto lg:max-h-[max(12rem,calc(100dvh-32rem))]">
                             {visibleDrafts.map(item => <li key={item.id}>
                                 <button type="button" aria-pressed={selection === item.id} disabled={busy}
                                     className={`flex w-full items-center gap-3 border-l-2 px-3 py-3 text-left hover:bg-bg ${selection === item.id ? 'border-green bg-light' : 'border-transparent'}`}
