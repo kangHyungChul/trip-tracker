@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Pencil, Plus, Search } from 'lucide-react';
+import { Pencil, Plus, Search, X } from 'lucide-react';
 import { Modal, ModalHead } from './Modal';
 import { getMemberClient } from '../lib/memberAuth';
 import { isStopIcon } from '../lib/stopIcons';
 import { categoryMatches, placeCategoryLabel, PLACE_CATEGORIES } from '../lib/placeCategories';
 import { errorMessage } from '../lib/errors';
-import { catalogDraftsFromTrip, catalogPlaceMarker, type PlaceDraft } from '../lib/placeCatalog';
+import { catalogDraftsFromTrip, catalogPlaceMarker, type CatalogPlace, type PlaceDraft } from '../lib/placeCatalog';
+import { catalogPublication, type CatalogPublication } from '../lib/catalogPublication';
+import { useToast } from '../hooks/useToast';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { PlaceCategoryIcon } from './PlaceCategoryIcon';
 import { CatalogPlacesMap } from './CatalogPlacesMap';
@@ -14,13 +16,22 @@ import { categoryPlaceFields, hasCatalogMenu, readCatalogMenuForm, type CatalogD
 
 const blank = { name: '', local_name: '', aliases: '', category: 'sightseeing', lat: null, lng: null,
     address: '', description: '', hours: '', website: '', review_note: '' } satisfies Omit<PlaceDraft, 'id'>;
+
+const publicationLabels = { draft: '비공개 초안', published: '공개 중', pending: '공개 대기' };
+const publicationHelp = {
+    draft: '초안이 저장되어 있습니다. 공개하면 사용자 화면에 표시됩니다.',
+    published: '저장된 내용이 사용자 화면에 반영되어 있습니다.',
+    pending: '사용자 화면에는 이전 내용이 표시됩니다. 저장한 변경사항을 공개할 수 있습니다.',
+};
+
 export function CatalogAdmin() {
+    const toast = useToast();
     const [drafts, setDrafts] = useState<PlaceDraft[]>([]);
-    const [published, setPublished] = useState<string[]>([]);
+    const [published, setPublished] = useState<CatalogPlace[]>([]);
     const [selection, setSelection] = useState('');
     const [filter, setFilter] = useState('');
     const [category, setCategory] = useState('');
-    const [publication, setPublication] = useState<'all' | 'published' | 'private'>('all');
+    const [publication, setPublication] = useState<'all' | CatalogPublication>('all');
     const [editor, setEditor] = useState<string | null>(null);
     const [editorRevision, setEditorRevision] = useState(0);
     const editorForm = useRef<HTMLFormElement>(null);
@@ -28,7 +39,6 @@ export function CatalogAdmin() {
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState('');
-    const [error, setError] = useState(false);
     const [preview, setPreview] = useState<Pick<PlaceDraft, 'name' | 'local_name' | 'address' | 'description' | 'hours'>>();
     const draft = drafts.find(item => item.id === editor);
 
@@ -37,15 +47,14 @@ export function CatalogAdmin() {
         void getMemberClient().then(async client => {
             const [working, live] = await Promise.all([
                 client.from('catalog_place_drafts').select('*').order('name'),
-                client.from('catalog_places').select('id'),
+                client.from('catalog_places').select('*'),
             ]);
             if (working.error || live.error) throw working.error ?? live.error;
             if (!active) return;
             setDrafts(working.data ?? []);
-            setPublished((live.data ?? []).map(place => place.id));
+            setPublished(live.data ?? []);
         }).catch(problem => {
             if (!active) return;
-            setError(true);
             setNotice(errorMessage(problem, '장소 목록을 불러오지 못했습니다.'));
         }).finally(() => { if (active) setLoading(false); });
         return () => { active = false; };
@@ -57,7 +66,6 @@ export function CatalogAdmin() {
         const data = new FormData(event.currentTarget);
         const value = (key: string) => String(data.get(key) ?? '').trim();
         if (action !== 'archive' && data.has('location_pending')) {
-            setError(true);
             setNotice('장소 정보를 가져온 뒤 다시 시도해 주세요.');
             return;
         }
@@ -70,7 +78,8 @@ export function CatalogAdmin() {
         }
         setBusy(true);
         setNotice('');
-        setError(false);
+        let draftSaved = false;
+        let publishCompleted = false;
         try {
             const client = await getMemberClient();
 
@@ -78,8 +87,9 @@ export function CatalogAdmin() {
                 if (!draft || !window.confirm('이 장소를 공개 목록에서 숨길까요?')) return;
                 const result = await client.from('catalog_places').delete().eq('id', draft.id).select('id').single();
                 if (result.error) throw result.error;
-                setPublished(ids => ids.filter(id => id !== draft.id));
-                setNotice('공개 목록에서 숨겼습니다.');
+                setPublished(items => items.filter(item => item.id !== draft.id));
+                setEditor(null);
+                toast('공개를 중단했습니다. 초안은 보관했습니다.');
                 return;
             }
             const category = value('category');
@@ -105,6 +115,7 @@ export function CatalogAdmin() {
             };
             const working = await client.from('catalog_place_drafts').upsert(input).select().single<PlaceDraft>();
             if (working.error) throw working.error;
+            draftSaved = true;
             setDrafts(items => [...items.filter(item => item.id !== working.data.id), working.data]
                 .sort((a, b) => a.name.localeCompare(b.name, 'ko')));
             setSelection(working.data.id);
@@ -113,13 +124,17 @@ export function CatalogAdmin() {
             if (action === 'publish') {
                 const live = await client.rpc('publish_catalog_place', { place_id: input.id });
                 if (live.error || !live.data) throw live.error ?? new Error('공개 권한을 확인해 주세요.');
-                setPublished(ids => [...new Set([...ids, input.id])]);
+                publishCompleted = true;
+                const publishedPlace = await client.from('catalog_places').select('*').eq('id', input.id).single<CatalogPlace>();
+                if (publishedPlace.error) throw publishedPlace.error;
+                setPublished(items => [...items.filter(item => item.id !== input.id), publishedPlace.data]);
             }
             setEditor(null);
-            setNotice(action === 'publish' ? '장소를 공개했습니다.' : '초안을 저장했습니다.');
+            toast(action === 'publish' ? '사용자 화면에 장소를 공개했습니다.' : '초안을 저장했습니다.');
         } catch (problem) {
-            setError(true);
-            setNotice(errorMessage(problem, '장소를 저장하지 못했습니다.'));
+            setNotice(publishCompleted ? '공개는 완료됐지만 현재 공개 내용을 확인하지 못했습니다. 화면을 새로고침해 확인해 주세요.'
+                : draftSaved ? '초안은 저장됐지만 공개하지 못했습니다. ' + errorMessage(problem, '다시 시도해 주세요.')
+                    : errorMessage(problem, '장소를 저장하지 못했습니다.'));
         } finally {
             setBusy(false);
         }
@@ -127,21 +142,19 @@ export function CatalogAdmin() {
 
     async function importDrafts(file: File) {
         setBusy(true);
-        setError(false);
         setNotice('');
         try {
             const places = catalogDraftsFromTrip(JSON.parse(await file.text()), drafts);
             if (!places.length) {
-                setNotice('새로 가져올 장소가 없습니다.');
+                toast('새로 가져올 장소가 없습니다.');
                 return;
             }
             const client = await getMemberClient();
             const result = await client.from('catalog_place_drafts').insert(places).select().returns<PlaceDraft[]>();
             if (result.error) throw result.error;
             setDrafts(items => [...items, ...result.data].sort((a, b) => a.name.localeCompare(b.name, 'ko')));
-            setNotice(places.length + '곳을 비공개 초안으로 가져왔습니다.');
+            toast(places.length + '곳을 비공개 초안으로 가져왔습니다.');
         } catch (problem) {
-            setError(true);
             setNotice(errorMessage(problem, '여행 JSON에서 장소를 가져오지 못했습니다.'));
         } finally {
             setBusy(false);
@@ -152,16 +165,19 @@ export function CatalogAdmin() {
     const place = draft ?? blank;
     const selected = drafts.find(item => item.id === selection);
     const bias = selected?.lat != null && selected.lng != null ? { lat: selected.lat, lng: selected.lng } : undefined;
-    const liveIds = useMemo(() => new Set(published), [published]);
-    const isPublished = draft && liveIds.has(draft.id);
+    const publications = useMemo(() => {
+        const live = new Map(published.map(item => [item.id, item]));
+        return new Map(drafts.map(item => [item.id, catalogPublication(item, live.get(item.id))]));
+    }, [drafts, published]);
+    const editorStatus = draft ? publications.get(draft.id) ?? 'draft' : undefined;
     const query = filter.trim().toLocaleLowerCase('ko');
     const visibleDrafts = useMemo(() => drafts.filter(item => {
-        const live = liveIds.has(item.id);
         return categoryMatches(item.category, category)
-            && (publication === 'all' || live === (publication === 'published'))
+            && (publication === 'all' || publications.get(item.id) === publication)
             && [item.name, item.local_name, item.aliases, item.address].some(value => value.toLocaleLowerCase('ko').includes(query));
-    }), [drafts, liveIds, category, publication, query]);
-    const publishedCount = drafts.filter(item => liveIds.has(item.id)).length;
+    }), [drafts, publications, category, publication, query]);
+    const counts = { all: drafts.length, draft: 0, published: 0, pending: 0 };
+    for (const state of publications.values()) counts[state] += 1;
     const filtered = Boolean(query || category || publication !== 'all');
 
     function openEditor(id: string) {
@@ -189,22 +205,21 @@ export function CatalogAdmin() {
     const labelClass = 'grid min-w-0 gap-1.5 text-sm font-medium';
 
     const feedback = notice && (
-        <p role={error ? 'alert' : 'status'} className={`rounded-lg border px-4 py-2.5 text-sm ${error ? 'border-danger/25 bg-danger/5 text-danger' : 'border-green/20 bg-light text-accent-ink'}`}>{notice}</p>
+        <div role="alert" className="flex items-start justify-between gap-2 rounded-lg border border-danger/25 bg-danger/5 px-4 py-2.5 text-sm text-danger">
+            <p>{notice}</p>
+            <button type="button" className="shrink-0 rounded p-1" aria-label="오류 안내 닫기" onClick={() => setNotice('')}><X className="size-4" /></button>
+        </div>
     );
 
     return (
         <>
-            <div className="mb-4 grid grid-cols-3 divide-x divide-line overflow-hidden rounded-xl border border-line bg-paper">
-                {([
-                    ['all', '전체 장소', drafts.length],
-                    ['published', '공개', publishedCount],
-                    ['private', '비공개', drafts.length - publishedCount],
-                ] as const).map(([value, label, count]) => (
+            <div role="group" aria-label="공개 상태 필터" className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {(['all', 'draft', 'published', 'pending'] as const).map(value => (
                     <button key={value} type="button" aria-pressed={publication === value} disabled={loading}
-                        className={`min-w-0 px-3 py-3 text-left hover:bg-bg sm:px-5 ${publication === value ? 'bg-light' : ''}`}
+                        className={`flex min-w-0 items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left hover:bg-bg sm:px-4 ${publication === value ? 'border-green bg-light' : 'border-line bg-paper'}`}
                         onClick={() => setPublication(value)}>
-                        <span className="block text-xs text-muted">{label}</span>
-                        <span className="mt-1 block text-lg font-semibold tabular-nums sm:text-2xl">{loading ? '–' : count}</span>
+                        <span className="text-sm font-medium">{value === 'all' ? '전체 장소' : publicationLabels[value]}</span>
+                        <span className="text-lg font-semibold tabular-nums">{loading ? '–' : counts[value]}</span>
                     </button>
                 ))}
             </div>
@@ -260,7 +275,7 @@ export function CatalogAdmin() {
                                         <span className="block truncate text-sm font-semibold">{item.name}</span>
                                         <span className="block truncate text-xs text-muted">{placeCategoryLabel(item.category)}{item.local_name && ' · ' + item.local_name}</span>
                                     </span>
-                                    <PublicationStatus published={liveIds.has(item.id)} />
+                                    <PublicationStatus state={publications.get(item.id) ?? 'draft'} />
                                 </button>
                                 <button type="button" className="grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-bg"
                                     aria-label={item.name + ' 편집'} title="장소 편집" disabled={busy}
@@ -277,7 +292,11 @@ export function CatalogAdmin() {
 
             <Modal open={editor !== null} onClose={closeEditor} onCancel={closeEditor} labelledBy="catalog-editor-title">
                 <form ref={editorForm} key={`${editor}:${editorRevision}`} onChange={() => setDirty(true)} onSubmit={submit}>
-                    <ModalHead id="catalog-editor-title" title={draft?.name ?? '새 장소'} subtitle={draft ? <PublicationStatus published={Boolean(isPublished)} /> : '장소 등록'} onClose={closeEditor} />
+                    <ModalHead id="catalog-editor-title" title={draft?.name ?? '새 장소'} subtitle={editorStatus ? <PublicationStatus state={editorStatus} /> : '아직 저장되지 않은 장소'} onClose={closeEditor} />
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-bg px-4 py-3 text-sm sm:px-5">
+                        <p className="text-muted">{dirty ? '편집 중인 변경사항이 있습니다.' : editorStatus ? publicationHelp[editorStatus] : '초안으로 보관하거나 사용자 화면에 공개할 수 있습니다.'}</p>
+                        <button type="button" className="btn btn-text btn-mini" onClick={resetEditor} disabled={busy || !dirty}>변경사항 초기화</button>
+                    </div>
                     <fieldset disabled={busy} className="grid gap-6 p-4 sm:p-5">
                         <CatalogPlaceFields place={place} bias={bias} onChange={() => setDirty(true)} />
                         <details className="rounded-xl border border-line p-4">
@@ -302,9 +321,8 @@ export function CatalogAdmin() {
                         {feedback && <div className="w-full">{feedback}</div>}
                         <button className="btn btn-outline" value="draft" disabled={busy}>초안 저장</button>
                         <button className="btn btn-outline" value="preview" disabled={busy}>미리보기</button>
-                        <button type="button" className="btn btn-text" onClick={resetEditor} disabled={busy || !dirty}>변경사항 초기화</button>
-                        <button className="btn btn-primary" value="publish" disabled={busy}>{isPublished ? '변경사항 공개' : '공개'}</button>
-                        {isPublished && <button className="btn btn-outline sm:ml-auto" value="archive" formNoValidate disabled={busy}>공개 중단</button>}
+                        <button className="btn btn-primary" value="publish" disabled={busy}>{editorStatus && editorStatus !== 'draft' ? '변경사항 공개' : '공개하기'}</button>
+                        {editorStatus && editorStatus !== 'draft' && <button className="btn btn-text text-danger sm:ml-auto" value="archive" formNoValidate disabled={busy}>공개 중단</button>}
                     </footer>
                 </form>
             </Modal>
@@ -329,9 +347,8 @@ export function CatalogAdmin() {
     );
 }
 
-function PublicationStatus({ published }: { published: boolean }) {
-    return <span className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-medium ${published ? 'bg-light text-accent-ink' : 'bg-bg text-muted'}`}>
-        {published ? '공개' : '비공개'}
-    </span>;
+function PublicationStatus({ state }: { state: CatalogPublication }) {
+    const tone = state === 'published' ? 'bg-light text-accent-ink' : state === 'pending' ? 'bg-amber-100 text-amber-900' : 'bg-bg text-muted';
+    return <span className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-medium ${tone}`}>{publicationLabels[state]}</span>;
 }
 

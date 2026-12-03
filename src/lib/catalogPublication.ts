@@ -1,0 +1,26 @@
+import type { CatalogPlace } from './placeCatalog';
+
+export type CatalogPublication = 'draft' | 'published' | 'pending';
+
+function normalizedDetails(value: unknown): unknown {
+    if (Array.isArray(value)) return value.map(normalizedDetails);
+    if (value && typeof value === 'object') {
+        return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b))
+            .map(([key, entry]) => [key, normalizedDetails(entry)]));
+    }
+    return value;
+}
+
+function publicContent(place: CatalogPlace) {
+    return [
+        place.name, place.local_name, place.aliases, place.category, place.lat, place.lng,
+        place.address, place.description, place.hours, place.website, place.icon ?? null,
+        place.icon_color?.toLowerCase() ?? null, normalizedDetails(place.category_details ?? {}),
+    ];
+}
+
+export function catalogPublication(draft: CatalogPlace, published?: CatalogPlace): CatalogPublication {
+    if (!published) return 'draft';
+    const liveContent = JSON.stringify(publicContent(published));
+    return JSON.stringify(publicContent(draft)) === liveContent ? 'published' : 'pending';
+}
