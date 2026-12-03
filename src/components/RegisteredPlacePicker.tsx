@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { Candidate } from '../types';
-import { findCatalogPlaces, type CatalogPlace } from '../lib/placeCatalog';
+import { catalogPlaceMarker, findCatalogPlaces, type CatalogPlace } from '../lib/placeCatalog';
 import { errorMessage } from '../lib/errors';
-import { categoryMatches, PLACE_CATEGORIES } from '../lib/placeCategories';
+import { categoryMatches } from '../lib/placeCategories';
+import { PlaceCategoryOptions } from './PlaceCategoryOptions';
 import { memberAuthConfigured } from '../lib/memberAuth';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { PlaceCategoryIcon } from './PlaceCategoryIcon';
@@ -48,18 +49,17 @@ export function RegisteredPlacePicker({ candidates, onCatalog, onCandidate }: {
             setError('');
             setCategory(event.target.value);
         }}>
-            <option value="">전체 카테고리</option>
-            {PLACE_CATEGORIES.map(group => <option key={group.key} value={group.key}>{group.label}</option>)}
+            <PlaceCategoryOptions all />
         </select>
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         <div className="max-h-[48dvh] overflow-y-auto">
             {local.length > 0 && <PickerSection title="이 여행의 장소 후보">
-                {local.map(place => <PickerRow key={place.id} name={place.name} category={place.category} onAdd={() => onCandidate(place.id)} />)}
+                {local.map(place => <PickerRow key={place.id} name={place.name} category={place.category} color={place.iconColor} onAdd={() => onCandidate(place.id)} />)}
             </PickerSection>}
             {pending ? <LoadingSkeleton label="등록된 장소 불러오는 중" count={3} /> : memberAuthConfigured && (
                 <PickerSection title="공개 장소">
                     {results.length ? results.map(place => (
-                        <PickerRow key={place.id} name={place.name} category={place.icon ?? place.category}
+                        <PickerRow key={place.id} name={place.name} {...catalogPlaceMarker(place)}
                             unavailable={place.lat === null || place.lng === null} onAdd={() => onCatalog(place)} />
                     )) : !error && <li className="py-2 text-sm text-muted">검색 결과가 없습니다.</li>}
                 </PickerSection>
@@ -74,14 +74,15 @@ function PickerSection({ title, children }: { title: string; children: React.Rea
         <ul className="divide-y divide-line">{children}</ul></section>;
 }
 
-function PickerRow({ name, category, unavailable, onAdd }: {
+function PickerRow({ name, category, color, unavailable, onAdd }: {
     name: string;
     category: CatalogPlace['category'];
+    color?: string;
     unavailable?: boolean;
     onAdd: () => void;
 }) {
     return <li><button type="button" disabled={unavailable} className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-bg" onClick={onAdd}>
-        <PlaceCategoryIcon category={category} />
+        <PlaceCategoryIcon category={category} color={color} />
         <span className="min-w-0 flex-1 break-words text-sm font-medium">{name}</span>
         <span className="shrink-0 text-xs text-muted">{unavailable ? '좌표 없음' : '추가'}</span>
     </button></li>;

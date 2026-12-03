@@ -1,5 +1,3 @@
-// 장소 상세 모달: 설명·비용·주차·출처와 편집/삭제 버튼.
-// (순서 변경은 목록의 "순서 편집" 모드에서 드래그로 합니다)
 
 import { gmaps } from '../lib/links';
 import { ExternalLink, Fact, SourceLink } from './common';
@@ -18,11 +16,9 @@ interface StopDetailDialogProps {
     /** 정보 확인일 (출처 옆에 표시) */
     checkedAt?: string;
     onClose: () => void;
-    onEdit: (id: string) => void;
-    onDelete: (id: string) => void;
 }
 
-export function StopDetailDialog({ stop, date, timeZone, checkedAt, onClose, onEdit, onDelete }: StopDetailDialogProps) {
+export function StopDetailDialog({ stop, date, timeZone, checkedAt, onClose }: StopDetailDialogProps) {
     return (
         <Modal open={!!stop} onClose={onClose} labelledBy="detail-title">
             {stop && (
@@ -56,10 +52,7 @@ export function StopDetailDialog({ stop, date, timeZone, checkedAt, onClose, onE
                             <SourceLink url={stop.source} /> · {checkedAt ? `${checkedAt.replace(/-/g, '.')} 확인` : '확인일 미기재'} / 비용·운영은 현장 공지 우선
                         </p>
                     </div>
-                    <div className="flex flex-wrap gap-2 border-t border-line px-[25px] py-[18px] max-phone:p-[15px]">
-                        <button type="button" className="btn btn-primary" onClick={() => onEdit(stop.id)}>편집</button>
-                        <button type="button" className="btn btn-danger" onClick={() => onDelete(stop.id)}>삭제</button>
-                    </div>
+
                 </>
             )}
         </Modal>

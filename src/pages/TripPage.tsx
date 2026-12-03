@@ -8,7 +8,7 @@ import type { DayFields } from '../components/DayEditDialog';
 import { DesktopPlannerLayout, PhonePlannerLayout, RegularPlannerLayout } from '../components/PlannerLayouts';
 import { DayTabs } from '../components/DayTabs';
 import { PlannerHeading } from '../components/PlannerHeading';
-import { type ScheduleCandidateInput } from '../lib/itinerary';
+import { currentCandidateId, type ScheduleCandidateInput } from '../lib/itinerary';
 import { CandidateList } from '../components/CandidateList';
 import { ScheduleList } from '../components/ScheduleList';
 import { DayInfoPanel } from '../components/DayInfoPanel';
@@ -20,6 +20,7 @@ import { TripMap, type FocusRequest } from '../components/TripMap';
 import { TripDialogs, type TripDialog } from '../components/TripDialogs';
 import { shortDate } from '../lib/datetime';
 import { scheduleCatalogPlace, type CatalogPlace } from '../lib/placeCatalog';
+import { candidateMatches, stopMatches } from '../lib/tripSearch';
 import { lastDayKey, readItem, writeItem } from '../lib/storage';
 import { formatDateRange } from '../lib/tripSummary';
 import { requestConflictPrompt } from '../lib/sync';
@@ -88,6 +89,20 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     // ── 파생 값 ──
     const candidateMap = useMemo(() => new Map(trip.candidates?.map(place => [place.id, place])), [trip.candidates]);
     const visibleStops = useMemo(() => day?.stops.map(stop => effectiveStop(stop, candidateMap)), [day, candidateMap]);
+    const query = search.trim();
+    const searchPins = useMemo(() => {
+        if (!query || !day || reorder) return undefined;
+        const stops = visibleStops ?? day.stops;
+        if (view === 'route') {
+            return new Set(stops.filter((stop, index) => stopMatches(stop, query) || stopMatches(day.stops[index], query)).map(stop => stop.id));
+        }
+        const matchingCandidates = new Set((trip.candidates ?? []).filter(candidate => candidateMatches(candidate, query)).map(candidate => candidate.id));
+        for (const stop of stops) {
+            const candidateId = currentCandidateId(stop);
+            if (candidateId && matchingCandidates.has(candidateId)) matchingCandidates.add(stop.id);
+        }
+        return matchingCandidates;
+    }, [day, query, reorder, trip.candidates, view, visibleStops]);
     const editDay = editDayId ? trip.days.find(item => item.id === editDayId) ?? null : null;
     const dateRange = formatDateRange(trip);
     // 휴대폰 + 날짜가 있을 때만 ‘전체화면 지도 + 바텀시트’ 구성 (날짜가 없으면 안내 화면이라 일반 구성)
@@ -159,16 +174,18 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     const onMapSelect = (id: string) => {
         setSelectedId(id);
         const isCandidate = !!trip.candidates?.some(candidate => candidate.id === id);
-        setView(isCandidate ? 'candidates' : 'route');
+        if (!searchPins) setView(isCandidate ? 'candidates' : 'route');
         setReorder(false);
-        setSearch(''); // 검색으로 카드가 숨겨져 있을 수 있으므로 검색어를 지웁니다.
         if (phoneLayout && sheetSnap === 'peek') {
             // 휴대폰에서 시트가 손잡이만 보이면 절반까지 올려 카드를 보여줍니다.
             // 올라온 시트에 핀이 가려질 수 있으므로 핀도 보이는 영역 가운데로 옮깁니다.
             setSheetSnap('half');
             setFocusRequest({ id, nonce: Date.now() });
         }
-        revealCard(id);
+        const listId = searchPins && view === 'candidates' && !isCandidate
+            ? currentCandidateId((visibleStops ?? []).find(stop => stop.id === id) ?? {}) ?? id
+            : id;
+        revealCard(listId);
     };
 
     // ── 장소 동작 ──
@@ -191,7 +208,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     };
 
     const toggleReorder = () => {
-        if (reorder && reordered.current) toast('순서를 저장했습니다. 방문 시각은 필요하면 직접 조정하세요.');
+        if (reorder && reordered.current) toast('순서를 저장했습니다.');
         reordered.current = false;
         setSearch('');
         setReorder(!reorder);
@@ -201,10 +218,10 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
         const title = day?.stops.find(stop => stop.id === id)?.title ?? '이 장소';
         // await: 사용자가 확인창에서 고를 때까지 기다립니다. 취소하면 아무것도 하지 않음
         if (!(await confirm({ title: `'${title}'을(를) 일정에서 삭제할까요?`, message: '삭제한 장소는 되돌릴 수 없습니다.', confirmLabel: '삭제', danger: true }))) return;
-        if (day) actions.deleteStop(day.id, id);
-        closeDialog('detail');
-        closeDialog('editStop');
-        if (selectedId === id) setSelectedId('');
+        if (!day) return;
+        actions.deleteStop(day.id, id);
+        setSelectedId(current => current === id ? '' : current);
+        toast('일정에서 장소를 삭제했습니다.');
     };
 
     /** 장소 편집 저장. id 가 없으면 새 장소로 오늘 일정 끝에 추가합니다. */
@@ -377,21 +394,26 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
             onOpenSettings={onOpenSettings}
             variant={phoneLayout ? 'fill' : desktopLayout ? 'panel' : 'card'}
             bottomInset={bottomInset}
+            searchPins={searchPins}
         />
     );
 
     /** 비용 합계·주의 문구·여행 인원·안내 (넓은 화면은 지도 아래, 휴대폰은 바텀시트 목록 아래) */
-    const dayInfo = day && <DayInfoPanel day={day} trip={trip}
+    const dayInfo = day && !searchPins && !reorder && <DayInfoPanel day={day} trip={trip}
         onTravelersChange={actions.setTravelers} onEditInfo={() => setDialog({ type: 'info' })} />;
 
     const schedule = day && <ScheduleList day={day} stops={visibleStops ?? day.stops} candidateMap={candidateMap}
-        search={search} selectedId={selectedId} timeZone={trip.timeZone} onFocus={focusItem} onToggleDone={toggleDone}
-        onDetail={openDetail} onEdit={openStopEdit} onDelete={deleteStop} onChoose={(stopId, candidateId) => actions.chooseCandidate(day.id, stopId, candidateId)} />;
+        matchingIds={searchPins} selectedId={selectedId} timeZone={trip.timeZone} onFocus={focusItem} onToggleDone={toggleDone}
+        onDetail={openDetail} onChoose={(stopId, candidateId) => actions.chooseCandidate(day.id, stopId, candidateId)} />;
 
     const listSection = day && <TripListSection stops={day.stops} candidateCount={trip.candidates?.length ?? 0}
-        layout={phoneLayout ? 'phone' : desktopLayout ? 'desktop' : 'regular'} view={view} onViewChange={view => { setView(view); setReorder(false); }}
-        search={search} onSearchChange={setSearch} reorder={reorder} toggleReorder={toggleReorder} reorderStops={reorderStops}
-        candidates={candidateList} schedule={schedule} />;
+        layout={phoneLayout ? 'phone' : desktopLayout ? 'desktop' : 'regular'} view={view} onViewChange={next => { if (next !== view) { setView(next); setReorder(false); setSearch(''); setFocusRequest(null); } }}
+        search={search} onSearchChange={value => {
+            setSearch(value);
+            setFocusRequest(null);
+            if (value.trim() && phoneLayout && sheetSnap === 'full') setSheetSnap('half');
+        }} reorder={reorder} toggleReorder={toggleReorder} reorderStops={reorderStops}
+        onEditStop={openStopEdit} onDeleteStop={deleteStop} candidates={candidateList} schedule={schedule} />;
 
     /** 모달 모음 (두 구성 공통) */
 
@@ -404,7 +426,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     const dialogs = <TripDialogs onPickRegistered={() => setDialog({ type: 'pickStop' })} onBackToAddMode={() => setDialog({ type: 'addStop' })} onPickCandidate={id => setDialog({ type: 'scheduleCandidate', id })} onAddRegistered={addRegisteredStop} dialog={dialog} closeDialog={closeDialog} trip={trip} day={day}
         visibleStops={visibleStops}
         onApplyCoordinates={onApplyCoordinates} addCandidateToSchedule={addCandidateToSchedule}
-        openStopEdit={openStopEdit} saveStop={saveStop} deleteStop={deleteStop} saveDay={saveDay} deleteDay={deleteDay}
+        openStopEdit={openStopEdit} saveStop={saveStop} saveDay={saveDay} deleteDay={deleteDay}
         saveCandidate={saveCandidate} deleteCandidate={deleteCandidate} saveInfo={saveInfo}
         getTrip={getTrip} replace={replace} saveStatus={saveStatus} />;
 

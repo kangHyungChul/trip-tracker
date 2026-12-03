@@ -19,11 +19,9 @@ interface StopCardProps {
     onFocus: (id: string) => void;
     onToggleDone: (id: string, done: boolean) => void;
     onDetail: (id: string) => void;
-    onEdit: (id: string) => void;
-    onDelete: (id: string) => void;
 }
 
-export function StopCard({ stop, number, selected, onFocus, onToggleDone, onDetail, onEdit, onDelete, extras }: StopCardProps) {
+export function StopCard({ stop, number, selected, onFocus, onToggleDone, onDetail, extras }: StopCardProps) {
     return (
         <article
             // id 는 지도 핀 클릭 시 이 카드로 스크롤하기 위해 사용합니다.
@@ -80,8 +78,6 @@ export function StopCard({ stop, number, selected, onFocus, onToggleDone, onDeta
                 <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-2 print:hidden">
                     <ExternalLink href={gmaps(stopDestination(stop), true, stop.mode)} className="navlink">길찾기</ExternalLink>
                     <button type="button" onClick={() => onDetail(stop.id)} className="min-h-8 rounded-lg border border-line bg-paper px-2.5 text-xs font-semibold text-ink hover:bg-bg">자세히</button>
-                    <button type="button" onClick={() => onEdit(stop.id)} className="ml-auto min-h-8 rounded-lg px-2 text-xs font-medium text-muted hover:bg-bg">편집</button>
-                    <button type="button" aria-label={stop.title + ' 삭제'} onClick={() => onDelete(stop.id)} className="min-h-8 rounded-lg px-2 text-xs font-medium text-danger hover:bg-bg">삭제</button>
                 </div>
             </div>
         </article>

@@ -34,7 +34,6 @@ interface Props extends Pick<ComponentProps<typeof TripStorageDialog>, 'getTrip'
     addCandidateToSchedule: ComponentProps<typeof CandidateScheduleDialog>['onSave'];
     openStopEdit: (id: string | null) => void;
     saveStop: ComponentProps<typeof StopEditDialog>['onSave'];
-    deleteStop: ComponentProps<typeof StopDetailDialog>['onDelete'];
     saveDay: ComponentProps<typeof DayEditDialog>['onSave'];
     deleteDay: ComponentProps<typeof DayEditDialog>['onDelete'];
     saveCandidate: ComponentProps<typeof CandidateEditDialog>['onSave'];
@@ -43,7 +42,7 @@ interface Props extends Pick<ComponentProps<typeof TripStorageDialog>, 'getTrip'
 }
 
 export function TripDialogs({ dialog, onPickRegistered, onBackToAddMode, onPickCandidate, onAddRegistered, closeDialog, trip, day, visibleStops,
-    onApplyCoordinates, addCandidateToSchedule, openStopEdit, saveStop, deleteStop, saveDay, deleteDay,
+    onApplyCoordinates, addCandidateToSchedule, openStopEdit, saveStop, saveDay, deleteDay,
     saveCandidate, deleteCandidate, saveInfo, getTrip, replace, saveStatus }: Props) {
     const detailId = dialog?.type === 'detail' ? dialog.id : null;
     const editStopId = dialog?.type === 'editStop' ? dialog.id : undefined;
@@ -85,7 +84,7 @@ export function TripDialogs({ dialog, onPickRegistered, onBackToAddMode, onPickC
             {dialog?.type === 'correction' && <CoordinateCorrection trip={trip} onClose={() => closeDialog('correction')} onApply={onApplyCoordinates} />}
             <Suspense fallback={<LoadingSkeleton label="편집 화면 불러오는 중" count={2} className="fixed top-4 right-4 z-50 w-56 rounded-lg border border-line bg-paper p-2 shadow-card" />}>
                 {schedulingCandidate && <CandidateScheduleDialog key={schedulingCandidate.id} candidate={schedulingCandidate} days={trip.days} initialDayId={day?.id ?? ''} onClose={() => closeDialog('scheduleCandidate')} onSave={addCandidateToSchedule} />}
-                {editStopId !== undefined && <StopEditDialog open stop={editStop} hasPrevious={Boolean(day?.stops.length)} bias={bias} currency={trip.currency} candidates={trip.candidates ?? []} onClose={() => closeDialog('editStop')} onDelete={deleteStop} onSave={saveStop} />}
+                {editStopId !== undefined && <StopEditDialog open stop={editStop} hasPrevious={Boolean(day?.stops.length)} bias={bias} currency={trip.currency} candidates={trip.candidates ?? []} onClose={() => closeDialog('editStop')} onSave={saveStop} />}
                 {editDayId !== undefined && <DayEditDialog
                     open
                     day={editDay}
@@ -103,7 +102,7 @@ export function TripDialogs({ dialog, onPickRegistered, onBackToAddMode, onPickC
                 onSave={saveCandidate}
                 onDelete={deleteCandidate}
             />
-            <StopDetailDialog stop={detailStop} date={day?.date ?? ''} timeZone={trip.timeZone} checkedAt={trip.checkedAt} onClose={() => closeDialog('detail')} onEdit={openStopEdit} onDelete={deleteStop} />
+            <StopDetailDialog stop={detailStop} date={day?.date ?? ''} timeZone={trip.timeZone} checkedAt={trip.checkedAt} onClose={() => closeDialog('detail')} />
             <TripInfoDialog
                 open={dialog?.type === 'info'}
                 info={{ title: trip.title, companion: trip.companion, tagline: trip.tagline, highlight: trip.highlight, highlightSub: trip.highlightSub, currency: trip.currency, notes: trip.notes, timeZone: trip.timeZone }}

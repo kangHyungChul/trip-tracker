@@ -8,6 +8,7 @@ interface ModalProps {
     open: boolean;
     /** Esc 키·닫기 버튼 등으로 닫힐 때 호출됩니다. 부모는 여기서 open 을 false 로 바꿔야 합니다. */
     onClose: () => void;
+    onCancel?: () => void;
     children: ReactNode;
     /** 모달 제목 요소의 id (화면 낭독기용) */
     labelledBy?: string;
@@ -15,7 +16,7 @@ interface ModalProps {
     size?: 'default' | 'small';
 }
 
-export function Modal({ open, onClose, children, labelledBy, size = 'default' }: ModalProps) {
+export function Modal({ open, onClose, onCancel, children, labelledBy, size = 'default' }: ModalProps) {
     const ref = useRef<HTMLDialogElement>(null);
     const opener = useRef<HTMLElement | null>(null);
 
@@ -49,6 +50,7 @@ export function Modal({ open, onClose, children, labelledBy, size = 'default' }:
             ref={ref}
             // Esc 키로 닫으면 브라우저가 close 이벤트를 보냅니다. 부모 상태도 닫힘으로 맞춥니다.
             onClose={event => { if (open && !event.currentTarget.open) onClose(); }}
+            onCancel={onCancel ? event => { event.preventDefault(); onCancel(); } : undefined}
             aria-labelledby={labelledBy}
             className={`max-h-[90dvh] w-[calc(100%-28px)] ${size === 'small' ? 'max-w-[420px]' : 'max-w-[680px]'} rounded-[20px] border border-line bg-paper p-0 text-ink shadow-[0_24px_80px_#182c3830] backdrop:bg-[#182c3866] backdrop:backdrop-blur-[3px]`}
         >

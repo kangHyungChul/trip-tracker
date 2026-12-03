@@ -4,6 +4,7 @@ export const STOP_ICON_LABELS = {
     train: '기차', bus: '버스', parking: '주차장', ferry: '페리',
     rest: '휴식', hospital: '병원', car: '자동차', fuel: '주유소',
     beach: '해변', mountain: '산', park: '공원', museum: '박물관', activity: '체험', luggage: '짐 보관', other: '기타',
+    hotSpring: '온천', temple: '신사·사찰', arcade: '아케이드', convenience: '편의점', tram: '노면전차',
 } as const;
 
 export type StopIcon = keyof typeof STOP_ICON_LABELS;

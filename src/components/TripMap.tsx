@@ -13,6 +13,7 @@ import { ExternalLink } from './common';
 import { StopIcon, stopIconName } from './StopIcon';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { PlaceMarker } from './PlaceMarker';
+import { stopCategory } from '../lib/placeCategories';
 import { BASE_MAP_OPTIONS, DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM, PLACE_MAP_ZOOM } from '../lib/googleMaps';
 import { MAP_ICON_BUTTON, ROUTE_COLORS, type MapVariant } from './mapPresentation';
 import { RoutePanel } from './RoutePanel';
@@ -48,6 +49,7 @@ interface TripMapProps {
     variant?: MapVariant;
     /** 지도 아래쪽을 가리는 높이(px, 바텀시트). 위치 이동·전체 보기 때 이만큼을 피해 보이는 영역 가운데에 맞춥니다. */
     bottomInset?: number;
+    searchPins?: ReadonlySet<string>;
 }
 
 /** 이 지도의 ID. useMap(MAP_ID) 로 지도 인스턴스를 꺼낼 때 사용합니다. */
@@ -113,7 +115,7 @@ function MapPlaceholder({ status, onOpenSettings, fill }: { status: ReturnType<t
 }
 
 /** Google 지도 본체 (스크립트 로드 완료 후에만 렌더링) */
-function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, onStopDetail, onCandidateEdit, variant = 'card', bottomInset = 0 }: TripMapProps) {
+function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, onStopDetail, onCandidateEdit, variant = 'card', bottomInset = 0, searchPins }: TripMapProps) {
     const fill = variant === 'fill';
     const desktop = variant === 'panel';
     const toast = useToast();
@@ -127,7 +129,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
     const [showCandidates, setShowCandidates] = useState(false);
     const [filtersOpen, setFiltersOpen] = useState(false);
     const [hiddenCategories, setHiddenCategories] = useState<Set<Category>>(() => new Set());
-    const categories = [...new Set([...stops.map(stopIconName), ...candidates.map(candidate => candidate.category)])];
+    const categories = [...new Set([...stops.map(stopCategory), ...candidates.map(candidate => candidate.category)])];
     const toggleCategory = (category: Category, visible: boolean) => setHiddenCategories(previous => {
         const next = new Set(previous);
         if (visible) next.delete(category);
@@ -142,7 +144,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
     const [routeColor, setRouteColor] = useState<string>(ROUTE_COLORS[0].value);
     const [myPosition, setMyPosition] = useState<google.maps.LatLngLiteral | null>(null);
     const route = useRouteCalculation(stops);
-    const { routeResults } = route;
+    const routeResults = searchPins ? undefined : route.routeResults;
     /** 지도 영역 요소 (목록에서 선택했을 때 지도가 화면 밖이면 스크롤하기 위해) */
     const regionRef = useRef<HTMLDivElement>(null);
     /** 최신 아래쪽 가림 높이 (fitAll 처럼 나중에 실행되는 함수에서 읽기 위해 ref 로 보관) */
@@ -158,12 +160,13 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
         }));
         const scheduled = new Set(stops.map(currentCandidateId));
         for (const candidate of candidates) {
-            if (!showCandidates && selectedId !== candidate.id) continue;
+            if (searchPins ? !searchPins.has(candidate.id) : !showCandidates && selectedId !== candidate.id) continue;
             if (scheduled.has(candidate.id) || candidate.lat === null || candidate.lng === null) continue;
             list.push({ type: 'candidate', id: candidate.id, position: { lat: candidate.lat, lng: candidate.lng }, candidate });
         }
-        return list.filter(item => !hiddenCategories.has(item.type === 'stop' ? stopIconName(item.stop) : item.candidate.category));
-    }, [stops, candidates, showCandidates, hiddenCategories, selectedId]);
+        if (searchPins) return list.filter(item => searchPins.has(item.id));
+        return list.filter(item => !hiddenCategories.has(item.type === 'stop' ? stopCategory(item.stop) : item.candidate.category));
+    }, [stops, candidates, showCandidates, hiddenCategories, selectedId, searchPins]);
 
     const groups = useMemo(() => {
         const byPosition = new globalThis.Map<string, MapItem[]>();
@@ -253,9 +256,9 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
     // 지도 우측 하단. 휴대폰은 바텀시트 위로 올리되 지도 위쪽을 벗어나지 않게 제한합니다.
     const controls = (
         <div role="group" aria-label="지도 조작" className="absolute right-3 z-[2] flex flex-col gap-2" style={{ bottom: fill ? `min(${bottomInset + 12}px, max(28px, calc(100% - 148px)))` : 28 }}>
-            <button type="button" className={MAP_ICON_BUTTON} onClick={() => setFiltersOpen(true)} aria-label="지도 카테고리 필터" title="지도 카테고리 필터">
+            {!searchPins && <button type="button" className={MAP_ICON_BUTTON} onClick={() => setFiltersOpen(true)} aria-label="지도 카테고리 필터" title="지도 카테고리 필터">
                 <Layers className="size-[18px]" />
-            </button>
+            </button>}
             <button type="button" className={MAP_ICON_BUTTON} onClick={fitAll} aria-label="전체 보기" title="전체 보기"><Scan className="size-[18px]" /></button>
             <button type="button" className={MAP_ICON_BUTTON} onClick={locate} aria-label="내 위치 표시" title="내 위치"><LocateFixed className="size-[18px]" /></button>
         </div>
@@ -272,6 +275,9 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
             {/* scroll-mt: 좁은 화면에서 위에 고정된 날짜 탭(약 85px)에 지도가 가려지지 않도록 스크롤 위치를 띄웁니다. */}
             <div ref={regionRef} role="region" aria-label="방문 순서와 후보가 표시된 지도" className={fill ? 'relative h-full' : desktop ? 'relative min-h-0 flex-1' : 'relative scroll-mt-[100px]'}>
                 {controls}
+                {searchPins && <p role="status" className="pointer-events-none absolute top-3 left-3 z-[2] rounded-lg border border-line bg-paper px-3 py-2 text-xs font-medium shadow-card">
+                    {items.length ? `지도 검색 결과 ${items.length}곳` : '지도에 표시할 검색 결과가 없습니다.'}
+                </p>}
                 <MapFilterDialog open={filtersOpen} onClose={() => setFiltersOpen(false)} categories={categories}
                     showCandidates={showCandidates} onShowCandidatesChange={setShowCandidates} hiddenCategories={hiddenCategories}
                     onToggleCategory={toggleCategory} onReset={resetFilters} />
@@ -353,10 +359,10 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
                     )}
                 </Map>
             </div>
-            <RoutePanel stops={stops} variant={variant} bottomInset={bottomInset} open={routePanelOpen}
-                setOpen={setRoutePanelOpen} routeColor={routeColor} setRouteColor={setRouteColor} route={route} />
+            {!searchPins && <RoutePanel stops={stops} variant={variant} bottomInset={bottomInset} open={routePanelOpen}
+                setOpen={setRoutePanelOpen} routeColor={routeColor} setRouteColor={setRouteColor} route={route} />}
             {/* 범례: fill 모드는 바텀시트에 가려지므로 생략 */}
-            {!fill && !desktop && (
+            {!searchPins && !fill && !desktop && (
                 <div className="px-3.5 py-2.5 text-[10px] leading-[1.6] text-muted max-phone:text-[9px]">
                     숫자는 방문 순서 · 같은 위치는 하나의 핀 · 핀 안의 아이콘은 장소 종류 · <StopIcon name="restaurant" className="icon" /> 식당 후보 · <StopIcon name="cafe" className="icon" /> 카페 후보 · 실제 경로는 버튼을 눌러 표시합니다.
                     {hiddenCandidates > 0 && ` 위치 없는 후보 ${hiddenCandidates}곳은 지도에 표시되지 않습니다.`}

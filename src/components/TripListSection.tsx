@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { ArrowUpDown, Check, Search } from 'lucide-react';
+import { useRef, type ReactNode } from 'react';
+import { Check, Pencil, Search, X } from 'lucide-react';
 import type { Stop } from '../types';
 import { SortableStopList } from './SortableStopList';
 
@@ -16,10 +16,13 @@ interface Props {
     reorder: boolean;
     toggleReorder: () => void;
     reorderStops: (stops: Stop[]) => void;
+    onEditStop: (id: string) => void;
+    onDeleteStop: (id: string) => void;
     candidates: ReactNode;
     schedule: ReactNode;
 }
-export function TripListSection({ stops, candidateCount, layout, view, onViewChange, search, onSearchChange, reorder, toggleReorder, reorderStops, candidates, schedule }: Props) {
+export function TripListSection({ stops, candidateCount, layout, view, onViewChange, search, onSearchChange, reorder, toggleReorder, reorderStops, onEditStop, onDeleteStop, candidates, schedule }: Props) {
+    const searchInput = useRef<HTMLInputElement>(null);
     return (
         <section className="min-w-0">
             {/* 탭 줄 고정 위치: 휴대폰은 바텀시트 목록 맨 위(top-0), 좁은 화면은 상단 바·날짜 탭 아래 */}
@@ -50,25 +53,27 @@ export function TripListSection({ stops, candidateCount, layout, view, onViewCha
 
                     {/* 순서 편집 중에는 검색으로 일부만 보이면 순서가 헷갈리므로 검색칸을 숨깁니다. */}
                     {!reorder && (
-                        <label className="flex min-h-9 min-w-24 flex-1 items-center gap-2 rounded-[10px] border border-line bg-bg px-2.5">
+                        <div className="flex min-h-9 min-w-24 flex-1 items-center gap-2 rounded-[10px] border border-line bg-bg px-2.5">
                             {/* 돋보기 SVG 아이콘 (장식용) */}
                             <Search className="icon shrink-0 text-[12px] text-muted" />
                             <input
-                                type="search"
+                                ref={searchInput} type="search"
                                 placeholder={view === 'candidates' ? '후보 검색' : '장소 검색'}
                                 aria-label={view === 'candidates' ? '후보 검색' : '장소 검색'}
                                 value={search}
                                 onChange={event => onSearchChange(event.target.value)}
-                                className="w-full min-w-0 border-0 bg-transparent p-[3px] text-[11px]"
+                                className="w-full min-w-0 border-0 bg-transparent p-[3px] text-[11px] [&::-webkit-search-cancel-button]:hidden"
                             />
-                        </label>
+                            {search && <button type="button" className="grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-paper"
+                                aria-label="검색어 지우기" onClick={() => { onSearchChange(''); searchInput.current?.focus(); }}><X className="size-4" aria-hidden="true" /></button>}
+                        </div>
                     )}
                     {view === 'route' && (
                         <button
                             type="button"
                             className={`inline-flex min-h-9 shrink-0 items-center gap-1 rounded-[10px] border border-line px-2 text-xs font-semibold whitespace-nowrap ${reorder ? 'bg-green text-white' : 'bg-paper text-ink hover:bg-bg'}`}
                             onClick={toggleReorder}
-                            disabled={!reorder && stops.length < 2}
+                            disabled={!reorder && !stops.length}
                         >
                             {reorder ? (
                                 <>
@@ -76,7 +81,7 @@ export function TripListSection({ stops, candidateCount, layout, view, onViewCha
                                 </>
                             ) : (
                                 <>
-                                    <ArrowUpDown className="icon" />순서 편집
+                                    <Pencil className="icon" />편집
                                 </>
                             )}
                         </button>
@@ -88,8 +93,9 @@ export function TripListSection({ stops, candidateCount, layout, view, onViewCha
                 candidates
             ) : reorder ? (
                 <>
-                    <p className="mb-3 text-[11px] text-muted">왼쪽 손잡이를 끌어 순서를 바꾸세요. 바뀐 순서는 바로 저장됩니다.</p>
-                    <SortableStopList stops={stops} onReorder={reorderStops} />
+                    <p className="mb-3 text-[11px] text-muted">변경은 바로 저장됩니다. 손잡이를 끌어 순서를 바꾸거나 각 장소의 편집·삭제 버튼을 사용하세요.</p>
+                    {stops.length ? <SortableStopList stops={stops} onReorder={reorderStops} onEdit={onEditStop} onDelete={onDeleteStop} />
+                        : <p className="rounded-lg border border-dashed border-line p-4 text-center text-sm text-muted">이 날짜에 남은 장소가 없습니다.</p>}
                 </>
             ) : schedule}
         </section>

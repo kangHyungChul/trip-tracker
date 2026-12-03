@@ -85,9 +85,9 @@ export function RegularPlannerLayout({ header, intro, dayTabs, empty, heading, m
                     <>
                         {heading}
 
-                        <section className="grid grid-cols-[minmax(320px,0.9fr)_minmax(400px,1.1fr)] items-start gap-7 max-tab:grid-cols-1 max-tab:gap-[22px] print:block">
+                        <section className="grid grid-cols-1 items-start gap-5 min-[680px]:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] print:block">
                             {/* ── 왼쪽: 지도·비용·안내 ── */}
-                            <aside className="sticky top-5 max-tab:static print:hidden">
+                            <aside className="top-5 min-[680px]:sticky print:hidden">
                                 {map}
                                 {dayInfo}
                             </aside>

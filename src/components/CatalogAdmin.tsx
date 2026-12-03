@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Plus, Search } from 'lucide-react';
+import { Pencil, Plus, Search } from 'lucide-react';
 import { Modal, ModalHead } from './Modal';
 import { getMemberClient } from '../lib/memberAuth';
-import type { PlaceDraft } from '../lib/placeCatalog';
 import { isStopIcon } from '../lib/stopIcons';
-import { PLACE_CATEGORIES, categoryMatches, placeCategoryLabel } from '../lib/placeCategories';
+import { categoryMatches, placeCategoryLabel, PLACE_CATEGORIES } from '../lib/placeCategories';
 import { errorMessage } from '../lib/errors';
-import { catalogDraftsFromTrip } from '../lib/placeCatalog';
+import { catalogDraftsFromTrip, catalogPlaceMarker, type PlaceDraft } from '../lib/placeCatalog';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { PlaceCategoryIcon } from './PlaceCategoryIcon';
 import { CatalogAdminMap } from './CatalogAdminMap';
@@ -22,14 +21,14 @@ export function CatalogAdmin() {
     const [filter, setFilter] = useState('');
     const [category, setCategory] = useState('');
     const [publication, setPublication] = useState<'all' | 'published' | 'private'>('all');
-    const [mobileEditor, setMobileEditor] = useState(false);
+    const [editor, setEditor] = useState<string | null>(null);
     const [dirty, setDirty] = useState(false);
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState('');
     const [error, setError] = useState(false);
     const [preview, setPreview] = useState<Pick<PlaceDraft, 'name' | 'local_name' | 'address' | 'description' | 'hours'>>();
-    const draft = drafts.find(item => item.id === selection);
+    const draft = drafts.find(item => item.id === editor);
 
     useEffect(() => {
         let active = true;
@@ -62,7 +61,6 @@ export function CatalogAdmin() {
             });
             return;
         }
-        setMobileEditor(true);
         setBusy(true);
         setNotice('');
         setError(false);
@@ -99,12 +97,14 @@ export function CatalogAdmin() {
             setDrafts(items => [...items.filter(item => item.id !== working.data.id), working.data]
                 .sort((a, b) => a.name.localeCompare(b.name, 'ko')));
             setSelection(working.data.id);
+            setEditor(working.data.id);
             setDirty(false);
             if (action === 'publish') {
                 const live = await client.rpc('publish_catalog_place', { place_id: input.id });
                 if (live.error || !live.data) throw live.error ?? new Error('공개 권한을 확인해 주세요.');
                 setPublished(ids => [...new Set([...ids, input.id])]);
             }
+            setEditor(null);
             setNotice(action === 'publish' ? '장소를 공개했습니다.' : '초안을 저장했습니다.');
         } catch (problem) {
             setError(true);
@@ -139,6 +139,8 @@ export function CatalogAdmin() {
 
 
     const place = draft ?? blank;
+    const selected = drafts.find(item => item.id === selection);
+    const bias = selected?.lat != null && selected.lng != null ? { lat: selected.lat, lng: selected.lng } : undefined;
     const liveIds = useMemo(() => new Set(published), [published]);
     const isPublished = draft && liveIds.has(draft.id);
     const query = filter.trim().toLocaleLowerCase('ko');
@@ -151,13 +153,17 @@ export function CatalogAdmin() {
     const publishedCount = drafts.filter(item => liveIds.has(item.id)).length;
     const filtered = Boolean(query || category || publication !== 'all');
 
-    function selectDraft(id: string) {
-        if (id !== selection && dirty && !window.confirm('저장하지 않은 변경사항을 버릴까요?')) return;
-        if (id !== selection) setDirty(false);
-        setSelection(id);
+    function openEditor(id: string) {
+        setEditor(id);
+        setDirty(false);
         setPreview(undefined);
         setNotice('');
-        setMobileEditor(true);
+    }
+
+    function closeEditor() {
+        if (busy || (dirty && !window.confirm('저장하지 않은 변경사항을 버릴까요?'))) return;
+        setEditor(null);
+        setNotice('');
     }
 
     const field = 'w-full min-w-0 rounded-lg border border-line bg-paper px-3 py-2 text-sm text-ink';
@@ -177,17 +183,18 @@ export function CatalogAdmin() {
                 ] as const).map(([value, label, count]) => (
                     <button key={value} type="button" aria-pressed={publication === value} disabled={loading}
                         className={`min-w-0 px-3 py-3 text-left hover:bg-bg sm:px-5 ${publication === value ? 'bg-light' : ''}`}
-                        onClick={() => { setPublication(value); setMobileEditor(false); }}>
+                        onClick={() => setPublication(value)}>
                         <span className="block text-xs text-muted">{label}</span>
                         <span className="mt-1 block text-lg font-semibold tabular-nums sm:text-2xl">{loading ? '–' : count}</span>
                     </button>
                 ))}
             </div>
 
-            {feedback && !mobileEditor && <div className="mb-4">{feedback}</div>}
+            {feedback && editor === null && <div className="mb-4">{feedback}</div>}
 
-            <div className="grid items-start gap-4 lg:grid-cols-[minmax(20rem,2fr)_minmax(0,3fr)]">
-                <section aria-label="관리할 장소 목록" className={`min-w-0 rounded-xl border border-line bg-paper lg:sticky lg:top-4 ${mobileEditor ? 'hidden lg:block' : ''}`}>
+            <div className="grid overflow-hidden rounded-xl border border-line bg-paper lg:grid-cols-[minmax(0,2fr)_minmax(19rem,1fr)]">
+                {loading ? <LoadingSkeleton label="관리 지도 불러오는 중" shape="map" className="h-[42dvh] bg-bg p-3 lg:h-[min(70dvh,720px)]" /> : <CatalogAdminMap places={visibleDrafts} selectedId={selection} onSelect={setSelection} />}
+                <section aria-label="관리할 장소 목록" className="flex min-w-0 flex-col border-t border-line lg:h-[min(70dvh,720px)] lg:border-t-0 lg:border-l">
                     <header className="grid gap-3 border-b border-line p-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <h2 className="font-semibold">장소 목록 <span className="text-sm font-normal text-muted">{loading ? '' : visibleDrafts.length}</span></h2>
@@ -202,38 +209,43 @@ export function CatalogAdmin() {
                                             if (file) void importDrafts(file);
                                         }} />
                                 </label>
-                                <button type="button" className="btn btn-primary min-h-10 shrink-0 px-3" disabled={busy || loading} onClick={() => selectDraft('')}>
+                                <button type="button" className="btn btn-primary min-h-10 shrink-0 px-3" disabled={busy || loading} onClick={() => openEditor('')}>
                                     <Plus className="size-4" aria-hidden="true" />새 장소
                                 </button>
                             </div>
                         </div>
-                        <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(7rem,0.5fr)]">
+                        <div className="grid gap-3">
                             <label className="relative">
                                 <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-muted" aria-hidden="true" />
                                 <input type="search" aria-label="장소 검색" placeholder="이름·현지어·주소 검색"
                                     className={field + ' pl-8'} value={filter} onChange={event => setFilter(event.target.value)} />
                             </label>
-                            <select className={field} aria-label="목록 카테고리" value={category} onChange={event => setCategory(event.target.value)}>
-                                <option value="">전체 카테고리</option>
-                                {PLACE_CATEGORIES.map(group => <option key={group.key} value={group.key}>{group.label}</option>)}
-                            </select>
+                            <div role="group" aria-label="장소 카테고리" className="flex flex-wrap gap-1.5">
+                                {[{ key: '', label: '전체' }, ...PLACE_CATEGORIES].map(group => (
+                                    <button key={group.key} type="button" aria-pressed={category === group.key}
+                                        className={category === group.key ? 'rounded-full border border-green bg-light px-3 py-1.5 text-sm font-medium text-accent-ink' : 'rounded-full border border-line bg-paper px-3 py-1.5 text-sm font-medium text-muted hover:text-ink'}
+                                        onClick={() => setCategory(group.key)}>{group.label}</button>
+                                ))}
+                            </div>
                         </div>
                     </header>
 
-                    {!loading && <CatalogAdminMap places={visibleDrafts} selectedId={selection} onSelect={id => { if (!busy) selectDraft(id); }} />}
                     {loading ? <LoadingSkeleton label="관리자 장소 목록 불러오는 중" count={6} className="p-2" /> : (
-                        <ul className="max-h-[65dvh] divide-y divide-line overflow-y-auto lg:max-h-[max(12rem,calc(100dvh-32rem))]">
-                            {visibleDrafts.map(item => <li key={item.id}>
+                        <ul className="max-h-[55dvh] min-h-0 flex-1 divide-y divide-line overflow-y-auto lg:max-h-none">
+                            {visibleDrafts.map(item => <li key={item.id} className="flex items-center gap-1 pr-2">
                                 <button type="button" aria-pressed={selection === item.id} disabled={busy}
-                                    className={`flex w-full items-center gap-3 border-l-2 px-3 py-3 text-left hover:bg-bg ${selection === item.id ? 'border-green bg-light' : 'border-transparent'}`}
-                                    onClick={() => selectDraft(item.id)}>
-                                    <PlaceCategoryIcon category={item.icon ?? item.category} color={item.icon_color ?? undefined} />
+                                    className={`flex min-w-0 flex-1 items-center gap-3 border-l-2 px-3 py-3 text-left hover:bg-bg ${selection === item.id ? 'border-green bg-light' : 'border-transparent'}`}
+                                    onClick={() => setSelection(item.id)}>
+                                    <PlaceCategoryIcon {...catalogPlaceMarker(item)} />
                                     <span className="min-w-0 flex-1">
                                         <span className="block truncate text-sm font-semibold">{item.name}</span>
                                         <span className="block truncate text-xs text-muted">{placeCategoryLabel(item.category)}{item.local_name && ' · ' + item.local_name}</span>
                                     </span>
                                     <PublicationStatus published={liveIds.has(item.id)} />
                                 </button>
+                                <button type="button" className="grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-bg"
+                                    aria-label={item.name + ' 편집'} title="장소 편집" disabled={busy}
+                                    onClick={() => { setSelection(item.id); openEditor(item.id); }}><Pencil className="size-4" aria-hidden="true" /></button>
                             </li>)}
                         </ul>
                     )}
@@ -242,51 +254,40 @@ export function CatalogAdmin() {
                         {filtered && <button type="button" className="btn btn-outline btn-mini" onClick={() => { setFilter(''); setCategory(''); setPublication('all'); }}>필터 초기화</button>}
                     </div>}
                 </section>
-
-                <section aria-label="장소 편집" className={`min-w-0 rounded-xl border border-line bg-paper ${mobileEditor ? '' : 'hidden lg:block'}`}>
-                    {loading ? <LoadingSkeleton label="장소 편집 화면 불러오는 중" shape="form" count={4} className="p-4" /> : (
-                        <form key={selection} onChange={() => setDirty(true)} onSubmit={submit}>
-                            <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line p-4 sm:p-5">
-                                <div className="min-w-0">
-                                    <button type="button" className="btn btn-text mb-2 lg:hidden" onClick={() => setMobileEditor(false)}>← 장소 목록</button>
-                                    <h2 className="break-words text-lg font-semibold">{draft ? draft.name : '새 장소'}</h2>
-                                </div>
-                                <span className="flex items-center gap-2">
-                                    {dirty && <span className="text-xs text-muted">저장하지 않은 변경사항</span>}
-                                    {draft && <PublicationStatus published={Boolean(isPublished)} />}
-                                </span>
-                            </header>
-                            <fieldset disabled={busy} className="grid gap-6 p-4 sm:p-5">
-                                <CatalogPlaceFields place={place} onChange={() => setDirty(true)} />
-                                <details className="rounded-xl border border-line p-4">
-                                    <summary className="cursor-pointer text-sm font-semibold">추가 정보</summary>
-                                    <div className="mt-4 grid gap-3">
-                                        <div className="grid gap-3 sm:grid-cols-2">
-                                            {([['local_name', '현지어 이름', 250], ['aliases', '검색 별칭', 1000], ['website', '공식 링크', 2000]] as const).map(([name, label, maxLength]) => (
-                                                <label key={name} className={labelClass}>{label}
-                                                    <input className={field} name={name} defaultValue={place[name]} maxLength={maxLength} type={name === 'website' ? 'url' : 'text'} />
-                                                </label>
-                                            ))}
-                                        </div>
-                                        {([['description', '공개 소개', 3000], ['hours', '영업시간', 1000], ['review_note', '관리자 메모 (비공개)', 3000]] as const).map(([name, label, maxLength]) => (
-                                            <label key={name} className={labelClass}>{label}
-                                                <textarea className={field} name={name} defaultValue={place[name]} maxLength={maxLength} rows={2} />
-                                            </label>
-                                        ))}
-                                    </div>
-                                </details>
-                            </fieldset>
-                            <footer className="sticky bottom-0 flex flex-wrap gap-2 rounded-b-xl border-t border-line bg-paper p-3 sm:p-4">
-                                {feedback && mobileEditor && <div className="w-full">{feedback}</div>}
-                                <button className="btn btn-outline" value="draft" disabled={busy}>초안 저장</button>
-                                <button className="btn btn-outline" value="preview" disabled={busy}>미리보기</button>
-                                <button className="btn btn-primary" value="publish" disabled={busy}>{isPublished ? '변경사항 공개' : '공개'}</button>
-                                {isPublished && <button className="btn btn-outline sm:ml-auto" value="archive" formNoValidate disabled={busy}>공개 중단</button>}
-                            </footer>
-                        </form>
-                    )}
-                </section>
             </div>
+
+            <Modal open={editor !== null} onClose={closeEditor} onCancel={closeEditor} labelledBy="catalog-editor-title">
+                <form key={editor} onChange={() => setDirty(true)} onSubmit={submit}>
+                    <ModalHead id="catalog-editor-title" title={draft?.name ?? '새 장소'} subtitle={draft ? <PublicationStatus published={Boolean(isPublished)} /> : '장소 등록'} onClose={closeEditor} />
+                    <fieldset disabled={busy} className="grid gap-6 p-4 sm:p-5">
+                        <CatalogPlaceFields place={place} bias={bias} onChange={() => setDirty(true)} />
+                        <details className="rounded-xl border border-line p-4">
+                            <summary className="cursor-pointer text-sm font-semibold">추가 정보</summary>
+                            <div className="mt-4 grid gap-3">
+                                <div className="grid gap-3 sm:grid-cols-2">
+                                    {([['local_name', '현지어 이름', 250], ['aliases', '검색 별칭', 1000], ['website', '공식 링크', 2000]] as const).map(([name, label, maxLength]) => (
+                                        <label key={name} className={labelClass}>{label}
+                                            <input className={field} name={name} defaultValue={place[name]} maxLength={maxLength} type={name === 'website' ? 'url' : 'text'} />
+                                        </label>
+                                    ))}
+                                </div>
+                                {([['description', '공개 소개', 3000], ['hours', '영업시간', 1000], ['review_note', '관리자 메모 (비공개)', 3000]] as const).map(([name, label, maxLength]) => (
+                                    <label key={name} className={labelClass}>{label}
+                                        <textarea className={field} name={name} defaultValue={place[name]} maxLength={maxLength} rows={2} />
+                                    </label>
+                                ))}
+                            </div>
+                        </details>
+                    </fieldset>
+                    <footer className="sticky bottom-0 flex flex-wrap gap-2 rounded-b-xl border-t border-line bg-paper p-3 sm:p-4">
+                        {feedback && <div className="w-full">{feedback}</div>}
+                        <button className="btn btn-outline" value="draft" disabled={busy}>초안 저장</button>
+                        <button className="btn btn-outline" value="preview" disabled={busy}>미리보기</button>
+                        <button className="btn btn-primary" value="publish" disabled={busy}>{isPublished ? '변경사항 공개' : '공개'}</button>
+                        {isPublished && <button className="btn btn-outline sm:ml-auto" value="archive" formNoValidate disabled={busy}>공개 중단</button>}
+                    </footer>
+                </form>
+            </Modal>
 
             <Modal open={Boolean(preview)} onClose={() => setPreview(undefined)} labelledBy="catalog-preview-title">
                 {preview && <>

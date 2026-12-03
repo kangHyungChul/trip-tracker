@@ -12,6 +12,9 @@ import { Modal, ModalFooter, ModalHead } from './Modal';
 import { PlaceLocator } from './PlaceLocator';
 import type { Candidate } from '../types';
 import { PlaceIconPicker } from './PlaceIconPicker';
+import { PlaceCategoryOptions } from './PlaceCategoryOptions';
+import { placeCategoryGroup } from '../lib/placeCategories';
+import { isStopIcon } from '../lib/stopIcons';
 
 interface CandidateEditDialogProps {
     open: boolean;
@@ -75,7 +78,18 @@ function CandidateForm({ candidate, bias, onClose, onSave, onDelete }: Candidate
                 <Field label="장소 이름"><input required {...text('name')} /></Field>
                 <Field label="구글지도 검색어·주소 (길찾기 목적지)"><input required {...text('query')} /></Field>
                 <Field label="현지어 검색어 (우선 검색 결과가 없을 때)"><input value={draft.localQuery ?? ''} onChange={event => set('localQuery', event.target.value)} /></Field>
-                <PlaceIconPicker value={draft.category} onChange={value => set('category', value)} color={draft.iconColor ?? DEFAULT_CANDIDATE_COLOR} onColorChange={value => set('iconColor', value)} hint="후보 목록과 지도에 이 아이콘이 표시되며, 일정에 추가할 때도 이어집니다." />
+                <Field label="카테고리">
+                    <select value={placeCategoryGroup(draft.category)?.key ?? 'other'} onChange={event => {
+                        const selected = event.target.value;
+                        if (isStopIcon(selected)) set('category', selected);
+                    }}>
+                        <PlaceCategoryOptions />
+                    </select>
+                </Field>
+                <details className="mb-4 rounded-lg border border-line p-3">
+                    <summary className="cursor-pointer text-sm font-semibold">아이콘과 색상</summary>
+                    <div className="mt-3"><PlaceIconPicker categories={placeCategoryGroup(draft.category)?.categories} value={draft.category} onChange={value => set('category', value)} color={draft.iconColor ?? DEFAULT_CANDIDATE_COLOR} onColorChange={value => set('iconColor', value)} hint="후보 목록과 지도, 일정에 같은 아이콘이 표시됩니다." /></div>
+                </details>
                 <Row2>
                     <Field label="메뉴·주요 정보 (선택)"><input {...text('menu')} /></Field>
                     <Field label="예상 예산"><input {...text('budget')} /></Field>

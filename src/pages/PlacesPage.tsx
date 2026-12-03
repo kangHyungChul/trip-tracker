@@ -13,7 +13,7 @@ import { categoryPlaceFields } from '../lib/catalogDetails';
 import { BASE_MAP_OPTIONS, DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM, PLACE_MAP_ZOOM } from '../lib/googleMaps';
 import { gmaps, safeURL } from '../lib/links';
 import { getMemberClient, memberAuthConfigured } from '../lib/memberAuth';
-import { addCatalogPlaceToTrip, findCatalogPlaces, type CatalogPlace, type PlaceResult, type SearchArea } from '../lib/placeCatalog';
+import { addCatalogPlaceToTrip, catalogPlaceMarker, findCatalogPlaces, type CatalogPlace, type PlaceResult, type SearchArea } from '../lib/placeCatalog';
 import { PLACE_CATEGORIES, placeCategoryLabel } from '../lib/placeCategories';
 import { readAllTrips } from '../lib/tripStore';
 import { lastDayKey, writeItem } from '../lib/storage';
@@ -272,7 +272,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                                     return (
                                         <AdvancedMarker key={place.id} position={{ lat: place.lat, lng: place.lng }} title={place.name}
                                             zIndex={active ? 1000 : undefined} onClick={() => openDetails(place)}>
-                                            <CatalogMapPin category={place.icon ?? place.category} color={place.icon_color ?? undefined} active={active} />
+                                            <CatalogMapPin {...catalogPlaceMarker(place)} active={active} />
                                         </AdvancedMarker>
                                     );
                                 })}
@@ -302,7 +302,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                                 <button type="button" aria-pressed={activePlaceId === place.id}
                                     className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-3 py-3 text-left hover:bg-bg"
                                     onClick={() => ready ? setActivePlaceId(place.id) : openDetails(place)}>
-                                    <PlaceCategoryIcon category={place.icon ?? place.category} color={place.icon_color ?? undefined} />
+                                    <PlaceCategoryIcon {...catalogPlaceMarker(place)} />
                                     <span className="min-w-0">
                                         <span className="block break-words font-semibold">{place.name}</span>
                                         <span className="block text-sm text-muted">{placeCategoryLabel(place.category)}{distance_m !== null && ' · ' + Math.round(distance_m) + 'm'}{saved.includes(place.id) && authenticated && ' · 저장됨'}</span>
@@ -331,7 +331,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                 {selected && <>
                     <ModalHead id="catalog-place-title" title={selected.name}
                         onClose={() => setSelected(undefined)}
-                        subtitle={<span className="flex items-center gap-2"><PlaceCategoryIcon category={selected.icon ?? selected.category} color={selected.icon_color ?? undefined} />{placeCategoryLabel(selected.category)}{selected.local_name && ' · ' + selected.local_name}</span>} />
+                        subtitle={<span className="flex items-center gap-2"><PlaceCategoryIcon {...catalogPlaceMarker(selected)} />{placeCategoryLabel(selected.category)}{selected.local_name && ' · ' + selected.local_name}</span>} />
                     <div className="grid gap-5 p-5 sm:p-6">
                         <dl className="grid gap-4 text-sm">
                             {([

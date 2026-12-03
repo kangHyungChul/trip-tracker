@@ -1,6 +1,7 @@
 import { parseTrip, validateTrip } from './trip';
-import { inferStopIcon } from './stopIcons';
-import { catalogCategoryFilter } from './placeCategories';
+import { inferStopIcon, isStopIcon } from './stopIcons';
+import { isIconColor } from './iconColors';
+import { catalogCategoryFilter, placeCategoryGroup, stopCategory } from './placeCategories';
 import { safeURL } from './links';
 import { getMemberClient } from './memberAuth';
 import { scheduleCandidate } from './itinerary';
@@ -24,6 +25,13 @@ export interface CatalogPlace {
     hours: string;
     website: string;
 }
+export function catalogPlaceMarker(place: Pick<CatalogPlace, 'category' | 'icon' | 'icon_color'>) {
+    return {
+        category: isStopIcon(place.icon) ? place.icon : place.category,
+        color: isIconColor(place.icon_color) ? place.icon_color : undefined,
+    };
+}
+
 export type PlaceDraft = CatalogPlace & { review_note: string };
 export type PlaceResult = { place: CatalogPlace; distance_m: number | null };
 export type SearchArea =
@@ -52,6 +60,7 @@ export function scheduleCatalogPlace(current: Trip, place: CatalogPlace, dayId: 
     const day = current.days.find(item => item.id === dayId);
     if (!day) throw new Error('날짜를 다시 선택해 주세요.');
     if (place.lat === null || place.lng === null) throw new Error('좌표가 등록된 장소만 일정에 담을 수 있습니다.');
+    const marker = catalogPlaceMarker(place);
     const candidateId = 'catalog-' + place.id;
     const trip = {
         ...current,
@@ -60,9 +69,9 @@ export function scheduleCatalogPlace(current: Trip, place: CatalogPlace, dayId: 
             {
                 id: candidateId, name: place.name, localQuery: place.local_name,
                 query: place.address ? place.name + ' ' + place.address : place.name,
-                category: place.category, lat: place.lat, lng: place.lng, iconColor: place.icon_color ?? undefined,
+                category: place.category, lat: place.lat, lng: place.lng, iconColor: marker.color,
                 kind: place.description, hours: place.hours, source: place.website,
-                menu: '', budget: '', parking: '',
+                menu: place.category_details?.menu ?? '', budget: place.category_details?.price ?? '', parking: '',
             },
         ],
     };
@@ -70,7 +79,7 @@ export function scheduleCatalogPlace(current: Trip, place: CatalogPlace, dayId: 
         candidateId, dayId, afterStopId: day.stops.at(-1)?.id ?? '', start: '',
         mode: 'walking', position: { lat: place.lat, lng: place.lng },
     });
-    result.stop.icon = place.icon ?? place.category;
+    result.stop.icon = marker.category;
     return result;
 }
 
@@ -82,10 +91,11 @@ export function catalogDraftsFromTrip(payload: unknown, existing: PlaceDraft[]):
     const candidateIds = new Set(trip.candidates?.map(candidate => candidate.id));
     const review_note = '여행 JSON 가져오기 · ' + trip.title.slice(0, 250);
     function add(place: Omit<PlaceDraft, 'id'>) {
+        const category = placeCategoryGroup(place.category)?.key ?? place.category;
         const key = draftKey(place);
         if (!place.name || seen.has(key)) return;
         seen.add(key);
-        drafts.push(place);
+        drafts.push({ ...place, category, ...(place.icon || category !== place.category ? { icon: place.icon ?? place.category } : {}) });
     }
 
     for (const candidate of trip.candidates ?? []) {
@@ -101,7 +111,7 @@ export function catalogDraftsFromTrip(payload: unknown, existing: PlaceDraft[]):
         if (stop.sourceCandidateId && candidateIds.has(stop.sourceCandidateId)) continue;
         add({
             name: stop.title.trim().slice(0, 250), local_name: (stop.localQuery ?? '').slice(0, 250),
-            aliases: stop.query.slice(0, 1000), category: stop.icon ?? inferStopIcon(stop.kind),
+            aliases: stop.query.slice(0, 1000), category: stopCategory(stop), icon: stop.icon ?? inferStopIcon(stop.kind),
             lat: stop.lat, lng: stop.lng, address: '', description: '', hours: '',
             website: safeURL(stop.source).slice(0, 2000), review_note,
         });
@@ -110,5 +120,5 @@ export function catalogDraftsFromTrip(payload: unknown, existing: PlaceDraft[]):
 }
 
 function draftKey(place: Pick<CatalogPlace, 'name' | 'category' | 'lat' | 'lng'>) {
-    return JSON.stringify([place.name.trim().normalize('NFKC').toLowerCase(), place.category, place.lat, place.lng]);
+    return JSON.stringify([place.name.trim().normalize('NFKC').toLowerCase(), placeCategoryGroup(place.category)?.key ?? place.category, place.lat, place.lng]);
 }

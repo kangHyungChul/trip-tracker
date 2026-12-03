@@ -6,16 +6,18 @@ import {
 } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { GripVertical } from 'lucide-react';
+import { GripVertical, Pencil, Trash2 } from 'lucide-react';
 import type { Stop } from '../types';
 
 interface SortableStopListProps {
     stops: Stop[];
     /** 새 순서의 장소 배열을 전달합니다. */
     onReorder: (stops: Stop[]) => void;
+    onEdit: (id: string) => void;
+    onDelete: (id: string) => void;
 }
 
-export function SortableStopList({ stops, onReorder }: SortableStopListProps) {
+export function SortableStopList({ stops, onReorder, onEdit, onDelete }: SortableStopListProps) {
     // 센서: 어떤 입력으로 끌기를 시작할지 정합니다.
     const sensors = useSensors(
         // 마우스: 5px 이상 움직여야 끌기 시작 (단순 클릭과 구분)
@@ -41,7 +43,7 @@ export function SortableStopList({ stops, onReorder }: SortableStopListProps) {
             <SortableContext items={stops.map(stop => stop.id)} strategy={verticalListSortingStrategy}>
                 <ol className="m-0 list-none p-0">
                     {stops.map((stop, index) => (
-                        <SortableRow key={stop.id} stop={stop} number={index + 1} />
+                        <SortableRow key={stop.id} stop={stop} number={index + 1} sortable={stops.length > 1} onEdit={onEdit} onDelete={onDelete} />
                     ))}
                 </ol>
             </SortableContext>
@@ -50,9 +52,15 @@ export function SortableStopList({ stops, onReorder }: SortableStopListProps) {
 }
 
 /** 끌 수 있는 한 줄 */
-function SortableRow({ stop, number }: { stop: Stop; number: number }) {
+function SortableRow({ stop, number, sortable, onEdit, onDelete }: {
+    stop: Stop;
+    number: number;
+    sortable: boolean;
+    onEdit: (id: string) => void;
+    onDelete: (id: string) => void;
+}) {
     // useSortable: 이 항목의 끌기 상태와, 손잡이에 붙일 이벤트(listeners)·접근성 속성(attributes)을 제공합니다.
-    const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: stop.id });
+    const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: stop.id, disabled: !sortable });
     return (
         <li
             ref={setNodeRef}
@@ -63,6 +71,7 @@ function SortableRow({ stop, number }: { stop: Stop; number: number }) {
             <button
                 type="button"
                 ref={setActivatorNodeRef}
+                disabled={!sortable}
                 {...attributes}
                 {...listeners}
                 // 휴대폰 바텀시트 안에서 이 손잡이를 끌 때는 시트가 움직이지 않게 합니다. (BottomSheet 참고)
@@ -78,6 +87,14 @@ function SortableRow({ stop, number }: { stop: Stop; number: number }) {
             <div className="min-w-0 flex-1">
                 <div className="truncate text-[14px] font-[650]">{stop.title}</div>
             </div>
+            <button type="button" className="grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-bg"
+                aria-label={stop.title + ' 편집'} title="장소 편집" onClick={() => onEdit(stop.id)}>
+                <Pencil className="size-4" aria-hidden="true" />
+            </button>
+            <button type="button" className="grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-bg hover:text-danger"
+                aria-label={stop.title + ' 삭제'} title="일정에서 삭제" onClick={() => onDelete(stop.id)}>
+                <Trash2 className="size-4" aria-hidden="true" />
+            </button>
         </li>
     );
 }

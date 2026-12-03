@@ -1,5 +1,5 @@
 // 장소 추가·편집 모달.
-// 위치는 구글지도 URL(또는 장소 이름)로 가져오고, 방문 시각은 시간 선택기로 고릅니다.
+// 위치는 구글지도 URL이나 장소 이름으로 가져옵니다.
 // 장소 후보는 여행 전체에서 관리하며, 방문을 정하면 일정으로 추가합니다.
 
 import { useState, type FormEvent } from 'react';
@@ -11,6 +11,9 @@ import { Field, Row2 } from './FormFields';
 import { Modal, ModalFooter, ModalHead } from './Modal';
 import { PlaceLocator } from './PlaceLocator';
 import { StopCreateForm } from './StopCreateForm';
+import { PlaceCategoryOptions } from './PlaceCategoryOptions';
+import { placeCategoryGroup, placeCategoryLabel, stopCategory } from '../lib/placeCategories';
+import { isStopIcon } from '../lib/stopIcons';
 import { stopIconName } from './StopIcon';
 import { PlaceIconPicker } from './PlaceIconPicker';
 import { BusinessHoursFields } from './BusinessHoursFields';
@@ -28,7 +31,6 @@ interface StopEditDialogProps {
     currency: string;
     candidates: Candidate[];
     onClose: () => void;
-    onDelete?: (id: string) => void;
     /** 저장 요청. id 가 없으면 새 장소입니다. 검증에 성공하면 부모가 모달을 닫습니다. */
     onSave: (stop: Omit<Stop, 'id'> & { id?: string }) => void;
 }
@@ -68,7 +70,7 @@ export function StopEditDialog(props: StopEditDialogProps) {
     );
 }
 
-function EditForm({ stop, bias, currency, candidates, onClose, onDelete, onSave }: StopEditDialogProps) {
+function EditForm({ stop, bias, currency, candidates, onClose, onSave }: StopEditDialogProps) {
     // useState 초기화 함수: 처음 열렸을 때 한 번만 장소 데이터를 폼 상태로 복사합니다.
     const [draft, setDraft] = useState<Draft>(() => toDraft(stop));
     const [error, setError] = useState('');
@@ -142,6 +144,14 @@ function EditForm({ stop, bias, currency, candidates, onClose, onDelete, onSave 
                     }
                 />
                 <Field label="장소 이름"><input required {...text('title')} /></Field>
+                <Field label="카테고리">
+                    <select value={placeCategoryGroup(stopCategory(draft))?.key ?? 'other'} onChange={event => {
+                        const category = event.target.value;
+                        if (isStopIcon(category)) setDraft(previous => ({ ...previous, kind: placeCategoryLabel(category), icon: previous.icon ?? category }));
+                    }}>
+                        <PlaceCategoryOptions />
+                    </select>
+                </Field>
                 <Field label="이전 장소에서 오는 이동수단">
                     <select value={draft.mode} onChange={event => set('mode', event.target.value as TravelMode)}>
                         <option value="walking">도보</option><option value="transit">대중교통</option><option value="driving">자동차</option>
@@ -172,7 +182,7 @@ function EditForm({ stop, bias, currency, candidates, onClose, onDelete, onSave 
                             <p className="mt-1 text-[11px] text-muted">지도 핀과 이동 경로·길찾기는 선택한 도착 지점을 사용합니다. 장소의 원래 위치는 유지됩니다.</p>
                         </fieldset>
                         <PlaceIconPicker value={stopIconName(draft)} onChange={value => set('icon', value)} color={draft.iconColor} onColorChange={value => set('iconColor', value)} hint="아이콘과 방문 순서가 지도에 함께 표시됩니다." />
-                        <Field label="종류"><input {...text('kind')} /></Field>
+
                         <details className="mb-4">
                             <summary className="mb-2 cursor-pointer text-sm font-semibold">이전 장소에서 오는 교통 정보</summary>
                             {Object.entries(transportFields).map(([key, label]) => {
@@ -230,7 +240,6 @@ function EditForm({ stop, bias, currency, candidates, onClose, onDelete, onSave 
             </div>
             <ModalFooter>
                 {error && <p className="m-0 mr-auto self-center text-[11px] text-danger">{error}</p>}
-                {stop && onDelete && <button type="button" className="btn btn-danger mr-auto" onClick={() => onDelete(stop.id)}>일정 삭제</button>}
                 <button type="button" className="btn btn-outline" onClick={onClose}>취소</button>
                 <button type="submit" className="btn btn-primary">{stop ? '변경 내용 저장' : '일정 추가'}</button>
             </ModalFooter>
