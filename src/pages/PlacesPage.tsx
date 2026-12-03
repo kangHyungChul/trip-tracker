@@ -15,6 +15,7 @@ import { getMemberClient, memberAuthConfigured } from '../lib/memberAuth';
 import { addCatalogPlaceToTrip, findCatalogPlaces, type CatalogPlace, type PlaceResult, type SearchArea } from '../lib/placeCatalog';
 import { STOP_ICON_LABELS } from '../lib/stopIcons';
 import { readAllTrips } from '../lib/tripStore';
+import { lastDayKey, writeItem } from '../lib/storage';
 
 type Bounds = Extract<SearchArea, { south: number }>;
 const distances = [100, 300, 500, 1000];
@@ -49,7 +50,9 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     const [trips] = useState(() => readAllTrips().flatMap(item => item.status === 'ok' ? [item.trip] : []));
     const [tripId, setTripId] = useState(trips.find(trip => trip.id === initialTripId && trip.days.length)?.id ?? trips.find(trip => trip.days.length)?.id ?? '');
     const [dayId, setDayId] = useState(() => trips.find(trip => trip.id === initialTripId)?.days.some(day => day.id === initialDayId) ? initialDayId ?? '' : '');
-    const days = trips.find(trip => trip.id === tripId)?.days ?? [];
+    const targetTrip = trips.find(trip => trip.id === tripId);
+    const days = targetTrip?.days ?? [];
+    const fixedDay = initialTripId === tripId && initialDayId ? days.find(day => day.id === initialDayId) : undefined;
     const firstPin = visibleFirstPin(places);
     const field = 'w-full rounded-lg border border-line bg-paper px-3 py-2';
 
@@ -112,16 +115,17 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
 
     async function search(event: FormEvent) {
         event.preventDefault();
-        await runSearch(false);
+        const fromMap = (event.nativeEvent as SubmitEvent).submitter?.hasAttribute('data-viewport-search');
+        await runSearch(false, Boolean(initialTripId && keyword.trim() && !fromMap));
     }
 
-    async function runSearch(nearby: boolean) {
+    async function runSearch(nearby: boolean, catalogWide = false) {
         const request = ++sequence.current;
         setLoading(true);
         setError('');
         setStatus('');
         try {
-            let area: SearchArea | undefined = map.current?.getBounds()?.toJSON() ?? viewport;
+            let area: SearchArea | undefined = catalogWide ? undefined : (map.current?.getBounds()?.toJSON() ?? viewport);
             if (nearby) {
                 const point = await currentLocation();
                 if (request !== sequence.current) return;
@@ -130,6 +134,20 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
             const results = await findCatalogPlaces(keyword, category, area);
             if (request !== sequence.current) return;
             setPlaces(results);
+            if (catalogWide && map.current) {
+                const bounds = new google.maps.LatLngBounds();
+                for (const { place } of results) {
+                    if (place.lat !== null && place.lng !== null) bounds.extend({ lat: place.lat, lng: place.lng });
+                }
+                if (!bounds.isEmpty()) {
+                    if (bounds.getNorthEast().equals(bounds.getSouthWest())) {
+                        map.current.setCenter(bounds.getCenter());
+                        map.current.setZoom(15);
+                    } else {
+                        map.current.fitBounds(bounds, 32);
+                    }
+                }
+            }
             setInitialized(true);
             setActivePlaceId(undefined);
             setNearbyArea(area && 'center_lat' in area
@@ -176,7 +194,9 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
         event.preventDefault();
         if (!selected) return;
         try {
-            addCatalogPlaceToTrip(selected, tripId, dayId || days[0]?.id || '');
+            const targetDay = dayId || days[0]?.id || '';
+            addCatalogPlaceToTrip(selected, tripId, targetDay);
+            writeItem(lastDayKey(tripId), targetDay);
             setDetailMessage({ text: selected.name + '을(를) 일정에 담았습니다.' });
         } catch (problem) {
             setDetailMessage({ text: errorMessage(problem, '일정에 담지 못했습니다.'), error: true });
@@ -194,7 +214,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                     <form id="place-search" onSubmit={search} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(9rem,12rem)_auto]">
                         <label className="relative col-span-2 min-w-0 sm:col-span-1">
                             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
-                            <input className={field + ' pl-9'} aria-label="장소 검색" placeholder="장소 이름·현지어·주소" value={keyword} onChange={event => setKeyword(event.target.value)} />
+                            <input className={field + ' pl-9'} aria-label="장소 검색" placeholder={initialTripId ? '등록된 장소 이름 검색' : '장소 이름·현지어·주소'} value={keyword} onChange={event => setKeyword(event.target.value)} />
                         </label>
                         <select className={field} aria-label="카테고리" value={category} onChange={event => setCategory(event.target.value)}>
                             <option value="">전체 카테고리</option>
@@ -242,7 +262,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                                 })}
                             </Map>
                             <div className="pointer-events-none absolute inset-x-2 bottom-9 flex flex-wrap items-center justify-center gap-2">
-                                <button form="place-search" type="submit" className="btn btn-primary pointer-events-auto min-h-10 rounded-full shadow-sm" disabled={!memberAuthConfigured || loading}>
+                                <button form="place-search" type="submit" data-viewport-search className="btn btn-primary pointer-events-auto min-h-10 rounded-full shadow-sm" disabled={!memberAuthConfigured || loading}>
                                     <Search className="size-4" aria-hidden="true" />지금 위치 조회
                                 </button>
                                 <button type="button" className="btn btn-outline pointer-events-auto min-h-10 rounded-full bg-paper shadow-sm"
@@ -315,6 +335,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                             {authenticated && <button type="button" className="btn btn-outline" disabled={saving} onClick={() => void toggleSaved(selected)}><Bookmark className="size-4" aria-hidden="true" />{saved.includes(selected.id) ? '저장 취소' : '장소 저장'}</button>}
                         </div>
                         {days.length > 0 ? <form className="grid gap-2 sm:grid-cols-2" onSubmit={addSelected}>
+                            {fixedDay ? <p className="text-sm text-muted sm:col-span-2">{targetTrip?.title} · {fixedDay.title}</p> : <>
                             <label className="grid gap-1 text-sm">여행
                                 <select className={field} value={tripId} onChange={event => { setTripId(event.target.value); setDayId(''); }}>
                                     {trips.filter(trip => trip.days.length).map(trip => <option key={trip.id} value={trip.id}>{trip.title}</option>)}
@@ -325,6 +346,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                                     {days.map((day, index) => <option key={day.id} value={day.id}>{index + 1}일차 {day.date} {day.title}</option>)}
                                 </select>
                             </label>
+                            </>}
                             <button className="btn btn-primary sm:col-span-2" disabled={selected.lat === null}>일정에 담기</button>
                             {selected.lat === null && <p className="text-sm text-muted sm:col-span-2">좌표 등록 후 일정에 담을 수 있습니다.</p>}
                         </form> : <p className="text-sm text-muted">여행 목록에서 날짜를 만든 뒤 일정을 담을 수 있습니다.</p>}

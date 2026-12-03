@@ -8,7 +8,6 @@ export type TripListView = 'route' | 'candidates';
 interface Props {
     stops: Stop[];
     candidateCount: number;
-    catalogHref: string;
     layout: 'phone' | 'desktop' | 'regular';
     view: TripListView;
     onViewChange: (view: TripListView) => void;
@@ -21,7 +20,7 @@ interface Props {
     candidates: ReactNode;
     schedule: ReactNode;
 }
-export function TripListSection({ stops, candidateCount, catalogHref, layout, view, onViewChange, search, onSearchChange, reorder, toggleReorder, reorderStops, onLive, candidates, schedule }: Props) {
+export function TripListSection({ stops, candidateCount, layout, view, onViewChange, search, onSearchChange, reorder, toggleReorder, reorderStops, onLive, candidates, schedule }: Props) {
     return (
         <section className="min-w-0">
             {/* 탭 줄 고정 위치: 휴대폰은 바텀시트 목록 맨 위(top-0), 좁은 화면은 상단 바·날짜 탭 아래 */}
@@ -49,7 +48,7 @@ export function TripListSection({ stops, candidateCount, catalogHref, layout, vi
                     ))}
                 </div>
                 <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                    {!reorder && <a href={catalogHref} className="inline-flex min-h-9 shrink-0 items-center rounded-[10px] border border-line bg-paper px-2 text-xs font-semibold whitespace-nowrap no-underline">장소 추가</a>}
+
                     {/* 순서 편집 중에는 검색으로 일부만 보이면 순서가 헷갈리므로 검색칸을 숨깁니다. */}
                     {!reorder && (
                         <label className="flex min-h-9 min-w-24 flex-1 items-center gap-2 rounded-[10px] border border-line bg-bg px-2.5">

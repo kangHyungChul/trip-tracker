@@ -40,10 +40,10 @@ describe('일정·후보 공통 UI', () => {
         const props = { day: parseTrip(seed).days[0], tripTitle: '여행', layout, onEditDay: () => {}, onAdd: () => {} };
         const route = renderToStaticMarkup(<PlannerHeading {...props} candidates={false} />);
         const candidates = renderToStaticMarkup(<PlannerHeading {...props} candidates />);
-        expect(route).toContain('일정 추가');
+        expect(route).toContain('장소 추가');
         expect(route).toContain('aria-label="날짜 편집"');
         expect(candidates).toContain('후보 추가');
-        expect(candidates).not.toContain('일정 추가');
+        expect(candidates).not.toContain('장소 추가');
         expect(candidates).not.toContain('aria-label="날짜 편집"');
     });
 });

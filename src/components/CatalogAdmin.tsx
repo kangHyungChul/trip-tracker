@@ -9,14 +9,10 @@ import { catalogDraftsFromTrip } from '../lib/placeCatalog';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { PlaceCategoryIcon } from './PlaceCategoryIcon';
 import { CatalogAdminMap } from './CatalogAdminMap';
+import { PlaceRegistrationFields } from './PlaceRegistrationFields';
 
 const blank = { name: '', local_name: '', aliases: '', category: 'sightseeing', lat: null, lng: null,
     address: '', description: '', hours: '', website: '', review_note: '' } satisfies Omit<PlaceDraft, 'id'>;
-const textFields = [
-    ['name', '장소 이름', 250], ['local_name', '현지어 이름', 250], ['aliases', '검색 별칭', 1000],
-    ['address', '주소', 500], ['website', '공식 링크', 2000],
-] as const;
-
 export function CatalogAdmin() {
     const [drafts, setDrafts] = useState<PlaceDraft[]>([]);
     const [published, setPublished] = useState<string[]>([]);
@@ -249,43 +245,24 @@ export function CatalogAdmin() {
                                 </span>
                             </header>
                             <fieldset disabled={busy} className="grid gap-6 p-4 sm:p-5">
-                                <section aria-label="기본 정보" className="grid gap-3">
-                                    <h3 className="text-sm font-semibold">기본 정보</h3>
-                                    <div className="grid gap-3 sm:grid-cols-2">
-                                        {textFields.slice(0, 3).map(([name, label, length]) => (
-                                            <label key={name} className={`${labelClass} ${name === 'aliases' ? 'sm:col-span-2' : ''}`}>{label}
-                                                <input className={field} name={name} defaultValue={place[name]} maxLength={length} required={name === 'name'} />
-                                            </label>
-                                        ))}
-                                        <label className={labelClass}>카테고리
-                                            <select className={field} name="category" defaultValue={place.category}>
-                                                {Object.entries(STOP_ICON_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                                            </select>
-                                        </label>
-                                    </div>
-                                </section>
-                                <section aria-label="위치와 안내" className="grid gap-3 border-t border-line pt-5">
-                                    <h3 className="text-sm font-semibold">위치와 안내</h3>
-                                    <div className="grid gap-3 sm:grid-cols-2">
-                                        {textFields.slice(3).map(([name, label, length]) => (
+                                <PlaceRegistrationFields initial={place} showAddress onLocated={() => setDirty(true)} />
+                                <details className="rounded-xl border border-line p-4">
+                                    <summary className="cursor-pointer text-sm font-semibold">추가 정보</summary>
+                                    <div className="mt-4 grid gap-3">
+                                        <div className="grid gap-3 sm:grid-cols-2">
+                                            {([['local_name', '현지어 이름', 250], ['aliases', '검색 별칭', 1000], ['website', '공식 링크', 2000]] as const).map(([name, label, maxLength]) => (
+                                                <label key={name} className={labelClass}>{label}
+                                                    <input className={field} name={name} defaultValue={place[name]} maxLength={maxLength} type={name === 'website' ? 'url' : 'text'} />
+                                                </label>
+                                            ))}
+                                        </div>
+                                        {([['description', '공개 소개', 3000], ['hours', '영업시간', 1000], ['review_note', '관리자 메모 (비공개)', 3000]] as const).map(([name, label, maxLength]) => (
                                             <label key={name} className={labelClass}>{label}
-                                                <input className={field} name={name} defaultValue={place[name]} maxLength={length} type={name === 'website' ? 'url' : 'text'} />
+                                                <textarea className={field} name={name} defaultValue={place[name]} maxLength={maxLength} rows={2} />
                                             </label>
                                         ))}
-                                        <label className={labelClass}>위도<input className={field} name="lat" type="number" step="any" min={-90} max={90} defaultValue={place.lat ?? ''} /></label>
-                                        <label className={labelClass}>경도<input className={field} name="lng" type="number" step="any" min={-180} max={180} defaultValue={place.lng ?? ''} /></label>
                                     </div>
-                                    {([['description', '공개 소개', 3000], ['hours', '영업시간', 1000]] as const).map(([name, label, length]) => (
-                                        <label key={name} className={labelClass}>{label}
-                                            <textarea className={field} name={name} defaultValue={place[name]} maxLength={length} rows={2} />
-                                        </label>
-                                    ))}
-                                </section>
-                                <section aria-label="관리자 정보" className="border-t border-line pt-5">
-                                    <label className={labelClass}>관리자 메모 <span className="text-xs font-normal text-muted">사용자 화면에 표시되지 않습니다.</span>
-                                        <textarea className={field} name="review_note" defaultValue={place.review_note} maxLength={3000} rows={2} />
-                                    </label>
-                                </section>
+                                </details>
                             </fieldset>
                             <footer className="sticky bottom-0 flex flex-wrap gap-2 rounded-b-xl border-t border-line bg-paper p-3 sm:p-4">
                                 {feedback && mobileEditor && <div className="w-full">{feedback}</div>}

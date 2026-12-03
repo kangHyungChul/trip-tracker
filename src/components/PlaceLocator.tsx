@@ -2,7 +2,7 @@
 // URL 이 아닌 장소 이름·주소를 입력해도 Google 장소 검색으로 찾습니다.
 
 import { errorMessage } from '../lib/errors';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { MapPin, MapPinOff } from 'lucide-react';
 import { gmaps } from '../lib/links';
 import { resolveLocation, resolveLocationWithFallback, type FoundPlace, type LatLng } from '../lib/placeLookup';
@@ -23,6 +23,7 @@ interface PlaceLocatorProps {
 }
 
 export function PlaceLocator({ lat, lng, onFound, bias, query, localQuery, label = '구글지도 URL 또는 장소 이름' }: PlaceLocatorProps) {
+    const inputId = useId();
     const [input, setInput] = useState('');
     const [busy, setBusy] = useState(false);
     // 결과 안내 문구와 성공/실패 여부
@@ -51,10 +52,10 @@ export function PlaceLocator({ lat, lng, onFound, bias, query, localQuery, label
     const hasCoords = lat !== null && lng !== null;
     return (
         <div className="mb-5 rounded-xl border border-line bg-bg p-3.5">
-            <label className="field mb-2">
-                {label}
+            <div className="field mb-2">
+                <label htmlFor={inputId}>{label}</label>
                 <div className="mt-[5px] flex gap-2">
-                    <input
+                    <input id={inputId}
                         className="mt-0 min-w-0 flex-1"
                         value={input}
                         placeholder={query || 'https://maps.app.goo.gl/… 또는 가게 이름'}
@@ -71,7 +72,7 @@ export function PlaceLocator({ lat, lng, onFound, bias, query, localQuery, label
                         {busy ? '찾는 중…' : '위치 가져오기'}
                     </button>
                 </div>
-            </label>
+            </div>
             <p className="m-0 text-[11px] text-muted">
                 구글지도 앱·웹에서 장소를 연 뒤 <b>공유 → 링크 복사</b> 또는 주소창 URL을 붙여넣으세요.
             </p>

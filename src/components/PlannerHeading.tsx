@@ -31,7 +31,7 @@ export function PlannerHeading({ day, candidates, tripTitle, layout, onEditDay, 
             </div>
         </div>
         <button type="button" className="btn btn-primary shrink-0 gap-1 whitespace-nowrap px-2.5 py-2 text-[11px] print:hidden" onClick={onAdd}>
-            <Plus className="size-4" />{candidates ? '후보 추가' : '일정 추가'}
+            <Plus className="size-4" />{candidates ? '후보 추가' : '장소 추가'}
         </button>
     </div>;
 }

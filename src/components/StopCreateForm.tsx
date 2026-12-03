@@ -1,0 +1,56 @@
+import { useState, type FormEvent } from 'react';
+import type { Stop, TravelMode } from '../types';
+import type { LatLng } from '../lib/placeLookup';
+import { STOP_ICON_LABELS, isStopIcon } from '../lib/stopIcons';
+import { blankStop } from '../lib/trip';
+import { ModalFooter, ModalHead } from './Modal';
+import { PlaceRegistrationFields } from './PlaceRegistrationFields';
+
+export function StopCreateForm({ bias, hasPrevious, onClose, onSave }: {
+    bias?: LatLng | null;
+    hasPrevious: boolean;
+    onClose: () => void;
+    onSave: (stop: Omit<Stop, 'id'>) => void;
+}) {
+    const [error, setError] = useState('');
+    function submit(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        const fields = new FormData(event.currentTarget);
+        const value = (key: string) => String(fields.get(key) ?? '').trim();
+        const name = value('name');
+        const category = value('category');
+        if (!name || !isStopIcon(category)) return;
+        const lat = Number(value('lat'));
+        const lng = Number(value('lng'));
+        if (!value('lat') || !value('lng') || !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+            setError('지도 링크나 이름으로 위치를 가져오거나 좌표를 입력해 주세요.');
+            return;
+        }
+        const address = value('address');
+        const mode = value('mode') as TravelMode;
+        onSave({ ...blankStop(), title: name, query: [name, address].filter(Boolean).join(' '), lat, lng,
+            icon: category, kind: STOP_ICON_LABELS[category], mode: hasPrevious ? mode : 'walking',
+            duration: '', fee: '', parking: '', note: value('note') });
+    }
+
+    return (
+        <form onSubmit={submit}>
+            <ModalHead id="edit-heading" title="장소 직접 등록" onClose={onClose} />
+            <div className="grid gap-4 p-5 sm:p-6">
+                <PlaceRegistrationFields bias={bias} onLocated={() => setError('')} />
+                {hasPrevious && <label className="grid gap-1.5 text-sm font-medium">이전 장소에서 오는 이동수단
+                    <select name="mode" defaultValue="walking">
+                        <option value="walking">도보</option><option value="transit">대중교통</option><option value="driving">자동차</option>
+                    </select>
+                </label>}
+                <label className="grid gap-1.5 text-sm font-medium">방문 메모 <textarea name="note" rows={2} /></label>
+                {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+            </div>
+            <ModalFooter>
+                <button type="button" className="btn btn-outline" onClick={onClose}>취소</button>
+                <button type="submit" className="btn btn-primary">일정에 추가</button>
+            </ModalFooter>
+        </form>
+    );
+}
+

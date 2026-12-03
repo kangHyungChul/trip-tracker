@@ -347,7 +347,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     );
 
     // 아래 조각들은 날짜가 있을 때만 씁니다. (day 가 null 이면 null)
-    const heading = (layout: 'desktop' | 'phone' | 'regular') => day && <PlannerHeading day={day} candidates={view === 'candidates'} tripTitle={trip.title} layout={layout} onEditDay={() => setDialog({ type: 'editDay', id: day.id })} onAdd={() => view === 'candidates' ? setDialog({ type: 'editCandidate', id: null }) : openStopEdit(null)} />;
+    const heading = (layout: 'desktop' | 'phone' | 'regular') => day && <PlannerHeading day={day} candidates={view === 'candidates'} tripTitle={trip.title} layout={layout} onEditDay={() => setDialog({ type: 'editDay', id: day.id })} onAdd={() => view === 'candidates' ? setDialog({ type: 'editCandidate', id: null }) : setDialog({ type: 'addStop' })} />;
 
     /** 지도 (휴대폰: 영역을 꽉 채우는 fill 모드 + 바텀시트 높이만큼 아래 여백) */
     const tripMap = day && (
@@ -374,7 +374,6 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
         onDetail={openDetail} onEdit={openStopEdit} onChoose={(stopId, candidateId) => actions.chooseCandidate(day.id, stopId, candidateId)} />;
 
     const listSection = day && <TripListSection stops={day.stops} candidateCount={trip.candidates?.length ?? 0}
-        catalogHref={`#/places/${trip.id}?day=${encodeURIComponent(day.id)}`}
         layout={phoneLayout ? 'phone' : desktopLayout ? 'desktop' : 'regular'} view={view} onViewChange={view => { setView(view); setReorder(false); }}
         search={search} onSearchChange={setSearch} reorder={reorder} toggleReorder={toggleReorder} reorderStops={reorderStops}
         onLive={() => setDialog({ type: 'live' })} candidates={candidateList} schedule={schedule} />;
