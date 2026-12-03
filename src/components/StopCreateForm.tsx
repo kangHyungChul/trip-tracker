@@ -17,6 +17,10 @@ export function StopCreateForm({ bias, hasPrevious, onClose, onSave }: {
     function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         const fields = new FormData(event.currentTarget);
+        if (fields.has('location_pending')) {
+            setError('장소 정보를 가져온 뒤 다시 추가해 주세요.');
+            return;
+        }
         const value = (key: string) => String(fields.get(key) ?? '').trim();
         const name = value('name');
         const category = value('category');

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Pencil, Plus, Search } from 'lucide-react';
 import { Modal, ModalHead } from './Modal';
 import { getMemberClient } from '../lib/memberAuth';
@@ -8,7 +8,7 @@ import { errorMessage } from '../lib/errors';
 import { catalogDraftsFromTrip, catalogPlaceMarker, type PlaceDraft } from '../lib/placeCatalog';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { PlaceCategoryIcon } from './PlaceCategoryIcon';
-import { CatalogAdminMap } from './CatalogAdminMap';
+import { CatalogPlacesMap } from './CatalogPlacesMap';
 import { CatalogPlaceFields } from './CatalogPlaceFields';
 import { categoryPlaceFields, hasCatalogMenu, readCatalogMenuForm, type CatalogDetails } from '../lib/catalogDetails';
 
@@ -22,6 +22,8 @@ export function CatalogAdmin() {
     const [category, setCategory] = useState('');
     const [publication, setPublication] = useState<'all' | 'published' | 'private'>('all');
     const [editor, setEditor] = useState<string | null>(null);
+    const [editorRevision, setEditorRevision] = useState(0);
+    const editorForm = useRef<HTMLFormElement>(null);
     const [dirty, setDirty] = useState(false);
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
@@ -54,6 +56,11 @@ export function CatalogAdmin() {
         const action = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') ?? 'draft';
         const data = new FormData(event.currentTarget);
         const value = (key: string) => String(data.get(key) ?? '').trim();
+        if (action !== 'archive' && data.has('location_pending')) {
+            setError(true);
+            setNotice('장소 정보를 가져온 뒤 다시 시도해 주세요.');
+            return;
+        }
         if (action === 'preview') {
             setPreview({
                 name: value('name'), local_name: value('local_name'), address: value('address'),
@@ -170,6 +177,14 @@ export function CatalogAdmin() {
         setNotice('');
     }
 
+    function resetEditor() {
+        if (!dirty || !window.confirm('저장하지 않은 변경사항을 초기화할까요?')) return;
+        setEditorRevision(version => version + 1);
+        setDirty(false);
+        setNotice('');
+        requestAnimationFrame(() => editorForm.current?.querySelector<HTMLInputElement>('input[name="name"]')?.focus());
+    }
+
     const field = 'w-full min-w-0 rounded-lg border border-line bg-paper px-3 py-2 text-sm text-ink';
     const labelClass = 'grid min-w-0 gap-1.5 text-sm font-medium';
 
@@ -197,7 +212,7 @@ export function CatalogAdmin() {
             {feedback && editor === null && <div className="mb-4">{feedback}</div>}
 
             <div className="grid overflow-hidden rounded-xl border border-line bg-paper lg:grid-cols-[minmax(0,2fr)_minmax(19rem,1fr)]">
-                {loading ? <LoadingSkeleton label="관리 지도 불러오는 중" shape="map" className="h-[42dvh] bg-bg p-3 lg:h-[min(70dvh,720px)]" /> : <CatalogAdminMap places={visibleDrafts} selectedId={selection} onSelect={setSelection} />}
+                {loading ? <LoadingSkeleton label="관리 지도 불러오는 중" shape="map" className="h-[42dvh] bg-bg p-3 lg:h-[min(70dvh,720px)]" /> : <CatalogPlacesMap places={visibleDrafts} selectedId={selection} onSelect={setSelection} label="관리 장소 지도" className="h-[42dvh] lg:h-[min(70dvh,720px)]" />}
                 <section aria-label="관리할 장소 목록" className="flex min-w-0 flex-col border-t border-line lg:h-[min(70dvh,720px)] lg:border-t-0 lg:border-l">
                     <header className="grid gap-3 border-b border-line p-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -261,7 +276,7 @@ export function CatalogAdmin() {
             </div>
 
             <Modal open={editor !== null} onClose={closeEditor} onCancel={closeEditor} labelledBy="catalog-editor-title">
-                <form key={editor} onChange={() => setDirty(true)} onSubmit={submit}>
+                <form ref={editorForm} key={`${editor}:${editorRevision}`} onChange={() => setDirty(true)} onSubmit={submit}>
                     <ModalHead id="catalog-editor-title" title={draft?.name ?? '새 장소'} subtitle={draft ? <PublicationStatus published={Boolean(isPublished)} /> : '장소 등록'} onClose={closeEditor} />
                     <fieldset disabled={busy} className="grid gap-6 p-4 sm:p-5">
                         <CatalogPlaceFields place={place} bias={bias} onChange={() => setDirty(true)} />
@@ -287,6 +302,7 @@ export function CatalogAdmin() {
                         {feedback && <div className="w-full">{feedback}</div>}
                         <button className="btn btn-outline" value="draft" disabled={busy}>초안 저장</button>
                         <button className="btn btn-outline" value="preview" disabled={busy}>미리보기</button>
+                        <button type="button" className="btn btn-text" onClick={resetEditor} disabled={busy || !dirty}>변경사항 초기화</button>
                         <button className="btn btn-primary" value="publish" disabled={busy}>{isPublished ? '변경사항 공개' : '공개'}</button>
                         {isPublished && <button className="btn btn-outline sm:ml-auto" value="archive" formNoValidate disabled={busy}>공개 중단</button>}
                     </footer>

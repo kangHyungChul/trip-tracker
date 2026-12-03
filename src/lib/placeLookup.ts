@@ -36,6 +36,14 @@ async function expandShortLink(url: string): Promise<string> {
 /** Google 지도 스크립트가 로드됐는지 (google 전역 객체 존재 여부) */
 export const isGoogleReady = () => typeof google !== 'undefined' && typeof google.maps?.importLibrary === 'function';
 
+export async function lookupMapPlace(placeId: string): Promise<FoundPlace> {
+    const { Place } = await google.maps.importLibrary('places') as google.maps.PlacesLibrary;
+    const place = new Place({ id: placeId, requestedLanguage: 'ko' });
+    await place.fetchFields({ fields: ['displayName', 'location', 'formattedAddress'] });
+    if (!place.location || !place.displayName) throw new Error('장소 정보가 없습니다.');
+    return { ...place.location.toJSON(), name: place.displayName, address: place.formattedAddress ?? '' };
+}
+
 /**
  * Google Places(신규) 텍스트 검색으로 장소 1곳을 찾습니다. 결과가 없으면 null.
  * @param bias 이 근처 결과를 우선 (예: 그날 첫 장소). 반경 50km

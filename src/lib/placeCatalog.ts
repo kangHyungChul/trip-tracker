@@ -96,13 +96,14 @@ export function catalogDraftsFromTrip(payload: unknown, existing: PlaceDraft[]):
         const key = draftKey(place);
         if (!place.name || seen.has(key)) return;
         seen.add(key);
-        drafts.push({ ...place, category, ...(place.icon || category !== place.category ? { icon: place.icon ?? place.category } : {}) });
+        drafts.push({ ...place, category, icon: place.icon ?? (category !== place.category ? place.category : null) });
     }
 
     for (const candidate of trip.candidates ?? []) {
         add({
             name: candidate.name.trim().slice(0, 250), local_name: (candidate.localQuery ?? '').slice(0, 250),
             aliases: candidate.query.slice(0, 1000), category: candidate.category,
+            icon_color: isIconColor(candidate.iconColor) ? candidate.iconColor : null,
             lat: candidate.lat, lng: candidate.lng, address: '', description: candidate.kind.slice(0, 3000),
             hours: candidate.hours.replace(/^기존 여행 기록(?:[^\S\r\n]*·[^\S\r\n]*|$)/u, '').slice(0, 1000),
             website: safeURL(candidate.source).slice(0, 2000), review_note,
@@ -114,6 +115,7 @@ export function catalogDraftsFromTrip(payload: unknown, existing: PlaceDraft[]):
         add({
             name: stop.title.trim().slice(0, 250), local_name: (stop.localQuery ?? '').slice(0, 250),
             aliases: stop.query.slice(0, 1000), category: stopCategory(stop), icon: stop.icon ?? inferStopIcon(stop.kind),
+            icon_color: isIconColor(stop.iconColor) ? stop.iconColor : null,
             lat: stop.lat, lng: stop.lng, address: '', description: '', hours: '',
             website: safeURL(stop.source).slice(0, 2000), review_note,
         });

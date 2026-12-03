@@ -61,8 +61,8 @@ export function TripDialogs({ dialog, onPickRegistered, onBackToAddMode, onPickC
     return (
         <>
             {(dialog?.type === 'addStop' || dialog?.type === 'pickStop') && day && (
-                <Modal open onClose={() => closeDialog(dialog.type)} labelledBy="add-stop-title" size="small">
-                                        <ModalHead id="add-stop-title" title={dialog.type === 'pickStop' ? '등록된 장소 선택' : '일정에 장소 추가'} onClose={() => closeDialog(dialog.type)} />
+                <Modal open onClose={() => closeDialog(dialog.type)} labelledBy="add-stop-title" size={dialog.type === 'pickStop' ? 'wide' : 'small'}>
+                    <ModalHead id="add-stop-title" title={dialog.type === 'pickStop' ? '등록된 장소 선택' : '일정에 장소 추가'} onClose={() => closeDialog(dialog.type)} />
                     {dialog.type === 'pickStop' ? (
                         <>
                             <button type="button" className="btn btn-text mx-5 mt-3" onClick={onBackToAddMode}>← 추가 방식 선택</button>

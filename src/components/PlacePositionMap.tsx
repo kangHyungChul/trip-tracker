@@ -11,7 +11,7 @@ export function PlacePositionMap({ position, bias, icon, onSelect }: {
     position: LatLng | null;
     bias?: LatLng | null;
     icon: { category: StopIcon; color?: string };
-    onSelect: (position: LatLng) => void;
+    onSelect: (position: LatLng | null, placeId: string | null) => void;
 }) {
     const { config, status } = useMaps();
     const id = useId();
@@ -23,11 +23,15 @@ export function PlacePositionMap({ position, bias, icon, onSelect }: {
     }
     return (
         <section aria-label="등록 위치 지도" className="overflow-hidden rounded-xl border border-line">
-            <p className="bg-bg px-3 py-2 text-sm text-muted">지도에서 등록할 위치를 눌러 핀을 놓으세요.</p>
+            <p className="bg-bg px-3 py-2 text-sm text-muted">장소 이름이나 아이콘을 누르면 장소 정보를 가져옵니다. 빈 지점을 누르면 좌표를 선택합니다.</p>
             <div className="h-48">
                 <GoogleMap id={id} mapId={config.mapId} defaultCenter={position ?? bias ?? DEFAULT_MAP_CENTER}
-                    defaultZoom={position || bias ? 15 : DEFAULT_MAP_ZOOM} {...BASE_MAP_OPTIONS} fullscreenControl={false} zoomControl
-                    onClick={event => { if (event.detail.latLng) onSelect(event.detail.latLng); }}>
+                    defaultZoom={position || bias ? 15 : DEFAULT_MAP_ZOOM} {...BASE_MAP_OPTIONS} fullscreenControl={false} zoomControl clickableIcons
+                    onClick={event => {
+                        const { latLng, placeId } = event.detail;
+                        if (placeId) event.stop();
+                        if (latLng || placeId) onSelect(latLng, placeId ?? null);
+                    }}>
                     <PositionCamera latitude={position?.lat} longitude={position?.lng} />
                     {position && <AdvancedMarker position={position} title="등록할 위치"><CatalogMapPin {...icon} active={false} /></AdvancedMarker>}
                 </GoogleMap>

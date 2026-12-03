@@ -1,27 +1,32 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { AdvancedMarker, APILoadingStatus, Map as GoogleMap, useMap } from '@vis.gl/react-google-maps';
 import { useMaps } from '../hooks/useMaps';
 import { BASE_MAP_OPTIONS, DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM } from '../lib/googleMaps';
-import { catalogPlaceMarker, type PlaceDraft } from '../lib/placeCatalog';
+import { catalogPlaceMarker, type CatalogPlace } from '../lib/placeCatalog';
 import { CatalogMapPin } from './CatalogMapPin';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { PlaceCategoryIcon } from './PlaceCategoryIcon';
 
-export function CatalogAdminMap({ places, selectedId, onSelect }: {
-    places: PlaceDraft[];
+type MapPlace = Pick<CatalogPlace, 'id' | 'name' | 'lat' | 'lng' | 'category' | 'icon' | 'icon_color'>;
+
+export function CatalogPlacesMap({ places, selectedId, onSelect, label, className }: {
+    places: MapPlace[];
     selectedId: string;
     onSelect: (id: string) => void;
+    label: string;
+    className: string;
 }) {
     const { config, status } = useMaps();
+    const id = useId();
     const [groupId, setGroupId] = useState<string>();
     if (status === APILoadingStatus.NOT_LOADED || status === APILoadingStatus.LOADING) {
-        return <LoadingSkeleton label="관리 지도 불러오는 중" shape="map" className="h-[42dvh] bg-bg p-3 lg:h-[min(70dvh,720px)]" />;
+        return <LoadingSkeleton label="지도 불러오는 중" shape="map" className={className + ' bg-bg p-3'} />;
     }
     if (status !== APILoadingStatus.LOADED) {
-        return <p className="border-b border-line bg-bg p-4 text-sm text-muted">지도 연결을 확인해 주세요. 장소 목록과 편집은 계속 사용할 수 있습니다.</p>;
+        return <p className="border-b border-line bg-bg p-4 text-sm text-muted">지도 연결을 확인해 주세요. 장소 목록은 계속 사용할 수 있습니다.</p>;
     }
     const selected = places.find(place => place.id === selectedId);
-    const groups = new Map<string, PlaceDraft[]>();
+    const groups = new Map<string, MapPlace[]>();
     for (const place of places) {
         if (place.lat === null || place.lng === null) continue;
         const key = place.lat + ',' + place.lng;
@@ -31,8 +36,8 @@ export function CatalogAdminMap({ places, selectedId, onSelect }: {
     }
     const openedGroup = groupId ? groups.get(groupId) : undefined;
     return (
-        <div className="relative h-[42dvh] lg:h-[min(70dvh,720px)]" aria-label="관리 장소 지도">
-            <GoogleMap id="catalog-admin-map" mapId={config.mapId} defaultCenter={DEFAULT_MAP_CENTER} defaultZoom={DEFAULT_MAP_ZOOM} {...BASE_MAP_OPTIONS} fullscreenControl={false}>
+        <div className={className + ' relative'} aria-label={label}>
+            <GoogleMap id={id} mapId={config.mapId} defaultCenter={DEFAULT_MAP_CENTER} defaultZoom={DEFAULT_MAP_ZOOM} {...BASE_MAP_OPTIONS} fullscreenControl={false}>
                 <CatalogMapCamera places={places} latitude={selected?.lat} longitude={selected?.lng} />
                 {[...groups].map(([key, group]) => {
                     const activePlace = group.find(place => place.id === selectedId);
@@ -67,7 +72,7 @@ export function CatalogAdminMap({ places, selectedId, onSelect }: {
 }
 
 function CatalogMapCamera({ places, latitude, longitude }: {
-    places: PlaceDraft[];
+    places: MapPlace[];
     latitude?: number | null;
     longitude?: number | null;
 }) {

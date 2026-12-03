@@ -12,9 +12,11 @@ interface ModalProps {
     children: ReactNode;
     /** 모달 제목 요소의 id (화면 낭독기용) */
     labelledBy?: string;
-    /** 모달 너비: 기본(최대 680px) / 작게(최대 420px, 확인창용) */
-    size?: 'default' | 'small';
+    /** 지도와 목록을 함께 보여줄 때는 wide를 사용합니다. */
+    size?: 'default' | 'small' | 'wide';
 }
+
+const modalWidths = { default: 'max-w-[680px]', small: 'max-w-[420px]', wide: 'max-w-[1000px]' };
 
 export function Modal({ open, onClose, onCancel, children, labelledBy, size = 'default' }: ModalProps) {
     const ref = useRef<HTMLDialogElement>(null);
@@ -52,7 +54,7 @@ export function Modal({ open, onClose, onCancel, children, labelledBy, size = 'd
             onClose={event => { if (open && !event.currentTarget.open) onClose(); }}
             onCancel={onCancel ? event => { event.preventDefault(); onCancel(); } : undefined}
             aria-labelledby={labelledBy}
-            className={`max-h-[90dvh] w-[calc(100%-28px)] ${size === 'small' ? 'max-w-[420px]' : 'max-w-[680px]'} rounded-[20px] border border-line bg-paper p-0 text-ink shadow-[0_24px_80px_#182c3830] backdrop:bg-[#182c3866] backdrop:backdrop-blur-[3px]`}
+            className={`max-h-[90dvh] w-[calc(100%-28px)] ${modalWidths[size]} rounded-[20px] border border-line bg-paper p-0 text-ink shadow-[0_24px_80px_#182c3830] backdrop:bg-[#182c3866] backdrop:backdrop-blur-[3px]`}
         >
             {/* 닫혀 있을 때는 내용을 렌더링하지 않아, 다시 열 때마다 폼 상태가 새로 초기화됩니다. */}
             {open && children}
