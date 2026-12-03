@@ -8,7 +8,6 @@ import { blankStop, clone } from '../lib/trip';
 import type { LatLng } from '../lib/placeLookup';
 import { Hint } from './common';
 import { Field, Row2 } from './FormFields';
-import { TimeInput } from './DateTimeInputs';
 import { Modal, ModalFooter, ModalHead } from './Modal';
 import { PlaceLocator } from './PlaceLocator';
 import { StopCreateForm } from './StopCreateForm';
@@ -29,6 +28,7 @@ interface StopEditDialogProps {
     currency: string;
     candidates: Candidate[];
     onClose: () => void;
+    onDelete?: (id: string) => void;
     /** 저장 요청. id 가 없으면 새 장소입니다. 검증에 성공하면 부모가 모달을 닫습니다. */
     onSave: (stop: Omit<Stop, 'id'> & { id?: string }) => void;
 }
@@ -68,7 +68,7 @@ export function StopEditDialog(props: StopEditDialogProps) {
     );
 }
 
-function EditForm({ stop, bias, currency, candidates, onClose, onSave }: StopEditDialogProps) {
+function EditForm({ stop, bias, currency, candidates, onClose, onDelete, onSave }: StopEditDialogProps) {
     // useState 초기화 함수: 처음 열렸을 때 한 번만 장소 데이터를 폼 상태로 복사합니다.
     const [draft, setDraft] = useState<Draft>(() => toDraft(stop));
     const [error, setError] = useState('');
@@ -151,7 +151,7 @@ function EditForm({ stop, bias, currency, candidates, onClose, onSave }: StopEdi
                     <textarea rows={2} value={draft.note} onChange={event => set('note', event.target.value)} />
                 </Field>
                 <details className="rounded-xl border border-line p-3">
-                    <summary className="cursor-pointer text-sm font-semibold">시간·교통 상세·비용 및 기타 설정</summary>
+                    <summary className="cursor-pointer text-sm font-semibold">교통 상세·비용 및 기타 설정</summary>
                     <div className="mt-4">
                         <Field label="구글지도 검색어 (우선 검색어)"><input {...text('query')} /></Field>
                         <Field label="현지어 검색어 (우선 검색 결과가 없을 때)"><input value={draft.localQuery ?? ''} onChange={event => set('localQuery', event.target.value)} /></Field>
@@ -172,18 +172,7 @@ function EditForm({ stop, bias, currency, candidates, onClose, onSave }: StopEdi
                             <p className="mt-1 text-[11px] text-muted">지도 핀과 이동 경로·길찾기는 선택한 도착 지점을 사용합니다. 장소의 원래 위치는 유지됩니다.</p>
                         </fieldset>
                         <PlaceIconPicker value={stopIconName(draft)} onChange={value => set('icon', value)} color={draft.iconColor} onColorChange={value => set('iconColor', value)} hint="아이콘과 방문 순서가 지도에 함께 표시됩니다." />
-                        <Row2>
-                            <Field label="시작 시각"><TimeInput value={draft.start} onChange={value => set('start', value)} /></Field>
-                            <Field label="종료 시각 (선택)"><TimeInput value={draft.end} onChange={value => set('end', value)} placeholder="없음" openTo={draft.start} /></Field>
-                        </Row2>
-                        <Row2>
-                            <Field label="시간 메모 (예: 예상, 선택)"><input maxLength={200} {...text('timeNote')} /></Field>
-                            <Field label="체류시간"><input {...text('duration')} /></Field>
-                        </Row2>
-                        <Row2>
-                            <Field label="종류"><input {...text('kind')} /></Field>
-
-                        </Row2>
+                        <Field label="종류"><input {...text('kind')} /></Field>
                         <details className="mb-4">
                             <summary className="mb-2 cursor-pointer text-sm font-semibold">이전 장소에서 오는 교통 정보</summary>
                             {Object.entries(transportFields).map(([key, label]) => {
@@ -241,6 +230,7 @@ function EditForm({ stop, bias, currency, candidates, onClose, onSave }: StopEdi
             </div>
             <ModalFooter>
                 {error && <p className="m-0 mr-auto self-center text-[11px] text-danger">{error}</p>}
+                {stop && onDelete && <button type="button" className="btn btn-danger mr-auto" onClick={() => onDelete(stop.id)}>일정 삭제</button>}
                 <button type="button" className="btn btn-outline" onClick={onClose}>취소</button>
                 <button type="submit" className="btn btn-primary">{stop ? '변경 내용 저장' : '일정 추가'}</button>
             </ModalFooter>

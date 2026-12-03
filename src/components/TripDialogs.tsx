@@ -1,12 +1,13 @@
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { BookOpen, MapPinPlus } from 'lucide-react';
+import { RegisteredPlacePicker } from './RegisteredPlacePicker';
+import type { CatalogPlace } from '../lib/placeCatalog';
 import { Modal, ModalHead } from './Modal';
 import { lazy, Suspense, type ComponentProps } from 'react';
 import type { Day, Stop, Trip } from '../types';
 import { addDays } from '../lib/datetime';
 import { CandidateEditDialog } from './CandidateEditDialog';
 import { CoordinateCorrection } from './CoordinateCorrection';
-import { LiveSchedule } from './LiveSchedule';
 import { StopDetailDialog } from './StopDetailDialog';
 import { TripInfoDialog } from './TripInfoDialog';
 import { TripStorageDialog } from './TripStorageDialog';
@@ -17,16 +18,18 @@ const CandidateScheduleDialog = lazy(() => import('./CandidateScheduleDialog').t
 export type TripDialog =
     | { type: 'detail' | 'scheduleCandidate'; id: string }
     | { type: 'editStop' | 'editDay' | 'editCandidate'; id: string | null }
-    | { type: 'info' | 'storage' | 'live' | 'correction' | 'addStop' };
+    | { type: 'info' | 'storage' | 'correction' | 'addStop' | 'pickStop' };
 
 interface Props extends Pick<ComponentProps<typeof TripStorageDialog>, 'getTrip' | 'replace' | 'saveStatus'> {
     dialog: TripDialog | null;
+    onPickRegistered: () => void;
+    onBackToAddMode: () => void;
+    onPickCandidate: (id: string) => void;
+    onAddRegistered: (place: CatalogPlace) => void;
     closeDialog: (type: TripDialog['type']) => void;
     trip: Trip;
     day: Day | null;
-    effectiveDays: Day[];
     visibleStops?: Stop[];
-    onVisit: ComponentProps<typeof LiveSchedule>['onVisit'];
     onApplyCoordinates: ComponentProps<typeof CoordinateCorrection>['onApply'];
     addCandidateToSchedule: ComponentProps<typeof CandidateScheduleDialog>['onSave'];
     openStopEdit: (id: string | null) => void;
@@ -39,8 +42,8 @@ interface Props extends Pick<ComponentProps<typeof TripStorageDialog>, 'getTrip'
     saveInfo: ComponentProps<typeof TripInfoDialog>['onSave'];
 }
 
-export function TripDialogs({ dialog, closeDialog, trip, day, effectiveDays, visibleStops,
-    onVisit, onApplyCoordinates, addCandidateToSchedule, openStopEdit, saveStop, deleteStop, saveDay, deleteDay,
+export function TripDialogs({ dialog, onPickRegistered, onBackToAddMode, onPickCandidate, onAddRegistered, closeDialog, trip, day, visibleStops,
+    onApplyCoordinates, addCandidateToSchedule, openStopEdit, saveStop, deleteStop, saveDay, deleteDay,
     saveCandidate, deleteCandidate, saveInfo, getTrip, replace, saveStatus }: Props) {
     const detailId = dialog?.type === 'detail' ? dialog.id : null;
     const editStopId = dialog?.type === 'editStop' ? dialog.id : undefined;
@@ -58,26 +61,31 @@ export function TripDialogs({ dialog, closeDialog, trip, day, effectiveDays, vis
     const editDay = editDayId ? trip.days.find(item => item.id === editDayId) ?? null : null;
     return (
         <>
-            {dialog?.type === 'addStop' && day && (
-                <Modal open onClose={() => closeDialog('addStop')} labelledBy="add-stop-title" size="small">
-                    <ModalHead id="add-stop-title" title="일정에 장소 추가" onClose={() => closeDialog('addStop')} />
+            {(dialog?.type === 'addStop' || dialog?.type === 'pickStop') && day && (
+                <Modal open onClose={() => closeDialog(dialog.type)} labelledBy="add-stop-title" size="small">
+                                        <ModalHead id="add-stop-title" title={dialog.type === 'pickStop' ? '등록된 장소 선택' : '일정에 장소 추가'} onClose={() => closeDialog(dialog.type)} />
+                    {dialog.type === 'pickStop' ? (
+                        <>
+                            <button type="button" className="btn btn-text mx-5 mt-3" onClick={onBackToAddMode}>← 추가 방식 선택</button>
+                            <RegisteredPlacePicker candidates={trip.candidates ?? []} onCatalog={onAddRegistered} onCandidate={onPickCandidate} />
+                        </>
+                    ) : (
                     <div className="grid gap-2 p-5">
-                        <a href={`#/places/${trip.id}?day=${encodeURIComponent(day.id)}`} className="flex items-start gap-3 rounded-xl border border-line p-3 no-underline hover:bg-bg">
+                        <button type="button" onClick={onPickRegistered} className="flex items-start gap-3 rounded-xl border border-line p-3 text-left hover:bg-bg">
                             <BookOpen className="mt-0.5 size-5 text-green" aria-hidden="true" />
                             <span><span className="block font-semibold">등록된 장소 선택</span><span className="text-sm text-muted">장소 목록에서 찾아 이 날짜에 추가</span></span>
-                        </a>
+                        </button>
                         <button type="button" className="flex items-start gap-3 rounded-xl border border-line p-3 text-left hover:bg-bg" onClick={() => openStopEdit(null)}>
                             <MapPinPlus className="mt-0.5 size-5 text-green" aria-hidden="true" />
                             <span><span className="block font-semibold">장소 직접 등록</span><span className="text-sm text-muted">지도 링크나 이름으로 찾아 이 여행에 추가</span></span>
                         </button>
-                    </div>
+                    </div>)}
                 </Modal>
             )}
-            {dialog?.type === 'live' && <LiveSchedule days={effectiveDays} timeZone={trip.timeZone} onClose={() => closeDialog('live')} onVisit={onVisit} />}
             {dialog?.type === 'correction' && <CoordinateCorrection trip={trip} onClose={() => closeDialog('correction')} onApply={onApplyCoordinates} />}
             <Suspense fallback={<LoadingSkeleton label="편집 화면 불러오는 중" count={2} className="fixed top-4 right-4 z-50 w-56 rounded-lg border border-line bg-paper p-2 shadow-card" />}>
                 {schedulingCandidate && <CandidateScheduleDialog key={schedulingCandidate.id} candidate={schedulingCandidate} days={trip.days} initialDayId={day?.id ?? ''} onClose={() => closeDialog('scheduleCandidate')} onSave={addCandidateToSchedule} />}
-                {editStopId !== undefined && <StopEditDialog open stop={editStop} hasPrevious={Boolean(day?.stops.length)} bias={bias} currency={trip.currency} candidates={trip.candidates ?? []} onClose={() => closeDialog('editStop')} onSave={saveStop} />}
+                {editStopId !== undefined && <StopEditDialog open stop={editStop} hasPrevious={Boolean(day?.stops.length)} bias={bias} currency={trip.currency} candidates={trip.candidates ?? []} onClose={() => closeDialog('editStop')} onDelete={deleteStop} onSave={saveStop} />}
                 {editDayId !== undefined && <DayEditDialog
                     open
                     day={editDay}

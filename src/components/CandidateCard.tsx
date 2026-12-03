@@ -5,7 +5,7 @@ import { gmaps } from '../lib/links';
 import { ExternalLink, Fact, SourceLink } from './common';
 import type { Candidate } from '../types';
 import { StopIcon } from './StopIcon';
-import { STOP_ICON_LABELS } from '../lib/stopIcons';
+import { placeCategoryLabel } from '../lib/placeCategories';
 import { DEFAULT_CANDIDATE_COLOR, iconMarkerStyle } from '../lib/iconColors';
 import { isInteractiveTarget } from '../lib/dom';
 
@@ -46,7 +46,7 @@ export function CandidateCard({ candidate, selected, onFocus, onEdit, onSchedule
                 </button>
                 <div className="min-w-0 flex-1">
                     <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted">
-                        <span className="rounded-md border border-line bg-bg px-1.5 py-px text-[10px]">{STOP_ICON_LABELS[candidate.category]}</span>
+                        <span className="rounded-md border border-line bg-bg px-1.5 py-px text-[10px]">{placeCategoryLabel(candidate.category)}</span>
                         {scheduled && <span className="font-semibold text-accent-strong">일정에 추가됨</span>}
                         {candidate.kind && <span>{candidate.kind}</span>}
                     </div>

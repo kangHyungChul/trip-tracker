@@ -34,13 +34,12 @@ export function scheduleCandidate(trip: Trip, input: ScheduleCandidateInput) {
     const candidate = next.candidates?.find(item => item.id === input.candidateId);
     const day = next.days.find(item => item.id === input.dayId);
     if (!candidate || !day) throw new Error('후보 또는 날짜가 변경되었습니다. 다시 선택해 주세요.');
-    if (isScheduledFrom(day.stops, candidate.id)) throw new Error('이 날짜의 일정에 이미 추가한 후보입니다.');
     const anchor = input.afterStopId ? day.stops.findIndex(stop => stop.id === input.afterStopId) : -1;
     if (input.afterStopId && anchor < 0) throw new Error('삽입 기준 장소가 삭제되었습니다. 위치를 다시 선택해 주세요.');
     const stop: Stop = {
         ...blankStop(), id: newId(), title: candidate.name, query: candidate.query, localQuery: candidate.localQuery,
         ...input.position, icon: candidate.category, iconColor: candidate.iconColor, kind: STOP_ICON_LABELS[candidate.category],
-        start: input.start, mode: input.mode, sourceCandidateId: candidate.id,
+        start: input.start, duration: '', mode: input.mode, sourceCandidateId: candidate.id,
         fee: candidate.budget, parking: candidate.parking, businessHours: candidate.businessHours,
         note: [candidate.kind, candidate.menu, candidate.hours].filter(Boolean).join('\n'), source: candidate.source,
     };

@@ -44,7 +44,7 @@ export function CatalogAdminMap({ places, selectedId, onSelect }: {
                             setGroupId(grouped ? key : undefined);
                             if (!grouped) onSelect(place.id);
                         }} zIndex={activePlace ? 1000 : undefined}>
-                        <CatalogMapPin category={place.category} active={Boolean(activePlace)} count={grouped ? group.length : undefined} />
+                        <CatalogMapPin category={place.icon ?? place.category} color={place.icon_color ?? undefined} active={Boolean(activePlace)} count={grouped ? group.length : undefined} />
                     </AdvancedMarker>;
                 })}
             </GoogleMap>

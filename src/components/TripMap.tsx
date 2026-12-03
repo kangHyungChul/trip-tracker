@@ -6,7 +6,6 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AdvancedMarker, APILoadingStatus, InfoWindow, Map, useMap } from '@vis.gl/react-google-maps';
 import { Layers, LocateFixed, Scan, Settings } from 'lucide-react';
-import { formatTime } from '../lib/datetime';
 import { gmaps } from '../lib/links';
 import { useMaps } from '../hooks/useMaps';
 import { useToast } from '../hooks/useToast';
@@ -420,10 +419,7 @@ function InfoContent({ item, onStopDetail, onCandidateEdit }: { item: MapItem; o
         const { stop } = item;
         return (
             <div className="map-info">
-                <p>
-                    {formatTime(stop.start, stop.end, stop.timeNote)}
-                    {stop.duration && ` · ${stop.duration}`}
-                </p>
+
                 {stop.arrival && <p>도착: {arrivalLabel(stop.arrival)}</p>}
                 <div className="map-info-actions">
                     <ExternalLink href={gmaps(stopDestination(stop), true, stop.mode)}>길찾기</ExternalLink>

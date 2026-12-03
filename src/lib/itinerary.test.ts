@@ -45,9 +45,11 @@ describe('여행 공통 후보', () => {
         const end = scheduleCandidate(trip, { ...input(trip), dayId: lastDay.id, afterStopId: lastDay.stops.at(-1)!.id });
         expect(end.trip.days[2].stops.at(-1)!.id).toBe(end.stop.id);
     });
-    it('같은 날짜 중복 추가와 삭제된 삽입 기준을 거부한다', () => {
+    it('같은 날짜에 재방문을 추가하고 삭제된 삽입 기준은 거부한다', () => {
         const first = scheduleCandidate(fresh(), input());
-        expect(() => scheduleCandidate(first.trip, input(first.trip))).toThrow('이미');
+        const repeated = scheduleCandidate(first.trip, input(first.trip));
+        expect(repeated.stop.id).not.toBe(first.stop.id);
+        expect(repeated.stop.sourceCandidateId).toBe(first.stop.sourceCandidateId);
         expect(() => scheduleCandidate(fresh(), { ...input(), afterStopId: 'deleted' })).toThrow('삭제');
         expect(() => scheduleCandidate(fresh(), { ...input(), dayId: 'deleted' })).toThrow('변경');
     });

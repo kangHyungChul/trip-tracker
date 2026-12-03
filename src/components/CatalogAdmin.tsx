@@ -3,13 +3,15 @@ import { Plus, Search } from 'lucide-react';
 import { Modal, ModalHead } from './Modal';
 import { getMemberClient } from '../lib/memberAuth';
 import type { PlaceDraft } from '../lib/placeCatalog';
-import { STOP_ICON_LABELS } from '../lib/stopIcons';
+import { isStopIcon } from '../lib/stopIcons';
+import { PLACE_CATEGORIES, categoryMatches, placeCategoryLabel } from '../lib/placeCategories';
 import { errorMessage } from '../lib/errors';
 import { catalogDraftsFromTrip } from '../lib/placeCatalog';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { PlaceCategoryIcon } from './PlaceCategoryIcon';
 import { CatalogAdminMap } from './CatalogAdminMap';
-import { PlaceRegistrationFields } from './PlaceRegistrationFields';
+import { CatalogPlaceFields } from './CatalogPlaceFields';
+import { categoryPlaceFields } from '../lib/catalogDetails';
 
 const blank = { name: '', local_name: '', aliases: '', category: 'sightseeing', lat: null, lng: null,
     address: '', description: '', hours: '', website: '', review_note: '' } satisfies Omit<PlaceDraft, 'id'>;
@@ -75,9 +77,19 @@ export function CatalogAdmin() {
                 setNotice('공개 목록에서 숨겼습니다.');
                 return;
             }
+            const category = value('category');
+            if (!isStopIcon(category)) throw new Error('카테고리를 선택해 주세요.');
+            const categoryDetails = Object.fromEntries(categoryPlaceFields(category).flatMap(([key]) => {
+                const detail = value('detail_' + key);
+                return detail ? [[key, detail]] : [];
+            }));
+            const icon = value('icon');
+            const iconColor = value('icon_color');
+            const custom = icon || iconColor || Object.keys(categoryDetails).length || draft?.icon !== undefined;
             const input = {
+                ...(custom ? { icon: isStopIcon(icon) ? icon : null, icon_color: iconColor || null, category_details: categoryDetails } : {}),
                 id: draft?.id ?? crypto.randomUUID(), name: value('name'), local_name: value('local_name'),
-                aliases: value('aliases'), category: value('category'), address: value('address'),
+                aliases: value('aliases'), category, address: value('address'),
                 lat: value('lat') ? Number(value('lat')) : null, lng: value('lng') ? Number(value('lng')) : null,
                 description: value('description'), hours: value('hours'), website: value('website'),
                 review_note: value('review_note'),
@@ -132,7 +144,7 @@ export function CatalogAdmin() {
     const query = filter.trim().toLocaleLowerCase('ko');
     const visibleDrafts = useMemo(() => drafts.filter(item => {
         const live = liveIds.has(item.id);
-        return (!category || item.category === category)
+        return categoryMatches(item.category, category)
             && (publication === 'all' || live === (publication === 'published'))
             && [item.name, item.local_name, item.aliases, item.address].some(value => value.toLocaleLowerCase('ko').includes(query));
     }), [drafts, liveIds, category, publication, query]);
@@ -203,7 +215,7 @@ export function CatalogAdmin() {
                             </label>
                             <select className={field} aria-label="목록 카테고리" value={category} onChange={event => setCategory(event.target.value)}>
                                 <option value="">전체 카테고리</option>
-                                {Object.entries(STOP_ICON_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                                {PLACE_CATEGORIES.map(group => <option key={group.key} value={group.key}>{group.label}</option>)}
                             </select>
                         </div>
                     </header>
@@ -215,10 +227,10 @@ export function CatalogAdmin() {
                                 <button type="button" aria-pressed={selection === item.id} disabled={busy}
                                     className={`flex w-full items-center gap-3 border-l-2 px-3 py-3 text-left hover:bg-bg ${selection === item.id ? 'border-green bg-light' : 'border-transparent'}`}
                                     onClick={() => selectDraft(item.id)}>
-                                    <PlaceCategoryIcon category={item.category} />
+                                    <PlaceCategoryIcon category={item.icon ?? item.category} color={item.icon_color ?? undefined} />
                                     <span className="min-w-0 flex-1">
                                         <span className="block truncate text-sm font-semibold">{item.name}</span>
-                                        <span className="block truncate text-xs text-muted">{STOP_ICON_LABELS[item.category]}{item.local_name && ' · ' + item.local_name}</span>
+                                        <span className="block truncate text-xs text-muted">{placeCategoryLabel(item.category)}{item.local_name && ' · ' + item.local_name}</span>
                                     </span>
                                     <PublicationStatus published={liveIds.has(item.id)} />
                                 </button>
@@ -245,7 +257,7 @@ export function CatalogAdmin() {
                                 </span>
                             </header>
                             <fieldset disabled={busy} className="grid gap-6 p-4 sm:p-5">
-                                <PlaceRegistrationFields initial={place} showAddress onLocated={() => setDirty(true)} />
+                                <CatalogPlaceFields place={place} onChange={() => setDirty(true)} />
                                 <details className="rounded-xl border border-line p-4">
                                     <summary className="cursor-pointer text-sm font-semibold">추가 정보</summary>
                                     <div className="mt-4 grid gap-3">

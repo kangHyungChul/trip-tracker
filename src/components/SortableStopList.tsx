@@ -7,7 +7,6 @@ import {
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { GripVertical } from 'lucide-react';
-import { formatTime } from '../lib/datetime';
 import type { Stop } from '../types';
 
 interface SortableStopListProps {
@@ -77,7 +76,6 @@ function SortableRow({ stop, number }: { stop: Stop; number: number }) {
             </button>
             <span className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full bg-light text-[11px] font-bold text-green">{number}</span>
             <div className="min-w-0 flex-1">
-                <div className="text-[10px] text-muted">{formatTime(stop.start, stop.end, stop.timeNote)}</div>
                 <div className="truncate text-[14px] font-[650]">{stop.title}</div>
             </div>
         </li>

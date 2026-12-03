@@ -19,6 +19,7 @@ import type { TripInfo } from '../components/TripInfoDialog';
 import { TripMap, type FocusRequest } from '../components/TripMap';
 import { TripDialogs, type TripDialog } from '../components/TripDialogs';
 import { shortDate } from '../lib/datetime';
+import { scheduleCatalogPlace, type CatalogPlace } from '../lib/placeCatalog';
 import { lastDayKey, readItem, writeItem } from '../lib/storage';
 import { formatDateRange } from '../lib/tripSummary';
 import { requestConflictPrompt } from '../lib/sync';
@@ -86,10 +87,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
 
     // ── 파생 값 ──
     const candidateMap = useMemo(() => new Map(trip.candidates?.map(place => [place.id, place])), [trip.candidates]);
-    const effectiveDays = useMemo(() => trip.days.map(item => ({
-        ...item, stops: item.stops.map(stop => effectiveStop(stop, candidateMap)),
-    })), [trip.days, candidateMap]);
-    const visibleStops = effectiveDays.find(item => item.id === day?.id)?.stops;
+    const visibleStops = useMemo(() => day?.stops.map(stop => effectiveStop(stop, candidateMap)), [day, candidateMap]);
     const editDay = editDayId ? trip.days.find(item => item.id === editDayId) ?? null : null;
     const dateRange = formatDateRange(trip);
     // 휴대폰 + 날짜가 있을 때만 ‘전체화면 지도 + 바텀시트’ 구성 (날짜가 없으면 안내 화면이라 일반 구성)
@@ -205,6 +203,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
         if (!(await confirm({ title: `'${title}'을(를) 일정에서 삭제할까요?`, message: '삭제한 장소는 되돌릴 수 없습니다.', confirmLabel: '삭제', danger: true }))) return;
         if (day) actions.deleteStop(day.id, id);
         closeDialog('detail');
+        closeDialog('editStop');
         if (selectedId === id) setSelectedId('');
     };
 
@@ -235,6 +234,22 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
         actions.deleteCandidate(id);
         closeDialog('editCandidate');
         if (selectedId === id) setSelectedId('');
+    };
+
+    const addRegisteredStop = (place: CatalogPlace) => {
+        if (!day) return;
+        try {
+            const result = scheduleCatalogPlace(getTrip(), place, day.id);
+            if (!commitValidated(result.trip)) return;
+            closeDialog('addStop');
+            closeDialog('pickStop');
+            setSelectedId(result.stop.id);
+            setSearch('');
+            setReorder(false);
+            toast('일정에 장소를 추가했습니다.');
+        } catch (error) {
+            toast(error instanceof Error ? error.message : '장소를 추가하지 못했습니다.');
+        }
     };
 
     const addCandidateToSchedule = (input: ScheduleCandidateInput) => {
@@ -371,28 +386,24 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
 
     const schedule = day && <ScheduleList day={day} stops={visibleStops ?? day.stops} candidateMap={candidateMap}
         search={search} selectedId={selectedId} timeZone={trip.timeZone} onFocus={focusItem} onToggleDone={toggleDone}
-        onDetail={openDetail} onEdit={openStopEdit} onChoose={(stopId, candidateId) => actions.chooseCandidate(day.id, stopId, candidateId)} />;
+        onDetail={openDetail} onEdit={openStopEdit} onDelete={deleteStop} onChoose={(stopId, candidateId) => actions.chooseCandidate(day.id, stopId, candidateId)} />;
 
     const listSection = day && <TripListSection stops={day.stops} candidateCount={trip.candidates?.length ?? 0}
         layout={phoneLayout ? 'phone' : desktopLayout ? 'desktop' : 'regular'} view={view} onViewChange={view => { setView(view); setReorder(false); }}
         search={search} onSearchChange={setSearch} reorder={reorder} toggleReorder={toggleReorder} reorderStops={reorderStops}
-        onLive={() => setDialog({ type: 'live' })} candidates={candidateList} schedule={schedule} />;
+        candidates={candidateList} schedule={schedule} />;
 
     /** 모달 모음 (두 구성 공통) */
-    const onVisit = (targetDay: Day, stop: Stop) => {
-        selectDay(targetDay.id);
-        setView('route');
-        openDetail(stop.id);
-    };
+
     const onApplyCoordinates = (changes: Parameters<typeof applyCoordinateChanges>[1]) => {
         const result = applyCoordinateChanges(getTrip(), changes);
         if (result.applied && !commitValidated(result.trip)) return;
         closeDialog('correction');
         toast(`${result.applied}개 좌표를 저장했습니다.${result.applied < changes.length ? ' 조회 후 수정된 위치는 다시 조회해 주세요.' : ''}`);
     };
-    const dialogs = <TripDialogs dialog={dialog} closeDialog={closeDialog} trip={trip} day={day}
-        effectiveDays={effectiveDays} visibleStops={visibleStops}
-        onVisit={onVisit} onApplyCoordinates={onApplyCoordinates} addCandidateToSchedule={addCandidateToSchedule}
+    const dialogs = <TripDialogs onPickRegistered={() => setDialog({ type: 'pickStop' })} onBackToAddMode={() => setDialog({ type: 'addStop' })} onPickCandidate={id => setDialog({ type: 'scheduleCandidate', id })} onAddRegistered={addRegisteredStop} dialog={dialog} closeDialog={closeDialog} trip={trip} day={day}
+        visibleStops={visibleStops}
+        onApplyCoordinates={onApplyCoordinates} addCandidateToSchedule={addCandidateToSchedule}
         openStopEdit={openStopEdit} saveStop={saveStop} deleteStop={deleteStop} saveDay={saveDay} deleteDay={deleteDay}
         saveCandidate={saveCandidate} deleteCandidate={deleteCandidate} saveInfo={saveInfo}
         getTrip={getTrip} replace={replace} saveStatus={saveStatus} />;

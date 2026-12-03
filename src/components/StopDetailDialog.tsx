@@ -1,7 +1,6 @@
 // 장소 상세 모달: 설명·비용·주차·출처와 편집/삭제 버튼.
 // (순서 변경은 목록의 "순서 편집" 모드에서 드래그로 합니다)
 
-import { formatTime } from '../lib/datetime';
 import { gmaps } from '../lib/links';
 import { ExternalLink, Fact, SourceLink } from './common';
 import { Modal, ModalHead } from './Modal';
@@ -30,14 +29,14 @@ export function StopDetailDialog({ stop, date, timeZone, checkedAt, onClose, onE
                 <>
                     <ModalHead
                         id="detail-title"
-                        subtitle={`${formatTime(stop.start, stop.end, stop.timeNote)} · ${stop.kind}`}
+                        subtitle={stop.kind}
                         title={stop.title}
                         onClose={onClose}
                     />
                     <div className="px-[25px] py-5 text-[13px] max-phone:p-[18px]">
                         <p className="whitespace-pre-wrap">{stop.note}</p>
                         <div className="my-[18px] grid gap-[7px]">
-                            <Fact label="체류">{stop.duration}</Fact>
+
                             <Fact label="비용">{stop.fee}</Fact>
                             <Fact label="주차">{stop.parking}</Fact>
                             <Fact label="검색">{stop.query}</Fact>

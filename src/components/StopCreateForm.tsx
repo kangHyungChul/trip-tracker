@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import type { Stop, TravelMode } from '../types';
 import type { LatLng } from '../lib/placeLookup';
-import { STOP_ICON_LABELS, isStopIcon } from '../lib/stopIcons';
+import { isStopIcon } from '../lib/stopIcons';
+import { placeCategoryLabel } from '../lib/placeCategories';
 import { blankStop } from '../lib/trip';
 import { ModalFooter, ModalHead } from './Modal';
 import { PlaceRegistrationFields } from './PlaceRegistrationFields';
@@ -29,7 +30,7 @@ export function StopCreateForm({ bias, hasPrevious, onClose, onSave }: {
         const address = value('address');
         const mode = value('mode') as TravelMode;
         onSave({ ...blankStop(), title: name, query: [name, address].filter(Boolean).join(' '), lat, lng,
-            icon: category, kind: STOP_ICON_LABELS[category], mode: hasPrevious ? mode : 'walking',
+            icon: category, kind: placeCategoryLabel(category), mode: hasPrevious ? mode : 'walking',
             duration: '', fee: '', parking: '', note: value('note') });
     }
 

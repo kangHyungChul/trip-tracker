@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { LatLng } from '../lib/placeLookup';
-import { STOP_ICON_LABELS } from '../lib/stopIcons';
+import { PLACE_CATEGORIES, placeCategoryGroup } from '../lib/placeCategories';
 import type { CandidateCategory } from '../types';
 import { PlaceLocator } from './PlaceLocator';
 
@@ -9,14 +9,16 @@ interface Props {
     bias?: LatLng | null;
     showAddress?: boolean;
     onLocated?: () => void;
+    onCategoryChange?: (category: CandidateCategory) => void;
 }
 
-export function PlaceRegistrationFields({ initial, bias, showAddress, onLocated }: Props) {
+export function PlaceRegistrationFields({ initial, bias, showAddress, onLocated, onCategoryChange }: Props) {
     const [name, setName] = useState(initial?.name ?? '');
     const [address, setAddress] = useState(initial?.address ?? '');
     const [lat, setLat] = useState(initial?.lat?.toString() ?? '');
     const [lng, setLng] = useState(initial?.lng?.toString() ?? '');
     const field = 'w-full min-w-0 rounded-lg border border-line bg-paper px-3 py-2 text-sm';
+    const originalGroup = initial && placeCategoryGroup(initial.category);
     const label = 'grid min-w-0 gap-1.5 text-sm font-medium';
 
     return (
@@ -34,8 +36,10 @@ export function PlaceRegistrationFields({ initial, bias, showAddress, onLocated 
                     <input className={field} name="name" value={name} onChange={event => setName(event.target.value)} maxLength={250} required />
                 </label>
                 <label className={label}>카테고리
-                    <select className={field} name="category" defaultValue={initial?.category ?? 'sightseeing'}>
-                        {Object.entries(STOP_ICON_LABELS).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+                    <select className={field} name="category" defaultValue={initial?.category ?? 'sightseeing'} onChange={event => onCategoryChange?.(event.target.value as CandidateCategory)}>
+                                                {PLACE_CATEGORIES.map(group => (
+                            <option key={group.key} value={initial && originalGroup?.key === group.key ? initial.category : group.key}>{group.label}</option>
+                        ))}
                     </select>
                 </label>
             </div>

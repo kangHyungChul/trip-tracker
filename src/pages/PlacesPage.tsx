@@ -9,11 +9,12 @@ import { Bookmark, ChevronRight, LocateFixed, MapPin, Search } from 'lucide-reac
 import { useMaps, useMapsReady } from '../hooks/useMaps';
 import { PHONE_QUERY, useMediaQuery } from '../hooks/useMediaQuery';
 import { errorMessage } from '../lib/errors';
+import { categoryPlaceFields } from '../lib/catalogDetails';
 import { BASE_MAP_OPTIONS, DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM, PLACE_MAP_ZOOM } from '../lib/googleMaps';
 import { gmaps, safeURL } from '../lib/links';
 import { getMemberClient, memberAuthConfigured } from '../lib/memberAuth';
 import { addCatalogPlaceToTrip, findCatalogPlaces, type CatalogPlace, type PlaceResult, type SearchArea } from '../lib/placeCatalog';
-import { STOP_ICON_LABELS } from '../lib/stopIcons';
+import { PLACE_CATEGORIES, placeCategoryLabel } from '../lib/placeCategories';
 import { readAllTrips } from '../lib/tripStore';
 import { lastDayKey, writeItem } from '../lib/storage';
 
@@ -119,19 +120,26 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
         await runSearch(false, Boolean(initialTripId && keyword.trim() && !fromMap));
     }
 
-    async function runSearch(nearby: boolean, catalogWide = false) {
+    function selectCategory(next: string) {
+        if (next === category) return;
+        setCategory(next);
+        void runSearch(false, false, next, nearbyArea);
+    }
+
+    async function runSearch(nearby: boolean, catalogWide = false, categoryFilter = category, gpsArea?: typeof nearbyArea) {
         const request = ++sequence.current;
         setLoading(true);
         setError('');
         setStatus('');
         try {
             let area: SearchArea | undefined = catalogWide ? undefined : (map.current?.getBounds()?.toJSON() ?? viewport);
+            if (gpsArea) area = { center_lat: gpsArea.lat, center_lng: gpsArea.lng, radius_m: gpsArea.radius };
             if (nearby) {
                 const point = await currentLocation();
                 if (request !== sequence.current) return;
                 area = { center_lat: point.lat, center_lng: point.lng, radius_m: radius };
             }
-            const results = await findCatalogPlaces(keyword, category, area);
+            const results = await findCatalogPlaces(keyword, categoryFilter, area);
             if (request !== sequence.current) return;
             setPlaces(results);
             if (catalogWide && map.current) {
@@ -153,7 +161,10 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
             setNearbyArea(area && 'center_lat' in area
                 ? { lat: area.center_lat, lng: area.center_lng, radius: area.radius_m }
                 : undefined);
-            if (nearby) setStatus('내 위치에서 반경 ' + (radius === 1000 ? '1km' : radius + 'm') + ' · 직선거리');
+            if (area && 'radius_m' in area) {
+                const distance = area.radius_m;
+                setStatus('내 위치에서 반경 ' + (distance === 1000 ? '1km' : distance + 'm') + ' · 직선거리');
+            }
         } catch (problem) {
             if (request === sequence.current) setError(errorMessage(problem, '장소를 검색하지 못했습니다.'));
         } finally {
@@ -211,15 +222,12 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                 <h1 className="mb-4 text-xl font-semibold">장소 탐색</h1>
                 {!memberAuthConfigured && <p role="alert">장소 데이터 연결 설정이 필요합니다.</p>}
                 <div className="mb-4 grid gap-3 rounded-xl border border-line bg-paper p-3 sm:p-4 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center">
-                    <form id="place-search" onSubmit={search} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(9rem,12rem)_auto]">
-                        <label className="relative col-span-2 min-w-0 sm:col-span-1">
+                    <form id="place-search" onSubmit={search} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+                        <label className="relative min-w-0">
                             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
                             <input className={field + ' pl-9'} aria-label="장소 검색" placeholder={initialTripId ? '등록된 장소 이름 검색' : '장소 이름·현지어·주소'} value={keyword} onChange={event => setKeyword(event.target.value)} />
                         </label>
-                        <select className={field} aria-label="카테고리" value={category} onChange={event => setCategory(event.target.value)}>
-                            <option value="">전체 카테고리</option>
-                            {Object.entries(STOP_ICON_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                        </select>
+
                         <button className="btn btn-outline shrink-0" disabled={!memberAuthConfigured || loading}>검색</button>
                     </form>
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 xl:border-t-0 xl:border-l xl:pt-0 xl:pl-4">
@@ -233,6 +241,14 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                             <LocateFixed className="size-4" aria-hidden="true" />내 주변 검색
                         </button>
                     </div>
+                </div>
+                <div role="group" aria-label="장소 카테고리" className="mb-4 flex flex-wrap gap-1.5">
+                    {[{ key: '', label: '전체' }, ...PLACE_CATEGORIES].map(group => (
+                        <button key={group.key} type="button" aria-pressed={category === group.key}
+                            disabled={!memberAuthConfigured || !initialized}
+                            className={`rounded-full border px-3 py-1.5 text-sm font-medium ${category === group.key ? 'border-green bg-light text-accent-ink' : 'border-line bg-paper text-muted hover:text-ink'}`}
+                            onClick={() => selectCategory(group.key)}>{group.label}</button>
+                    ))}
                 </div>
                 {error && <p role="alert" className="mb-3 rounded-lg border border-danger/20 bg-paper p-3 text-sm text-danger">{error}</p>}
 
@@ -256,7 +272,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                                     return (
                                         <AdvancedMarker key={place.id} position={{ lat: place.lat, lng: place.lng }} title={place.name}
                                             zIndex={active ? 1000 : undefined} onClick={() => openDetails(place)}>
-                                            <CatalogMapPin category={place.category} active={active} />
+                                            <CatalogMapPin category={place.icon ?? place.category} color={place.icon_color ?? undefined} active={active} />
                                         </AdvancedMarker>
                                     );
                                 })}
@@ -286,10 +302,10 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                                 <button type="button" aria-pressed={activePlaceId === place.id}
                                     className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-3 py-3 text-left hover:bg-bg"
                                     onClick={() => ready ? setActivePlaceId(place.id) : openDetails(place)}>
-                                    <PlaceCategoryIcon category={place.category} />
+                                    <PlaceCategoryIcon category={place.icon ?? place.category} color={place.icon_color ?? undefined} />
                                     <span className="min-w-0">
                                         <span className="block break-words font-semibold">{place.name}</span>
-                                        <span className="block text-sm text-muted">{STOP_ICON_LABELS[place.category]}{distance_m !== null && ' · ' + Math.round(distance_m) + 'm'}{saved.includes(place.id) && authenticated && ' · 저장됨'}</span>
+                                        <span className="block text-sm text-muted">{placeCategoryLabel(place.category)}{distance_m !== null && ' · ' + Math.round(distance_m) + 'm'}{saved.includes(place.id) && authenticated && ' · 저장됨'}</span>
                                     </span>
                                 </button>
                                 {ready && (
@@ -315,13 +331,14 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                 {selected && <>
                     <ModalHead id="catalog-place-title" title={selected.name}
                         onClose={() => setSelected(undefined)}
-                        subtitle={<span className="flex items-center gap-2"><PlaceCategoryIcon category={selected.category} />{STOP_ICON_LABELS[selected.category]}{selected.local_name && ' · ' + selected.local_name}</span>} />
+                        subtitle={<span className="flex items-center gap-2"><PlaceCategoryIcon category={selected.icon ?? selected.category} color={selected.icon_color ?? undefined} />{placeCategoryLabel(selected.category)}{selected.local_name && ' · ' + selected.local_name}</span>} />
                     <div className="grid gap-5 p-5 sm:p-6">
                         <dl className="grid gap-4 text-sm">
                             {([
                                 ['소개', selected.description],
                                 ['주소', selected.address],
                                 ['영업 정보', selected.hours],
+                                ...categoryPlaceFields(selected.category).map(([key, label]) => [label, selected.category_details?.[key]] as const),
                             ] as const).filter(([, value]) => value).map(([label, value]) => (
                                 <div key={label}>
                                     <dt className="mb-1 font-semibold">{label}</dt>

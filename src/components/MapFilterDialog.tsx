@@ -1,4 +1,5 @@
-import { STOP_ICON_LABELS, type StopIcon } from '../lib/stopIcons';
+import type { StopIcon } from '../lib/stopIcons';
+import { PLACE_CATEGORIES } from '../lib/placeCategories';
 import { Modal, ModalHead } from './Modal';
 
 interface Props {
@@ -19,8 +20,15 @@ export function MapFilterDialog({ open, onClose, categories, showCandidates, onS
                 <label className="flex items-center gap-2"><input type="checkbox" checked={showCandidates} onChange={event => onShowCandidatesChange(event.target.checked)} />장소 후보 표시</label>
                 <button type="button" className="btn btn-mini" onClick={onReset}>전체 선택</button>
                 <div className="grid grid-cols-2 gap-2">
-                    {categories.map(category => <label key={category} className="flex items-center gap-2 text-sm">
-                        <input type="checkbox" checked={!hiddenCategories.has(category)} onChange={event => onToggleCategory(category, event.target.checked)} />{STOP_ICON_LABELS[category]}</label>)}
+                    {PLACE_CATEGORIES.map(group => {
+                        const present = categories.filter(category => group.categories.includes(category));
+                        if (!present.length) return null;
+                        return <label key={group.key} className="flex items-center gap-2 text-sm">
+                            <input type="checkbox" checked={present.some(category => !hiddenCategories.has(category))}
+                                onChange={event => present.forEach(category => onToggleCategory(category, event.currentTarget.checked))} />
+                            {group.label}
+                        </label>;
+                    })}
                 </div>
             </div>
         </Modal>

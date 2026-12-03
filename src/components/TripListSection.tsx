@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ArrowUpDown, Check, Clock, Search } from 'lucide-react';
+import { ArrowUpDown, Check, Search } from 'lucide-react';
 import type { Stop } from '../types';
 import { SortableStopList } from './SortableStopList';
 
@@ -16,11 +16,10 @@ interface Props {
     reorder: boolean;
     toggleReorder: () => void;
     reorderStops: (stops: Stop[]) => void;
-    onLive: () => void;
     candidates: ReactNode;
     schedule: ReactNode;
 }
-export function TripListSection({ stops, candidateCount, layout, view, onViewChange, search, onSearchChange, reorder, toggleReorder, reorderStops, onLive, candidates, schedule }: Props) {
+export function TripListSection({ stops, candidateCount, layout, view, onViewChange, search, onSearchChange, reorder, toggleReorder, reorderStops, candidates, schedule }: Props) {
     return (
         <section className="min-w-0">
             {/* 탭 줄 고정 위치: 휴대폰은 바텀시트 목록 맨 위(top-0), 좁은 화면은 상단 바·날짜 탭 아래 */}
@@ -64,7 +63,6 @@ export function TripListSection({ stops, candidateCount, layout, view, onViewCha
                             />
                         </label>
                     )}
-                    {view === 'route' && <button type="button" className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-[10px] border border-[#b9d7d9] bg-light px-2 text-xs font-semibold whitespace-nowrap text-accent-ink hover:bg-accent-hover" onClick={onLive}><Clock className="icon" />지금 일정</button>}
                     {view === 'route' && (
                         <button
                             type="button"

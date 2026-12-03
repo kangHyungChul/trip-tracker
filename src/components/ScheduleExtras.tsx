@@ -29,7 +29,7 @@ export function VehicleLeg({ origin, destination }: { origin: Stop; destination:
 }
 
 export function HoursSummary({ stop, date, compact = false }: { stop: Stop; date: string; compact?: boolean }) {
-    const status = businessStatus(stop.businessHours, date, stop.start, stop.end);
+    const status = businessStatus(stop.businessHours, date, '', '');
     const warning = /휴무|마감 후|마감 임박|방문 중 마감|개점 전/.test(status);
     if (compact && status.includes('미확인')) return null;
     return <p className={`text-xs ${compact ? '' : 'mt-2'} ${warning ? 'font-semibold text-danger' : 'text-muted'}`}>

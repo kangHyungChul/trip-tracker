@@ -5,7 +5,7 @@ import { ScheduleExtras, VehicleLeg } from './ScheduleExtras';
 import { EmptyList } from './common';
 import { StopCard } from './StopCard';
 
-interface Props extends Pick<ComponentProps<typeof StopCard>, 'onFocus' | 'onToggleDone' | 'onDetail' | 'onEdit'> {
+interface Props extends Pick<ComponentProps<typeof StopCard>, 'onFocus' | 'onToggleDone' | 'onDetail' | 'onEdit' | 'onDelete'> {
     day: Day;
     stops: Stop[];
     candidateMap: ReadonlyMap<string, Candidate>;
