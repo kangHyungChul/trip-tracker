@@ -53,7 +53,7 @@ export function CandidateScheduleDialog({ candidate, days, initialDayId, onClose
                     <select value={mode} onChange={event => setMode(event.target.value as TravelMode)}><option value="driving">자동차</option><option value="walking">도보</option><option value="transit">대중교통</option></select>
                 </label>
                 {!position && <PlaceLocator lat={null} lng={null} query={candidate.query} localQuery={candidate.localQuery} onFound={setPosition} label="후보의 지도 위치 지정" />}
-                <p className="text-[11px] text-muted">후보는 보관함에 유지됩니다. 일정에 추가한 뒤 시간·도착 지점·비용은 일정 편집에서 조정할 수 있습니다.</p>
+                <p className="text-[12px] text-muted">후보는 보관함에 유지됩니다. 일정에 추가한 뒤 시간·도착 지점·비용은 일정 편집에서 조정할 수 있습니다.</p>
                 {(error || alreadyAdded) && <p role="alert" className="mt-2 text-[12px] text-danger">{error || '선택한 날짜에 이미 추가되어 있습니다.'}</p>}
             </div>
             <ModalFooter><button type="button" className="btn btn-outline" onClick={onClose}>취소</button><button type="submit" className="btn btn-primary" disabled={!day || alreadyAdded}>일정에 추가</button></ModalFooter>

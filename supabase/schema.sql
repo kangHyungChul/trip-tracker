@@ -7,5 +7,7 @@
 --    - 20261031000000_init_travel_plans.sql : (예전) 로그인 사용자별 travel_plans 테이블
 --    - 20261031010000_shared_trips.sql      : 공용 trips 테이블 + save_trip / delete_trip / restore_trip 함수
 --    - 20261201060024_versioned_trip_writes.sql : 구버전 탭의 쓰기 보호
+--    - 20261203014247_member_access.sql : 회원 레벨과 접근 정책
+--    - 20261203014305_place_catalog.sql : 장소 초안, 공개 카탈로그, 지도 검색, 회원별 저장 목록
 --    이미 적용한 SQL은 다시 실행하지 마세요. 이전 파일을 재실행하면 현재 쓰기 보호가 해제될 수 있습니다.
 --    SQL Editor 실행은 CLI 적용 이력에 남지 않습니다. 운영 DB 변경에는 위 CLI 방식을 사용하세요.

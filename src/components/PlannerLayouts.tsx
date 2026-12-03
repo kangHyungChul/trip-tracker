@@ -99,7 +99,7 @@ export function RegularPlannerLayout({ header, intro, dayTabs, empty, heading, m
                 )}
             </main>
 
-            <footer className="mx-[5%] mt-10 mb-5 border-t border-line pt-5 text-[10px] text-muted max-phone:text-[9px] print:hidden">
+            <footer className="mx-[5%] mt-10 mb-5 border-t border-line pt-5 text-[11px] text-muted max-phone:text-[11px] print:hidden">
                 TRIP TRACKER
             </footer>
 

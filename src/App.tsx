@@ -2,7 +2,7 @@
 // 설정 모달과 동기화 관리(SyncCoordinator)는 두 화면이 함께 씁니다.
 
 import { errorMessage } from './lib/errors';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { AppHeader } from './components/AppHeader';
 import { SettingsDialog } from './components/SettingsDialog';
 import { SyncCoordinator } from './components/SyncCoordinator';
@@ -13,11 +13,20 @@ import { readTrip, type StoredTrip } from './lib/tripStore';
 import { useHashRoute } from './hooks/useHashRoute';
 import { HomePage } from './pages/HomePage';
 import { TripPage } from './pages/TripPage';
+import { MemberPage } from './pages/MemberPage';
+
+const PlacesPage = lazy(() => import('./pages/PlacesPage').then(module => ({ default: module.PlacesPage })));
 
 export default function App() {
     const route = useHashRoute();
     const [settingsOpen, setSettingsOpen] = useState(false);
     const openSettings = () => setSettingsOpen(true);
+
+    if (route.page === 'places') return <Suspense fallback={<p role="status">장소 화면을 여는 중…</p>}><PlacesPage key={`${route.tripId}/${route.dayId}`} initialTripId={route.tripId} initialDayId={route.dayId} /></Suspense>;
+
+    if (route.page === 'account' || route.page === 'admin') {
+        return <MemberPage key={route.page} admin={route.page === 'admin'} />;
+    }
 
     return (
         <>

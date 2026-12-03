@@ -45,17 +45,17 @@ export function CandidateCard({ candidate, selected, onFocus, onEdit, onSchedule
                     <StopIcon name={candidate.category} className="size-4" />
                 </button>
                 <div className="min-w-0 flex-1">
-                    <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted">
-                        <span className="rounded-md border border-line bg-bg px-1.5 py-px text-[10px]">{STOP_ICON_LABELS[candidate.category]}</span>
+                    <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-muted">
+                        <span className="rounded-full bg-bg px-2 py-px text-[11px]">{STOP_ICON_LABELS[candidate.category]}</span>
                         {scheduled && <span className="font-semibold text-accent-strong">일정에 추가됨</span>}
                         {candidate.kind && <span>{candidate.kind}</span>}
                     </div>
-                    <h3 className="m-0 text-[17px] leading-snug font-semibold tracking-[-0.3px]">{candidate.name}</h3>
+                    <h3 className="m-0 text-[16px] leading-snug font-semibold tracking-[-0.3px]">{candidate.name}</h3>
                 </div>
             </div>
             <div className="planner-card-content">
                 {candidate.menu && <p className="mt-2 text-[13px] leading-relaxed whitespace-pre-wrap text-muted">{candidate.menu}</p>}
-                {(candidate.budget || candidate.hours || candidate.parking) && <div className="mt-2 grid gap-0.5 rounded-lg bg-bg px-2.5 py-1.5 text-xs">
+                {(candidate.budget || candidate.hours || candidate.parking) && <div className="mt-2.5 grid gap-1 rounded-lg bg-bg px-3 py-2 text-xs">
                     {candidate.budget && <Fact label="비용">{candidate.budget}</Fact>}
                     {candidate.hours && <Fact label="영업">{candidate.hours}</Fact>}
                     {candidate.parking && <Fact label="주차">{candidate.parking}</Fact>}
@@ -63,12 +63,12 @@ export function CandidateCard({ candidate, selected, onFocus, onEdit, onSchedule
                 {!located && <p className="mt-2 flex items-center gap-1.5 text-xs text-muted">
                     <MapPinOff aria-hidden="true" className="size-3.5 shrink-0" />위치 미등록 · 편집에서 지정
                 </p>}
-                <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-2 text-xs print:hidden">
+                <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs print:hidden">
                     <button type="button" className="navlink inline-flex min-h-8 items-center gap-1" onClick={() => onSchedule(candidate.id)}><Plus className="icon" />일정에 추가</button>
                     <ExternalLink href={gmaps(candidate.query, true)} className="inline-flex min-h-8 items-center rounded-lg border border-line bg-paper px-2.5 font-semibold text-ink hover:bg-bg">길찾기</ExternalLink>
                     <button type="button" onClick={() => onEdit(candidate.id)} className="ml-auto min-h-8 rounded-lg px-2 font-medium text-muted hover:bg-bg">편집</button>
                 </div>
-                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted print:hidden">
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted print:hidden">
                     <ExternalLink href={gmaps(candidate.query, true, 'walking')}>도보</ExternalLink>
                     {candidate.localQuery && <ExternalLink href={gmaps(candidate.localQuery)}>현지어 검색</ExternalLink>}
                     <SourceLink url={candidate.source} label="정보 원문" />

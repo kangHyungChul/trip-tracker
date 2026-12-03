@@ -120,6 +120,7 @@ export function HomePage({ onOpenSettings }: HomePageProps) {
     return (
         <>
             <AppHeader>
+                <a href="#/account" className={headerButton}>내 계정</a>
                 <button type="button" className={headerButton} onClick={() => setStorageOpen(true)}><Cloud className="size-5 shrink-0" />저장·백업</button>
                 <button type="button" className={headerIconButton} onClick={onOpenSettings} aria-label="설정" title="설정"><Settings className="size-5 shrink-0" /></button>
             </AppHeader>
@@ -127,10 +128,11 @@ export function HomePage({ onOpenSettings }: HomePageProps) {
             <main className="mx-auto max-w-[1240px] px-8 pb-12 max-phone:px-4">
                 <section className="flex flex-wrap items-end justify-between gap-5 pt-12 pb-9 max-phone:pt-8">
                     <div className="min-w-0">
+                        <a href="#/places" className="btn btn-outline mb-4">장소 탐색</a>
                         <h1 className="m-0 text-[clamp(28px,3vw,40px)] leading-[1.3] font-semibold tracking-[-1.5px]">나의 여행<span className="ml-3 align-middle text-[16px] font-normal tracking-normal text-muted">{entries.length}</span></h1>
                         <p className="mt-3 max-w-[36em] text-[14px] text-muted">가보고 싶은 장소를 모으고, 하루의 동선을 계획해 보세요.</p>
                         {/* 클라우드 동기화 상태 한 줄 */}
-                        <p role="status" className="mt-1 text-[11px] text-muted">
+                        <p role="status" className="mt-1 text-[12px] text-muted">
                             {!cloud
                                 ? '여행은 이 기기에 저장됩니다.'
                                 : cloudSync.state === 'syncing'
@@ -172,7 +174,7 @@ export function HomePage({ onOpenSettings }: HomePageProps) {
                 )}
             </main>
 
-            <footer className="mx-[5%] mt-4 mb-5 border-t border-line pt-5 text-[10px] text-muted print:hidden">
+            <footer className="mx-[5%] mt-4 mb-5 border-t border-line pt-5 text-[11px] text-muted print:hidden">
                 TRIP TRACKER
             </footer>
 
@@ -209,8 +211,8 @@ function TripCard({ entry, onDelete }: { entry: StoredTrip; onDelete: (id: strin
         <article className="journey-card group relative h-full transition-colors">
             {/* 카드 전체를 여행 화면 링크로 (삭제 버튼은 링크 위에 따로 배치) */}
             <a href={`#/trip/${trip.id}`} className="flex h-full min-w-0 flex-col px-6 pt-6 pb-4 no-underline">
-                <p className="mb-3 pr-6 text-[12px] text-muted">{range || '날짜 미정'}</p>
-                <h2 className="m-0 pr-4 text-[23px] leading-[1.4] font-semibold tracking-[-0.7px] wrap-anywhere">{trip.title}</h2>
+                <p className="mb-3 pr-6 text-[13px] font-semibold tabular-nums text-accent-strong">{range || '날짜 미정'}</p>
+                <h2 className="m-0 pr-4 text-[22px] leading-[1.4] font-semibold tracking-[-0.7px] wrap-anywhere">{trip.title}</h2>
                 {trip.companion && <p className="mt-1 text-[12px] text-muted">{trip.companion}</p>}
                 {trip.tagline && <p className="mt-3 mb-0 line-clamp-2 text-[13px] text-muted">{trip.tagline}</p>}
                 <div className="mt-auto pt-6">
@@ -219,7 +221,7 @@ function TripCard({ entry, onDelete }: { entry: StoredTrip; onDelete: (id: strin
                         <span className="flex items-center gap-1.5"><MapPin className="size-3.5" />일정 {counts.stops}</span>
                         <span className="flex items-center gap-1.5"><Bookmark className="size-3.5" />후보 {counts.candidates}</span>
                     </div>
-                    {trip.updatedAt && <small className="mt-3 block text-[11px] text-muted">{new Date(trip.updatedAt).toLocaleDateString('ko-KR')} 수정</small>}
+                    {trip.updatedAt && <small className="mt-3 block text-[12px] text-muted">{new Date(trip.updatedAt).toLocaleDateString('ko-KR')} 수정</small>}
                 </div>
             </a>
             <button

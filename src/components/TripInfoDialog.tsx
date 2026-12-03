@@ -131,13 +131,13 @@ function InfoForm({ info, onClose, onSave }: TripInfoDialogProps) {
                                 }}
                             />
                             {/* 올바른 코드를 입력하면 통화 이름·기호를 미리 보여줍니다. */}
-                            <small className={`mt-1 block text-[11px] ${currency && !currencyValid ? 'text-danger' : 'text-muted'}`}>
+                            <small className={`mt-1 block text-[12px] ${currency && !currencyValid ? 'text-danger' : 'text-muted'}`}>
                                 {currencyValid ? `${currencyName(currency)} (${currencySymbol(currency)})` : currency.length === 3 ? '알 수 없는 통화 코드입니다.' : 'ISO 4217 통화 코드'}
                             </small>
                         </label>
                     )}
                 </div>
-                <p className="-mt-1 mb-3 text-[11px] text-muted">통화를 바꿔도 입력해 둔 금액 숫자는 그대로이며 환율 환산은 하지 않습니다.</p>
+                <p className="-mt-1 mb-3 text-[12px] text-muted">통화를 바꿔도 입력해 둔 금액 숫자는 그대로이며 환율 환산은 하지 않습니다.</p>
                 <label className="field">
                     여행지 시간대
                     <input maxLength={100} placeholder="Asia/Tokyo (비우면 기기 시간대)" value={draft.timeZone ?? ''} onChange={event => setDraft(previous => ({ ...previous, timeZone: event.target.value }))} />

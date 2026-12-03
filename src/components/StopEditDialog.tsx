@@ -154,7 +154,7 @@ function EditForm({ stop, bias, currency, candidates, onClose, onSave }: StopEdi
                             <Row2><Field label="도착 위도"><input type="number" step="any" min="-90" max="90" value={arrivalLat} onChange={event => setArrivalLat(event.target.value)} /></Field><Field label="도착 경도"><input type="number" step="any" min="-180" max="180" value={arrivalLng} onChange={event => setArrivalLng(event.target.value)} /></Field></Row2>
                         </details>
                     </>}
-                    <p className="mt-1 text-[11px] text-muted">지도 핀과 이동 경로·길찾기는 선택한 도착 지점을 사용합니다. 장소의 원래 위치는 유지됩니다.</p>
+                    <p className="mt-1 text-[12px] text-muted">지도 핀과 이동 경로·길찾기는 선택한 도착 지점을 사용합니다. 장소의 원래 위치는 유지됩니다.</p>
                 </fieldset>
                 <PlaceIconPicker value={stopIconName(draft)} onChange={value => set('icon', value)} color={draft.iconColor} onColorChange={value => set('iconColor', value)} hint="아이콘과 방문 순서가 지도에 함께 표시됩니다." />
                 <Row2>
@@ -231,7 +231,7 @@ function EditForm({ stop, bias, currency, candidates, onClose, onSave }: StopEdi
                 </details>
             </div>
             <ModalFooter>
-                {error && <p className="m-0 mr-auto self-center text-[11px] text-danger">{error}</p>}
+                {error && <p className="m-0 mr-auto self-center text-[12px] text-danger">{error}</p>}
                 <button type="button" className="btn btn-outline" onClick={onClose}>취소</button>
                 <button type="submit" className="btn btn-primary">{stop ? '변경 내용 저장' : '일정 추가'}</button>
             </ModalFooter>

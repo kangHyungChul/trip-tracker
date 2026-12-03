@@ -72,7 +72,7 @@ export function TripMap(props: TripMapProps) {
                 <>
                     {(props.variant ?? 'card') === 'card' && (
                         <div className="px-4 py-[13px] max-phone:p-[11px]">
-                            <strong className="text-[12px] max-phone:text-[11px]">오늘의 이동 포인트</strong>
+                            <strong className="text-[12px]">오늘의 이동 포인트</strong>
                         </div>
                     )}
                     <MapPlaceholder status={status} onOpenSettings={props.onOpenSettings} fill={props.variant === 'fill' || props.variant === 'panel'} />
@@ -267,7 +267,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
         <>
             {!fill && !desktop && (
                 <div className="flex items-center justify-between px-4 py-[13px] max-phone:p-[11px]">
-                    <strong className="text-[12px] max-phone:text-[11px]">오늘의 이동 포인트</strong>
+                    <strong className="text-[12px]">오늘의 이동 포인트</strong>
                 </div>
             )}
             {/* scroll-mt: 좁은 화면에서 위에 고정된 날짜 탭(약 85px)에 지도가 가려지지 않도록 스크롤 위치를 띄웁니다. */}
@@ -365,7 +365,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
                 setOpen={setRoutePanelOpen} routeColor={routeColor} setRouteColor={setRouteColor} route={route} />
             {/* 범례: fill 모드는 바텀시트에 가려지므로 생략 */}
             {!fill && !desktop && (
-                <div className="px-3.5 py-2.5 text-[10px] leading-[1.6] text-muted max-phone:text-[9px]">
+                <div className="px-3.5 py-2.5 text-[11px] leading-[1.6] text-muted max-phone:text-[11px]">
                     숫자는 방문 순서 · 같은 위치는 하나의 핀 · 핀 안의 아이콘은 장소 종류 · <StopIcon name="restaurant" className="icon" /> 식당 후보 · <StopIcon name="cafe" className="icon" /> 카페 후보 · 실제 경로는 버튼을 눌러 표시합니다.
                     {hiddenCandidates > 0 && ` 위치 없는 후보 ${hiddenCandidates}곳은 지도에 표시되지 않습니다.`}
                 </div>

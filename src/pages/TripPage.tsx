@@ -289,12 +289,12 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
         <AppHeader>
             {syncState === 'conflict' ? (
                 // 충돌을 '나중에'로 미뤘다면 여기를 눌러 선택창을 다시 엽니다.
-                <button type="button" role="status" className="text-[11px] font-semibold text-danger underline max-tab:text-[10px]" onClick={() => requestConflictPrompt(trip.id)}>
+                <button type="button" role="status" className="text-[12px] font-semibold text-danger underline max-tab:text-[11px]" onClick={() => requestConflictPrompt(trip.id)}>
                     {saveStatus}
                 </button>
             ) : (
                 // 실패 사유는 마우스를 올리면 보이게 합니다. (휴대폰에서는 공간이 좁아 숨김)
-                <span role="status" title={syncMessage || undefined} className={`text-[11px] max-tab:text-[10px] max-phone:hidden ${syncState === 'error' ? 'text-danger' : 'text-muted'}`}>
+                <span role="status" title={syncMessage || undefined} className={`text-[12px] max-tab:text-[11px] max-phone:hidden ${syncState === 'error' ? 'text-danger' : 'text-muted'}`}>
                     {saveStatus}
                     {/* 클라우드 저장 완료면 초록 체크 SVG 아이콘 */}
                     {syncState === 'saved' && <Check className="icon ml-0.5 text-green" />}
@@ -310,11 +310,12 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     const introSection = (
         <section className="flex items-center justify-between gap-5 pt-10 pb-9 max-tab:py-[26px] print:py-[15px]">
             <div className="min-w-0">
-                <a href="#/" className="mb-3 inline-block text-[11px] text-muted no-underline print:hidden"><ArrowLeft className="icon mr-0.5" />여행 목록</a>
-                <p className="eyebrow max-phone:text-[9px]">{[dateRange || '날짜 미정', trip.companion].filter(Boolean).join(' · ')}</p>
+                <a href="#/" className="mb-3 inline-block text-[12px] text-muted no-underline print:hidden"><ArrowLeft className="icon mr-0.5" />여행 목록</a>
+
+                <p className="eyebrow max-phone:text-[11px]">{[dateRange || '날짜 미정', trip.companion].filter(Boolean).join(' · ')}</p>
                 <h1 className="m-0 text-[clamp(25px,3vw,38px)] leading-[1.3] font-[550] tracking-[-1.8px] max-phone:text-[27px]">
                     {trip.title}
-                    <button type="button" className="btn btn-text ml-3 align-middle text-[11px] font-semibold print:hidden" onClick={() => setDialog({ type: 'info' })}>
+                    <button type="button" className="btn btn-text ml-3 align-middle text-[12px] font-semibold print:hidden" onClick={() => setDialog({ type: 'info' })}>
                         여행 정보 편집
                     </button>
                 </h1>
@@ -323,7 +324,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
             <div className="flex shrink-0 flex-col gap-[3px] border-l border-line pl-7 max-tab:hidden">
                 <span className="text-[12px] text-muted">{trip.days.length}일 여행</span>
                 {trip.highlight && <strong className="text-[15px]">{trip.highlight}</strong>}
-                {trip.highlightSub && <small className="text-[11px] text-muted">{trip.highlightSub}</small>}
+                {trip.highlightSub && <small className="text-[12px] text-muted">{trip.highlightSub}</small>}
             </div>
         </section>
     );
@@ -373,6 +374,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
         onDetail={openDetail} onEdit={openStopEdit} onChoose={(stopId, candidateId) => actions.chooseCandidate(day.id, stopId, candidateId)} />;
 
     const listSection = day && <TripListSection stops={day.stops} candidateCount={trip.candidates?.length ?? 0}
+        catalogHref={`#/places/${trip.id}?day=${encodeURIComponent(day.id)}`}
         layout={phoneLayout ? 'phone' : desktopLayout ? 'desktop' : 'regular'} view={view} onViewChange={view => { setView(view); setReorder(false); }}
         search={search} onSearchChange={setSearch} reorder={reorder} toggleReorder={toggleReorder} reorderStops={reorderStops}
         onLive={() => setDialog({ type: 'live' })} candidates={candidateList} schedule={schedule} />;
@@ -412,7 +414,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
                 <strong className="min-w-0 flex-1 truncate text-[16px] font-semibold tracking-[-0.4px]">{trip.title}</strong>
                 {syncState === 'conflict' && (
                     // 충돌을 '나중에'로 미뤘을 때만 보이는 알림 (눌러서 선택창 다시 열기)
-                    <button type="button" className="shrink-0 rounded-full px-2.5 py-1.5 text-[11px] font-semibold text-danger underline" onClick={() => requestConflictPrompt(trip.id)}>
+                    <button type="button" className="shrink-0 rounded-full px-2.5 py-1.5 text-[12px] font-semibold text-danger underline" onClick={() => requestConflictPrompt(trip.id)}>
                         <TriangleAlert className="icon mr-0.5" />충돌
                     </button>
                 )}

@@ -75,9 +75,9 @@ function SortableRow({ stop, number }: { stop: Stop; number: number }) {
                 {/* 손잡이 모양: 세로 점 6개 SVG 아이콘 */}
                 <GripVertical className="icon" />
             </button>
-            <span className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full bg-light text-[11px] font-bold text-green">{number}</span>
+            <span className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full border-2 border-route bg-paper text-[12px] font-bold tabular-nums text-accent-ink">{number}</span>
             <div className="min-w-0 flex-1">
-                <div className="text-[10px] text-muted">{formatTime(stop.start, stop.end, stop.timeNote)}</div>
+                <div className="text-[11px] text-muted">{formatTime(stop.start, stop.end, stop.timeNote)}</div>
                 <div className="truncate text-[14px] font-[650]">{stop.title}</div>
             </div>
         </li>

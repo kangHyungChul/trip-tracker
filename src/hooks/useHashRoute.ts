@@ -5,10 +5,15 @@
 
 import { useSyncExternalStore } from 'react';
 
-export type Route = { page: 'home' } | { page: 'trip'; id: string };
+export type Route = { page: 'home' } | { page: 'account' } | { page: 'admin' } | { page: 'places'; tripId?: string; dayId?: string } | { page: 'trip'; id: string };
 
 /** 해시 문자열 → 화면 정보. 알 수 없는 해시(예: Supabase 로그인 토큰 #access_token=…)는 첫 화면으로 봅니다. */
 export function parseHash(hash: string): Route {
+    const [path, query] = hash.split('?', 2);
+    const explorer = /^#\/places(?:\/([A-Za-z0-9_-]{1,100}))?$/.exec(path);
+    if (explorer) return { page: 'places', tripId: explorer[1], dayId: new URLSearchParams(query).get('day') ?? undefined };
+    if (hash === '#/account') return { page: 'account' };
+    if (hash === '#/admin') return { page: 'admin' };
     const match = /^#\/trip\/([A-Za-z0-9_-]{1,100})$/.exec(hash);
     return match ? { page: 'trip', id: match[1] } : { page: 'home' };
 }

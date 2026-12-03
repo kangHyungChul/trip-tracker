@@ -4,22 +4,25 @@
 
 @theme {
     /* 색상: bg-*, text-*, border-* 유틸리티 이름이 됩니다. (예: bg-green, text-muted, border-line) */
-    --color-bg: #f3f6f8;
+    /* 바다 계열 한 가지 색(청록)을 깊이별로 나눠 씁니다. 앱 아이콘·theme-color 와 같은 #087f8c 가 기준입니다. */
+    --color-bg: #eef3f3;            /* 화면 바탕: 청록이 살짝 섞인 회색 */
     --color-paper: #ffffff;
     --color-ink: #182c38;
-    --color-muted: #607580;
-    --color-line: #dce5ea;
-    --color-green: #087f8c;
-    --color-accent-ink: #154851;
-    --color-accent-strong: #14646c;
-    --color-accent-selected: #175b63;
-    --color-accent-hover: #d9eeee;
-    --color-light: #e8f4f5;
+    --color-muted: #566b75;         /* 흰 바탕·화면 바탕 모두 4.5:1 이상 */
+    --color-line: #d8e3e4;
+    --color-green: #087f8c;         /* 주요 버튼·선택 상태 */
+    --color-accent-ink: #134a52;    /* 연한 청록 위의 글자 */
+    --color-accent-strong: #0c5a62; /* 시각·강조 글자 */
+    --color-accent-selected: #0c5a62;
+    --color-accent-hover: #dcecec;
+    --color-light: #e6f1f1;
+    --color-route: #9ccacd;         /* 일정 사이를 잇는 경로선 */
     --color-gold: #516c7d;
     --color-danger: #b6404c;
 
     --shadow-card: 0 3px 14px #182c3810;
-    --font-sans: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Segoe UI', sans-serif;
+    /* 설치된 Pretendard 가 있으면 우선 사용하고, 없으면 각 OS 기본 한글 글꼴로 내려갑니다. (웹 글꼴 내려받기 없음) */
+    --font-sans: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', system-ui, sans-serif;
 
     /* 반응형 기준점. 기존 CSS 의 max-width:850px / 480px 를 그대로 쓰기 위해
        max-tab: (851px 미만 = 850px 이하), max-phone: (481px 미만 = 480px 이하) 변형으로 사용합니다. */
@@ -45,9 +48,11 @@
     button:focus-visible,
     a:focus-visible,
     input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible,
     summary:focus-visible {
-        outline: 3px solid #087f8c;
-        outline-offset: 3px;
+        outline: 2px solid var(--color-green);
+        outline-offset: 2px;
     }
     input,
     textarea,
@@ -62,6 +67,18 @@
     textarea {
         resize: vertical;
         line-height: 1.7;
+    }
+    input::placeholder,
+    textarea::placeholder {
+        color: #8a9ca4;
+    }
+    /* iOS Safari 는 16px 보다 작은 입력칸에 초점이 가면 화면을 확대합니다. 휴대폰 폭에서는 16px 로 맞춥니다. */
+    @media (max-width: 480px) {
+        input:not([type='checkbox']):not([type='radio']),
+        textarea,
+        select {
+            font-size: 16px;
+        }
     }
     /* Tailwind 초기화가 margin 을 0 으로 만들어 모달이 왼쪽 위로 붙는 것을 막기 위해 다시 가운데 정렬 */
     dialog {
@@ -90,12 +107,30 @@
         background: var(--color-green);
         color: #fff;
     }
+    .btn-primary:hover:not(:disabled) {
+        background: #076e79;
+    }
     .btn-outline {
         border: 1px solid var(--color-line);
         background: var(--color-paper);
     }
+    .btn-outline:hover:not(:disabled) {
+        border-color: #b9cfd1;
+        background: #f7fafa;
+    }
     .btn-soft {
         background: var(--color-light);
+    }
+    .btn-soft:hover:not(:disabled) {
+        background: var(--color-accent-hover);
+    }
+    /* 배경 없는 버튼: 헤더처럼 버튼이 여러 개 나란히 있는 곳에서 화면을 가볍게 */
+    .btn-ghost {
+        background: transparent;
+        font-weight: 500;
+    }
+    .btn-ghost:hover:not(:disabled) {
+        background: var(--color-bg);
     }
     .btn-mini {
         font-size: 12px;
@@ -122,13 +157,20 @@
     }
     /* 초록색 길찾기 링크 버튼 */
     .navlink {
+        display: inline-flex;
+        align-items: center;
+        min-height: 32px;
         border-radius: 8px;
         background: var(--color-green);
-        padding: 7px 11px;
-        font-size: 11px;
+        padding: 5px 11px;
+        font-size: 12px;
         font-weight: 600;
         color: #fff;
         text-decoration: none;
+        transition: background-color 120ms ease;
+    }
+    .navlink:hover {
+        background: #076e79;
     }
     /* 작은 대문자 머리말 */
     .eyebrow {
@@ -155,11 +197,12 @@
     }
     .journey-card {
         border: 1px solid var(--color-line);
-        border-radius: 16px;
+        border-radius: 14px;
         background: var(--color-paper);
         overflow: hidden;
     }
-    .journey-card:hover {
+    .journey-card:hover,
+    .journey-card:focus-within {
         border-color: var(--color-green);
     }
     .drag-scroll {
@@ -171,19 +214,19 @@
     }
     .planner-card {
         position: relative;
-        padding: 12px;
+        padding: 14px;
         border: 1px solid var(--color-line);
-        border-radius: 14px;
+        border-radius: 12px;
         background: var(--color-paper);
+        transition: border-color 120ms ease;
     }
-    .planner-card-selected {
-        border-color: #75a6aa;
-        background: #f7fbfb;
+    .planner-card:hover {
+        border-color: #b9cfd1;
     }
-    .itinerary-leg {
-        margin-inline: 10px;
-        border-color: #a8cecf;
-        border-inline-start: 3px solid #087f8c;
+    .planner-card-selected,
+    .planner-card-selected:hover {
+        border-color: var(--color-green);
+        background: #f6fbfb;
     }
     .planner-card + .itinerary-leg,
     .itinerary-leg + .planner-card,
@@ -191,6 +234,42 @@
         margin-top: 8px;
     }
     .planner-card-content { position: relative; margin-left: 40px; }
+
+    /* ── 경로선: 일정 번호와 구간 이동을 세로선 하나로 잇습니다 ──
+       선의 x 위치 = 카드 안쪽 여백(14px) + 번호 원 반지름(15px) - 선 두께 절반(1px).
+       구간 이동 칸은 테두리가 없어 같은 위치가 29px 입니다. 카드 사이 간격(8px)은 구간 칸의 선이 위아래로 이어서 채웁니다. */
+    .planner-card:has(+ .itinerary-leg)::before,
+    .itinerary-leg + .planner-card::after,
+    .itinerary-leg::before {
+        content: '';
+        position: absolute;
+        width: 2px;
+        border-radius: 1px;
+        background: var(--color-route);
+        pointer-events: none;
+    }
+    .planner-card:has(+ .itinerary-leg)::before {
+        left: 28px;
+        top: 48px;     /* 번호 원(14px~44px) 아래로 4px 띄움 */
+        bottom: -1px;  /* 카드 테두리까지 */
+    }
+    .itinerary-leg + .planner-card::after {
+        left: 28px;
+        top: -1px;
+        height: 11px;  /* 번호 원 위 4px 앞까지 */
+    }
+    .itinerary-leg {
+        position: relative;
+    }
+    .itinerary-leg::before {
+        left: 29px;
+        top: -8px;
+        bottom: -8px;
+    }
+    .itinerary-leg > * {
+        position: relative;
+        z-index: 1;
+    }
     /* 지도 번호 핀 (Google 지도 AdvancedMarker 안의 HTML) */
     .pin, .candidate-badge {
         display: grid;

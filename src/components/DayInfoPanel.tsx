@@ -35,7 +35,7 @@ export function DayInfoPanel({ day, trip, onTravelersChange, onEditInfo }: {
                     <small className="text-[12px] text-muted">{trip.travelers}명 예상 비용</small>
                     {/* formatMoney: 여행 통화의 기호·자릿수로 표시 (예: ₩19,500 / ¥1,950 / $19.5) */}
                     <strong className="mt-1 block text-[25px] font-semibold tracking-[-0.8px]">{formatMoney(dayCost(day, trip.travelers), trip.currency)}</strong>
-                    <p className="mt-1 text-[11px] leading-relaxed text-muted">
+                    <p className="mt-1 text-[12px] leading-relaxed text-muted">
                         식비·숙박·렌트·유류·쇼핑 등 입력하지 않은 비용 제외{day.costNote ? ` / ${day.costNote}` : ''}
                     </p>
                 </div>
@@ -43,7 +43,7 @@ export function DayInfoPanel({ day, trip, onTravelersChange, onEditInfo }: {
 
             {(day.pace || day.warning) && (
                 <div
-                    className={`mt-[15px] rounded-[10px] border px-[17px] py-[15px] text-[11px] max-tab:mt-2.5 ${
+                    className={`mt-[15px] rounded-[10px] border px-[17px] py-[15px] text-[12px] max-tab:mt-2.5 ${
                         day.tight ? 'border-[#e8d1c4] bg-[#f7ede5] text-[#935e43]' : 'border-[#e7dfcb] bg-[#f5f0e3] text-[#78613b]'
                     }`}
                 >
@@ -51,7 +51,7 @@ export function DayInfoPanel({ day, trip, onTravelersChange, onEditInfo }: {
                 </div>
             )}
 
-            <div className="my-3.5 flex items-center justify-between text-[11px] max-tab:my-2.5 max-phone:gap-2">
+            <div className="my-3.5 flex items-center justify-between text-[12px] max-tab:my-2.5 max-phone:gap-2">
                 <label>
                     여행 인원
                     <input
@@ -70,7 +70,7 @@ export function DayInfoPanel({ day, trip, onTravelersChange, onEditInfo }: {
                 </button>
             </div>
 
-            <details className="border-t border-line pt-3 text-[11px] text-muted">
+            <details className="border-t border-line pt-3 text-[12px] text-muted">
                 <summary className="cursor-pointer text-ink">일정·비용 안내 / 출처</summary>
                 {trip.notes && <p className="my-3 whitespace-pre-wrap">{trip.notes}</p>}
                 <p className="my-3">
