@@ -44,7 +44,7 @@ export function TripListSection({ stops, candidateCount, catalogHref, layout, vi
                             aria-pressed={view === key}
                             className={`flex min-h-8 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold whitespace-nowrap ${view === key ? 'bg-paper text-accent-ink shadow-sm' : 'text-muted hover:bg-paper/70'}`}
                         >
-                            {label}<span className={`rounded-full px-1.5 text-[11px] tabular-nums ${view === key ? 'bg-light' : 'bg-paper'}`}>{count}</span>
+                            {label}<span className={`rounded-full px-1.5 text-[10px] tabular-nums ${view === key ? 'bg-light' : 'bg-paper'}`}>{count}</span>
                         </button>
                     ))}
                 </div>
@@ -61,7 +61,7 @@ export function TripListSection({ stops, candidateCount, catalogHref, layout, vi
                                 aria-label={view === 'candidates' ? '후보 검색' : '장소 검색'}
                                 value={search}
                                 onChange={event => onSearchChange(event.target.value)}
-                                className="w-full min-w-0 border-0 bg-transparent p-[3px] text-[13px] max-phone:text-[16px] max-phone:placeholder:text-[13px]"
+                                className="w-full min-w-0 border-0 bg-transparent p-[3px] text-[11px]"
                             />
                         </label>
                     )}
@@ -91,7 +91,7 @@ export function TripListSection({ stops, candidateCount, catalogHref, layout, vi
                 candidates
             ) : reorder ? (
                 <>
-                    <p className="mb-3 text-[12px] text-muted">왼쪽 손잡이를 끌어 순서를 바꾸세요. 바뀐 순서는 바로 저장됩니다.</p>
+                    <p className="mb-3 text-[11px] text-muted">왼쪽 손잡이를 끌어 순서를 바꾸세요. 바뀐 순서는 바로 저장됩니다.</p>
                     <SortableStopList stops={stops} onReorder={reorderStops} />
                 </>
             ) : schedule}

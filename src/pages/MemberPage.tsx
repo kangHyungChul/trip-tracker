@@ -8,6 +8,9 @@ export function MemberPage({ admin }: { admin: boolean }) {
     const [user, setUser] = useState<User | null>();
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
+    const [join, setJoin] = useState(false);
+    const [notice, setNotice] = useState('');
+    const signup = join && !admin;
 
     useEffect(() => {
         if (!memberAuthConfigured) return;
@@ -28,17 +31,42 @@ export function MemberPage({ admin }: { admin: boolean }) {
         };
     }, []);
 
-    async function signIn(event: FormEvent<HTMLFormElement>) {
+    async function submitAccount(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
+        const email = String(form.get('email')).trim();
+        const password = String(form.get('password'));
         setError('');
+        setNotice('');
+        if (signup && password !== form.get('passwordConfirm')) {
+            setError('비밀번호와 비밀번호 확인이 일치하지 않습니다.');
+            return;
+        }
         setBusy(true);
         try {
             const client = await getMemberClient();
-            const { error } = await client.auth.signInWithPassword({
-                email: String(form.get('email')).trim(),
-                password: String(form.get('password')),
-            });
+            if (signup) {
+                const redirect = new URL(window.location.pathname, window.location.origin);
+                const { data, error } = await client.auth.signUp({
+                    email, password, options: { emailRedirectTo: redirect.href },
+                });
+                if (error) {
+                    const messages: Record<string, string> = {
+                        signup_disabled: '현재 회원가입을 사용할 수 없습니다.',
+                        weak_password: '비밀번호 보안 조건을 충족하지 못했습니다. 더 강한 비밀번호를 입력해 주세요.',
+                        over_email_send_rate_limit: '요청이 많습니다. 잠시 후 다시 시도해 주세요.',
+                        email_address_not_authorized: '이 이메일로 확인 메일을 보낼 수 없습니다.',
+                    };
+                    if (error.code !== 'user_already_exists') {
+                        setError(messages[error.code ?? ''] ?? '회원가입 요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+                        return;
+                    }
+                }
+                setJoin(false);
+                if (!data.session) setNotice('가입 요청을 접수했습니다. 확인 메일을 받은 경우 링크를 연 뒤 로그인하세요. 이미 가입했다면 바로 로그인할 수 있습니다.');
+                return;
+            }
+            const { error } = await client.auth.signInWithPassword({ email, password });
             if (error) setError(error.code === 'email_not_confirmed'
                 ? '가입 이메일을 먼저 확인해 주세요.'
                 : '로그인에 실패했습니다. 이메일과 비밀번호를 확인해 주세요.');
@@ -66,23 +94,33 @@ export function MemberPage({ admin }: { admin: boolean }) {
     return (
         <>
             <AppHeader>
-                <a href="#/" className="btn btn-ghost h-10 text-[14px] max-phone:h-9 max-phone:text-[12px]">여행 목록</a>
+                <a href="#/" className="btn btn-soft">여행 목록</a>
             </AppHeader>
             <main className="mx-auto w-full max-w-xl px-5 py-12 max-phone:py-7">
                 <section className="rounded-2xl border border-line bg-paper p-7 max-phone:p-5">
-                    <h1 className="mb-6 text-2xl font-semibold">{admin ? '장소 관리' : '내 계정'}</h1>
+                    <h1 className="mb-6 text-2xl font-semibold">{admin ? '장소 관리' : signup ? '회원가입' : '내 계정'}</h1>
                     {!memberAuthConfigured && <p role="alert">회원 인증 설정이 필요합니다.</p>}
-                    {error && <p role="alert" className="mb-4 text-sm">{error}</p>}
+                                        {error && <p role="alert" className="mb-4 text-sm text-danger">{error}</p>}
+                    {notice && !user && <p role="status" className="mb-4 text-sm">{notice}</p>}
                     {memberAuthConfigured && user === undefined && !error && <p role="status">로그인 상태 확인 중…</p>}
                     {user === null && (
-                        <form onSubmit={signIn} className="grid gap-4">
+                        <form key={signup ? 'signup' : 'login'} onSubmit={submitAccount} className="grid gap-4">
                             <label className="grid gap-1 text-sm">이메일
                                 <input className="w-full rounded-lg border border-line px-3 py-2" name="email" type="email" autoComplete="username" required />
                             </label>
                             <label className="grid gap-1 text-sm">비밀번호
-                                <input className="w-full rounded-lg border border-line px-3 py-2" name="password" type="password" autoComplete="current-password" required />
+                                <input className="w-full rounded-lg border border-line px-3 py-2" name="password" type="password" autoComplete={signup ? 'new-password' : 'current-password'} minLength={signup ? 6 : undefined} required />
                             </label>
-                            <button type="submit" className="btn btn-primary mt-2" disabled={busy}>{busy ? '로그인 중…' : '로그인'}</button>
+                            {signup && <label className="grid gap-1 text-sm">비밀번호 확인
+                                <input className="w-full rounded-lg border border-line px-3 py-2" name="passwordConfirm" type="password" autoComplete="new-password" required />
+                            </label>}
+                            <button type="submit" className="btn btn-primary mt-2" disabled={busy}>{busy ? '처리 중…' : signup ? '가입하기' : '로그인'}</button>
+                            {admin ? <a href="#/account" className="btn btn-outline">사용자 계정으로 이동</a> :
+                                <button type="button" className="btn btn-outline" disabled={busy} onClick={() => {
+                                    setJoin(!signup);
+                                    setNotice('');
+                                    setError('');
+                                }}>{signup ? '로그인으로 돌아가기' : '회원가입'}</button>}
                         </form>
                     )}
                     {user && (

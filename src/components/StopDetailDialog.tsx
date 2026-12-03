@@ -53,7 +53,7 @@ export function StopDetailDialog({ stop, date, timeZone, checkedAt, onClose, onE
                         </div>
                         <HoursSummary stop={stop} date={date} />
                         <StopWeather stop={stop} date={date} timeZone={timeZone} />
-                        <p className="mt-3 text-[12px] text-muted">
+                        <p className="mt-3 text-[11px] text-muted">
                             <SourceLink url={stop.source} /> · {checkedAt ? `${checkedAt.replace(/-/g, '.')} 확인` : '확인일 미기재'} / 비용·운영은 현장 공지 우선
                         </p>
                     </div>

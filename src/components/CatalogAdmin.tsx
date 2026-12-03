@@ -4,6 +4,7 @@ import type { PlaceDraft } from '../lib/placeCatalog';
 import { STOP_ICON_LABELS } from '../lib/stopIcons';
 import { errorMessage } from '../lib/errors';
 import { catalogDraftsFromTrip } from '../lib/placeCatalog';
+import { PlaceCategoryIcon } from './PlaceCategoryIcon';
 
 const blank = { name: '', local_name: '', aliases: '', category: 'sightseeing', lat: null, lng: null,
     address: '', description: '', hours: '', website: '', review_note: '' } satisfies Omit<PlaceDraft, 'id'>;
@@ -16,6 +17,7 @@ export function CatalogAdmin() {
     const [drafts, setDrafts] = useState<PlaceDraft[]>([]);
     const [published, setPublished] = useState<string[]>([]);
     const [selection, setSelection] = useState('');
+    const [filter, setFilter] = useState('');
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState('');
@@ -119,6 +121,14 @@ export function CatalogAdmin() {
 
     const field = 'w-full rounded-lg border border-line px-3 py-2';
     const place = draft ?? blank;
+    const keyword = filter.trim().toLowerCase();
+    const visibleDrafts = drafts.filter(item => [item.name, item.local_name, STOP_ICON_LABELS[item.category]]
+        .some(value => value.toLowerCase().includes(keyword)));
+    function selectDraft(id: string) {
+        setSelection(id);
+        setPreview(undefined);
+        setNotice('');
+    }
     return (
         <section className="mt-6 grid gap-4 border-t border-line pt-6">
             {loading ? <p role="status">장소 목록 확인 중…</p> : (
@@ -130,16 +140,27 @@ export function CatalogAdmin() {
                             if (file) void importDrafts(file);
                         }} />
                     </label>
-                    <label className="grid gap-1">관리할 장소
-                        <select className={field} value={selection} disabled={busy} onChange={event => {
-                            setSelection(event.target.value);
-                            setPreview(undefined);
-                            setNotice('');
-                        }}>
-                            <option value="">새 장소</option>
-                            {drafts.map(item => <option key={item.id} value={item.id}>{item.name} · {published.includes(item.id) ? '공개' : '비공개'}</option>)}
-                        </select>
-                    </label>
+                    <div className="rounded-xl border border-line">
+                        <div className="flex gap-2 border-b border-line p-3">
+                            <input type="search" aria-label="관리할 장소 검색" placeholder="이름·현지어·카테고리 검색"
+                                className={field} value={filter} onChange={event => setFilter(event.target.value)} />
+                            <button type="button" className="btn btn-outline shrink-0" disabled={busy} onClick={() => selectDraft('')}>새 장소</button>
+                        </div>
+                        <ul className="max-h-60 divide-y divide-line overflow-auto">
+                            {visibleDrafts.map(item => <li key={item.id}>
+                                <button type="button" aria-pressed={selection === item.id}
+                                    className={`flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-bg ${selection === item.id ? 'bg-light' : ''}`}
+                                    disabled={busy} onClick={() => selectDraft(item.id)}>
+                                    <PlaceCategoryIcon category={item.category} />
+                                    <span className="min-w-0">
+                                        <span className="block break-words font-semibold">{item.name}</span>
+                                        <span className="text-sm text-muted">{STOP_ICON_LABELS[item.category]} · {published.includes(item.id) ? '공개' : '비공개'}</span>
+                                    </span>
+                                </button>
+                            </li>)}
+                        </ul>
+                        {!visibleDrafts.length && <p className="p-3 text-sm text-muted">조건에 맞는 장소가 없습니다.</p>}
+                    </div>
                     <form key={selection} className="grid gap-4" onSubmit={submit}>
                         {textFields.map(([name, label, length]) => (
                             <label key={name} className="grid gap-1">{label}

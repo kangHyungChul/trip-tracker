@@ -25,6 +25,6 @@ export function PlaceIconPicker({ value, onChange, hint, color, onColorChange }:
                 </label>
             ))}
         </div>
-        {hint && <p className="mt-2 text-[12px] text-muted">{hint}</p>}
+        {hint && <p className="mt-2 text-[11px] text-muted">{hint}</p>}
     </fieldset><ColorPicker value={color} onChange={onColorChange} /></div>;
 }

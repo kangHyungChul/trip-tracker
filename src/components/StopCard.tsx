@@ -44,19 +44,19 @@ export function StopCard({ stop, number, selected, onFocus, onToggleDone, onDeta
                     onClick={() => onFocus(stop.id)}
                     aria-label={`${number}번 지도 보기`}
                     aria-current={selected ? 'location' : undefined}
-                    className={`grid h-[30px] flex-[0_0_30px] place-items-center rounded-full border-2 text-[12px] font-bold tabular-nums ${selected ? 'border-accent-selected bg-accent-selected text-white' : 'border-route bg-paper text-accent-ink hover:bg-light'}`}
+                    className={`grid h-[30px] flex-[0_0_30px] place-items-center rounded-full text-[12px] font-bold ${selected ? 'bg-accent-selected text-white' : 'bg-light text-accent-ink'}`}
                 >
                     {number}
                 </button>
                 <div className="min-w-0 flex-1">
-                    <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-muted">
+                    <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted">
                         {/* 시작~종료 + 메모를 한 줄로 (예: "18:50~20:20", "17:45 예상") */}
-                        <span className="text-[13px] font-bold tabular-nums text-accent-strong">{formatTime(stop.start, stop.end, stop.timeNote)}</span>
+                        <span className="font-bold tabular-nums text-accent-strong">{formatTime(stop.start, stop.end, stop.timeNote)}</span>
                         <span>{stop.duration}</span>
-                        <span className="rounded-full bg-bg px-2 py-px text-[11px] text-muted">{stop.kind}</span>
+                        <span className="rounded-md border border-line bg-bg px-1.5 py-px text-[10px] text-muted">{stop.kind}</span>
                     </div>
-                    <h3 className="m-0 flex items-start gap-2 text-[16px] leading-snug font-semibold tracking-[-0.3px]">
-                        <span className="mt-px grid size-5 shrink-0 place-items-center rounded-md" style={iconMarkerStyle(stop.iconColor ?? DEFAULT_CANDIDATE_COLOR)}>
+                    <h3 className="m-0 flex items-start gap-2 text-[17px] leading-snug font-semibold tracking-[-0.3px]">
+                        <span className="grid size-5 shrink-0 place-items-center rounded-md" style={iconMarkerStyle(stop.iconColor ?? DEFAULT_CANDIDATE_COLOR)}>
                             <StopIcon name={stopIconName(stop)} className="size-3.5" />
                         </span>
                         <span className={stop.done ? 'line-through' : undefined}>{stop.title}</span>
@@ -72,13 +72,13 @@ export function StopCard({ stop, number, selected, onFocus, onToggleDone, onDeta
             </div>
             <div className="planner-card-content">
                 {stop.note && <p className="mt-2 text-[13px] leading-relaxed whitespace-pre-wrap text-muted">{stop.note}</p>}
-                {(stop.arrival || stop.fee || stop.parking) && <div className="mt-2.5 grid gap-1 rounded-lg bg-bg px-3 py-2 text-xs">
+                {(stop.arrival || stop.fee || stop.parking) && <div className="mt-2 grid gap-0.5 rounded-lg bg-bg px-2.5 py-1.5 text-xs">
                     {stop.arrival && <Fact label="도착">{arrivalLabel(stop.arrival)}</Fact>}
                     {stop.fee && <Fact label="비용">{stop.fee}</Fact>}
                     {stop.parking && <Fact label="주차">{stop.parking}</Fact>}
                 </div>}
                 {extras}
-                <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 print:hidden">
+                <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-2 print:hidden">
                     <ExternalLink href={gmaps(stopDestination(stop), true, stop.mode)} className="navlink">길찾기</ExternalLink>
                     <button type="button" onClick={() => onDetail(stop.id)} className="min-h-8 rounded-lg border border-line bg-paper px-2.5 text-xs font-semibold text-ink hover:bg-bg">자세히</button>
                     <button type="button" onClick={() => onEdit(stop.id)} className="ml-auto min-h-8 rounded-lg px-2 text-xs font-medium text-muted hover:bg-bg">편집</button>

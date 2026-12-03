@@ -11,7 +11,7 @@ export function getMemberClient(): Promise<SupabaseClient> {
     if (!memberAuthConfigured || !url || !key) return Promise.reject(new Error('회원 인증 설정이 필요합니다.'));
     client ??= import('@supabase/supabase-js')
         .then(({ createClient }) => createClient(url, key, {
-            auth: { storageKey: 'trip-tracker-member-session', detectSessionInUrl: false },
+            auth: { storageKey: 'trip-tracker-member-session', flowType: 'pkce', detectSessionInUrl: true },
         }))
         .catch(error => {
             client = undefined;

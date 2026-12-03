@@ -28,8 +28,8 @@ export function SourceLink({ url, label = '공식·참고 원문', className }: 
 export function Fact({ label, children }: { label: string; children: ReactNode }) {
     return (
         <div className="flex gap-[9px]">
-            <span className="min-w-[30px] shrink-0 text-[12px] text-muted">{label}</span>
-            <span className="min-w-0 wrap-anywhere text-ink/80">{children}</span>
+            <span className="min-w-[30px] shrink-0 text-[11px] text-muted">{label}</span>
+            <span className="min-w-0 wrap-anywhere text-muted">{children}</span>
         </div>
     );
 }
@@ -40,5 +40,5 @@ export function EmptyList({ children }: { children: ReactNode }) {
 
 /** 회색 작은 안내 문구 */
 export function Hint({ children, className = '' }: { children: ReactNode; className?: string }) {
-    return <p className={`text-[12px] text-muted ${className}`}>{children}</p>;
+    return <p className={`text-[11px] text-muted ${className}`}>{children}</p>;
 }

@@ -72,11 +72,11 @@ export function PlaceLocator({ lat, lng, onFound, bias, query, localQuery, label
                     </button>
                 </div>
             </label>
-            <p className="m-0 text-[12px] text-muted">
+            <p className="m-0 text-[11px] text-muted">
                 구글지도 앱·웹에서 장소를 연 뒤 <b>공유 → 링크 복사</b> 또는 주소창 URL을 붙여넣으세요.
             </p>
-            {message && <p className={`mt-1.5 mb-0 text-[12px] ${message.ok ? 'text-green' : 'text-danger'}`}>{message.text}</p>}
-            <p className="mt-1.5 mb-0 text-[12px]">
+            {message && <p className={`mt-1.5 mb-0 text-[11px] ${message.ok ? 'text-green' : 'text-danger'}`}>{message.text}</p>}
+            <p className="mt-1.5 mb-0 text-[11px]">
                 {hasCoords ? (
                     <>
                         <MapPin className="icon mr-1 text-green" />현재 위치 {lat.toFixed(5)}, {lng.toFixed(5)} ·{' '}

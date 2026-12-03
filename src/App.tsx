@@ -19,10 +19,13 @@ const PlacesPage = lazy(() => import('./pages/PlacesPage').then(module => ({ def
 
 export default function App() {
     const route = useHashRoute();
+    const [signupReturn] = useState(() => new URLSearchParams(window.location.search).has('code'));
     const [settingsOpen, setSettingsOpen] = useState(false);
     const openSettings = () => setSettingsOpen(true);
 
     if (route.page === 'places') return <Suspense fallback={<p role="status">장소 화면을 여는 중…</p>}><PlacesPage key={`${route.tripId}/${route.dayId}`} initialTripId={route.tripId} initialDayId={route.dayId} /></Suspense>;
+
+    if (signupReturn && route.page === 'home' && !window.location.hash) return <MemberPage admin={false} />;
 
     if (route.page === 'account' || route.page === 'admin') {
         return <MemberPage key={route.page} admin={route.page === 'admin'} />;

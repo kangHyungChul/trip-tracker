@@ -2,6 +2,8 @@ node_modules/
 dist/
 .env
 .env.local
+.env.dev
+.env.example
 .env.*.local
 .vercel/
 .openai/

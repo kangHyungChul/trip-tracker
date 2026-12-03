@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AdvancedMarker, Map, useMap, type MapCameraChangedEvent } from '@vis.gl/react-google-maps';
 import { AppHeader } from '../components/AppHeader';
+import { Modal, ModalHead } from '../components/Modal';
+import { PlaceCategoryIcon } from '../components/PlaceCategoryIcon';
+import { LocateFixed, Search } from 'lucide-react';
 import { useMaps, useMapsReady } from '../hooks/useMaps';
 import { errorMessage } from '../lib/errors';
-import { safeURL } from '../lib/links';
+import { gmaps, safeURL } from '../lib/links';
 import { getMemberClient, memberAuthConfigured } from '../lib/memberAuth';
 import { addCatalogPlaceToTrip, findCatalogPlaces, type CatalogPlace, type PlaceResult, type SearchArea } from '../lib/placeCatalog';
 import { STOP_ICON_LABELS } from '../lib/stopIcons';
@@ -16,13 +19,15 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     const ready = useMapsReady();
     const { config } = useMaps();
     const bounds = useRef<Bounds>(undefined);
+    const map = useRef<google.maps.Map>(undefined);
     const sequence = useRef(0);
     const [initialized, setInitialized] = useState(false);
     const [nearbyArea, setNearbyArea] = useState<{ lat: number; lng: number; radius: number }>();
-    const [mode, setMode] = useState<'map' | 'nearby'>('map');
+    const [locating, setLocating] = useState(false);
+    const [detailMessage, setDetailMessage] = useState<{ text: string; error?: boolean }>();
     const [keyword, setKeyword] = useState('');
     const [category, setCategory] = useState('');
-    const [radius, setRadius] = useState(500);
+    const [radius, setRadius] = useState(0);
     const [places, setPlaces] = useState<PlaceResult[]>([]);
     const [selected, setSelected] = useState<CatalogPlace>();
     const [memberId, setMemberId] = useState<string>();
@@ -76,29 +81,35 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
 
     const visible = authenticated && savedOnly ? places.filter(result => saved.includes(result.place.id)) : places;
 
-    async function search(event: FormEvent, useMapCenter = false) {
+    function locate() {
+        if (!navigator.geolocation) {
+            setError('기기에서 현재 위치를 지원하지 않습니다.');
+            return;
+        }
+        setError('');
+        setLocating(true);
+        navigator.geolocation.getCurrentPosition(({ coords }) => {
+            map.current?.panTo({ lat: coords.latitude, lng: coords.longitude });
+            map.current?.setZoom(16);
+            setLocating(false);
+        }, () => {
+            setError('기기의 위치 권한을 확인해 주세요.');
+            setLocating(false);
+        }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
+    }
+
+    async function search(event: FormEvent) {
         event.preventDefault();
+        const viewport = bounds.current;
+        const center = map.current?.getCenter();
+        const area: SearchArea | undefined = radius && center
+            ? { center_lat: center.lat(), center_lng: center.lng(), radius_m: radius }
+            : viewport;
         const request = ++sequence.current;
         setLoading(true);
         setError('');
         setStatus('');
         try {
-            let area: SearchArea | undefined = bounds.current;
-            if (mode === 'nearby') {
-                let point: { lat: number; lng: number };
-                if (useMapCenter && bounds.current) {
-                    const { south, north, east, west } = bounds.current;
-                    point = { lat: (south + north) / 2, lng: ((west + ((east - west + 360) % 360) / 2 + 540) % 360) - 180 };
-                } else {
-                    if (!navigator.geolocation) throw new Error('기기에서 현재 위치를 지원하지 않습니다.');
-                    point = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(
-                        ({ coords }) => resolve({ lat: coords.latitude, lng: coords.longitude }),
-                        () => reject(new Error('현재 위치를 확인하지 못했습니다. 지도 중심에서 검색할 수 있습니다.')),
-                        { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 },
-                    ));
-                }
-                area = { center_lat: point.lat, center_lng: point.lng, radius_m: radius };
-            }
             const results = await findCatalogPlaces(keyword, category, area);
             if (request !== sequence.current) return;
             setPlaces(results);
@@ -106,8 +117,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
             setNearbyArea(area && 'center_lat' in area
                 ? { lat: area.center_lat, lng: area.center_lng, radius: area.radius_m }
                 : undefined);
-            setSelected(undefined);
-            if (mode === 'nearby') setStatus((useMapCenter ? '지도 중심' : '현재 위치') + '에서 반경 ' + radius + 'm · 직선거리');
+            if (area && 'center_lat' in area) setStatus('지도 중심에서 반경 ' + area.radius_m + 'm · 직선거리');
         } catch (problem) {
             if (request === sequence.current) setError(errorMessage(problem, '장소를 검색하지 못했습니다.'));
         } finally {
@@ -115,10 +125,15 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
         }
     }
 
+    function openDetails(place: CatalogPlace) {
+        setDetailMessage(undefined);
+        setSelected(place);
+    }
+
     async function toggleSaved(place: CatalogPlace) {
         if (!memberId) return;
         setSaving(true);
-        setError('');
+        setDetailMessage(undefined);
         try {
             const client = await getMemberClient();
             const exists = saved.includes(place.id);
@@ -131,7 +146,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                 return { owner: memberId, ids: exists ? ids.filter(id => id !== place.id) : [...new Set([...ids, place.id])] };
             });
         } catch (problem) {
-            setError(errorMessage(problem, '장소를 저장하지 못했습니다.'));
+            setDetailMessage({ text: errorMessage(problem, '장소를 저장하지 못했습니다.'), error: true });
         } finally {
             setSaving(false);
         }
@@ -142,87 +157,129 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
         if (!selected) return;
         try {
             addCatalogPlaceToTrip(selected, tripId, dayId || days[0]?.id || '');
-            setError('');
-            setStatus(selected.name + '을(를) 일정에 담았습니다.');
+            setDetailMessage({ text: selected.name + '을(를) 일정에 담았습니다.' });
         } catch (problem) {
-            setError(errorMessage(problem, '일정에 담지 못했습니다.'));
+            setDetailMessage({ text: errorMessage(problem, '일정에 담지 못했습니다.'), error: true });
         }
     }
 
+
     return (
         <>
-            <AppHeader><a href={initialTripId ? `#/trip/${initialTripId}` : '#/'} className="btn btn-ghost h-10 text-[14px] max-phone:h-9 max-phone:text-[12px]">{initialTripId ? '일정으로' : '여행 목록'}</a><a href="#/account" className="btn btn-ghost h-10 text-[14px] max-phone:h-9 max-phone:text-[12px]">내 계정</a></AppHeader>
-            <main className="mx-auto max-w-[1240px] px-5 py-6">
-                <h1 className="mb-4 text-2xl font-semibold">장소 탐색</h1>
+            <AppHeader><a href={initialTripId ? `#/trip/${initialTripId}` : '#/'} className="btn btn-soft">{initialTripId ? '일정으로' : '여행 목록'}</a><a href="#/account" className="btn btn-soft">내 계정</a></AppHeader>
+            <main className="mx-auto max-w-[1280px] px-4 py-5 sm:px-6">
+                <h1 className="mb-4 text-xl font-semibold">장소 탐색</h1>
                 {!memberAuthConfigured && <p role="alert">장소 데이터 연결 설정이 필요합니다.</p>}
-                <form onSubmit={search} className="mb-4 grid gap-3">
-                    <div className="flex flex-wrap gap-2">
-                        <button type="button" aria-pressed={mode === 'map'} className={mode === 'map' ? 'btn btn-primary' : 'btn btn-outline'} onClick={() => setMode('map')}>지도 영역</button>
-                        <button type="button" aria-pressed={mode === 'nearby'} className={mode === 'nearby' ? 'btn btn-primary' : 'btn btn-outline'} onClick={() => setMode('nearby')}>내 주변</button>
-                        {authenticated && <label className="inline-flex items-center gap-2"><input type="checkbox" checked={savedOnly} onChange={event => setSavedOnly(event.target.checked)} />저장한 장소만</label>}
-                    </div>
-                    <div className="grid gap-2 sm:grid-cols-[2fr_1fr_auto]">
-                        <input className={field} aria-label="장소 검색" placeholder="장소 이름·현지어·주소 검색" value={keyword} onChange={event => setKeyword(event.target.value)} />
-                        <select className={field} aria-label="카테고리" value={category} onChange={event => setCategory(event.target.value)}>
-                            <option value="">전체 카테고리</option>
-                            {Object.entries(STOP_ICON_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                        </select>
-                        <button className="btn btn-primary" disabled={!memberAuthConfigured || loading}>{mode === 'nearby' ? '내 주변 검색' : ready ? '이 지역 검색' : '장소 검색'}</button>
-                    </div>
-                    {mode === 'nearby' && <div className="flex flex-wrap gap-2">
-                        {distances.map(value => <button key={value} type="button" aria-pressed={radius === value} className={radius === value ? 'btn btn-soft' : 'btn btn-outline'} onClick={() => setRadius(value)}>{value === 1000 ? '1km' : value + 'm'}</button>)}
-                        {ready && <button type="button" className="btn btn-outline" disabled={loading} onClick={event => void search(event, true)}>지도 중심에서 검색</button>}
-                    </div>}
+                <form id="place-search" onSubmit={search} className="mb-4 grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]">
+                    <input className={field} aria-label="장소 검색" placeholder="장소 이름·현지어·주소 검색" value={keyword} onChange={event => setKeyword(event.target.value)} />
+                    <select className={field} aria-label="카테고리" value={category} onChange={event => setCategory(event.target.value)}>
+                        <option value="">전체 카테고리</option>
+                        {Object.entries(STOP_ICON_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                    </select>
+                    <button className="btn btn-outline" disabled={!memberAuthConfigured || loading}><Search className="size-4" aria-hidden="true" />검색</button>
                 </form>
-                {error && <p role="alert" className="mb-3">{error}</p>}
-                {(status || loading) && <p role="status" className="mb-3">{loading ? '장소 검색 중…' : status}</p>}
-                <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+                {error && <p role="alert" className="mb-3 text-danger">{error}</p>}
+                {(status || loading) && <p role="status" className="mb-3 text-sm text-muted">{loading ? '장소 검색 중…' : status}</p>}
+                <div className="grid overflow-hidden rounded-xl border border-line bg-paper lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                     {ready && (initialized || !memberAuthConfigured) && (
-                        <div className="h-[340px] overflow-hidden rounded-xl border border-line lg:h-[580px]">
-                            <Map mapId={config.mapId || 'DEMO_MAP_ID'} defaultZoom={12}
-                                defaultCenter={firstPin}
-                                onBoundsChanged={(event: MapCameraChangedEvent) => { bounds.current = event.detail.bounds; }}>
+                        <div className="relative h-[45dvh] min-h-72 overflow-hidden lg:h-[640px]">
+                            <Map mapId={config.mapId || 'DEMO_MAP_ID'} defaultZoom={12} defaultCenter={firstPin}
+                                gestureHandling="greedy" scrollwheel
+                                onBoundsChanged={(event: MapCameraChangedEvent) => {
+                                    bounds.current = event.detail.bounds;
+                                    map.current = event.map;
+                                }}>
                                 <NearbyCircle area={nearbyArea} />
                                 {visible.map(({ place }) => place.lat !== null && place.lng !== null && (
-                                    <AdvancedMarker key={place.id} position={{ lat: place.lat, lng: place.lng }} title={place.name} onClick={() => setSelected(place)} />
+                                    <AdvancedMarker key={place.id} position={{ lat: place.lat, lng: place.lng }} title={place.name} onClick={() => openDetails(place)}>
+                                        <span className="block rounded-xl border border-line bg-paper p-0.5 shadow-md">
+                                            <PlaceCategoryIcon category={place.category} />
+                                        </span>
+                                    </AdvancedMarker>
                                 ))}
                             </Map>
+                            <div className="pointer-events-none absolute inset-x-2 bottom-9 flex flex-wrap items-center justify-center gap-2">
+                                <label className="pointer-events-auto inline-flex min-h-10 items-center rounded-full border border-line bg-paper px-3 shadow-sm">
+                                    <span className="sr-only">지도 검색 범위</span>
+                                    <select className="bg-transparent text-sm" value={radius} onChange={event => setRadius(Number(event.target.value))}>
+                                        <option value={0}>지도 전체 화면</option>
+                                        {distances.map(value => <option key={value} value={value}>반경 {value === 1000 ? '1km' : value + 'm'}</option>)}
+                                    </select>
+                                </label>
+                                <button form="place-search" type="submit" className="btn btn-primary pointer-events-auto min-h-10 rounded-full shadow-sm" disabled={!memberAuthConfigured || loading}>
+                                    <Search className="size-4" aria-hidden="true" />지금 위치 조회
+                                </button>
+                                <button type="button" className="btn btn-outline pointer-events-auto min-h-10 rounded-full bg-paper shadow-sm"
+                                    aria-label="내 위치로 이동" title="내 위치로 이동" disabled={locating} onClick={locate}>
+                                    <LocateFixed className="size-4" aria-hidden="true" />
+                                </button>
+                            </div>
                         </div>
                     )}
-                    <section className="grid content-start gap-3">
-                        {selected && <article className="grid gap-3 rounded-xl border border-line bg-paper p-4">
-                            <h2 className="text-lg font-semibold">{selected.name}</h2>
-                            {selected.local_name && <p className="text-sm text-muted">{selected.local_name}</p>}
-                            {selected.description && <p>{selected.description}</p>}
-                            {selected.address && <p>{selected.address}</p>}
-                            {selected.hours && <p>{selected.hours}</p>}
-                            {safeURL(selected.website) && <a href={safeURL(selected.website)} target="_blank" rel="noreferrer">공식 사이트 ↗</a>}
-                            {authenticated && <button type="button" className="btn btn-outline" disabled={saving} onClick={() => void toggleSaved(selected)}>{saved.includes(selected.id) ? '저장 취소' : '장소 저장'}</button>}
-                            {days.length > 0 ? <form className="grid gap-2" onSubmit={addSelected}>
-                                <select className={field} aria-label="담을 여행" value={tripId} onChange={event => { setTripId(event.target.value); setDayId(''); }}>
-                                    {trips.filter(trip => trip.days.length).map(trip => <option key={trip.id} value={trip.id}>{trip.title}</option>)}
-                                </select>
-                                <select className={field} aria-label="담을 날짜" value={dayId || days[0].id} onChange={event => setDayId(event.target.value)}>
-                                    {days.map((day, index) => <option key={day.id} value={day.id}>{index + 1}일차 {day.date} {day.title}</option>)}
-                                </select>
-                                <button className="btn btn-primary" disabled={selected.lat === null}>일정에 담기</button>
-                                {selected.lat === null && <p className="text-sm text-muted">좌표 등록 후 일정에 담을 수 있습니다.</p>}
-                            </form> : <p className="text-sm text-muted">여행 목록에서 날짜를 만든 뒤 일정을 담을 수 있습니다.</p>}
-                        </article>}
-                        <ul className="grid gap-2 lg:max-h-[580px] lg:overflow-auto">
+                    <section className="min-w-0 lg:col-end-3 lg:border-l lg:border-line" aria-label="장소 목록">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+                            <h2 className="font-semibold">장소 <span className="text-sm font-normal text-muted">{visible.length}</span></h2>
+                            {authenticated && <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={savedOnly} onChange={event => setSavedOnly(event.target.checked)} />저장한 장소만</label>}
+                        </div>
+                        <ul className="divide-y divide-line lg:max-h-[585px] lg:overflow-auto">
                             {visible.map(({ place, distance_m }) => <li key={place.id}>
-                                <button type="button" aria-pressed={selected?.id === place.id}
-                                    className={`w-full rounded-lg border px-3 py-2 text-left ${selected?.id === place.id ? 'border-green bg-green/10' : 'border-line bg-paper'}`}
-                                    onClick={() => setSelected(place)}>
-                                    <span className="block font-semibold">{place.name}</span>
-                                    <span className="text-sm text-muted">{STOP_ICON_LABELS[place.category]}{distance_m !== null && ' · ' + Math.round(distance_m) + 'm'}{saved.includes(place.id) && authenticated && ' · 저장됨'}</span>
+                                <button type="button" aria-haspopup="dialog"
+                                    className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-bg"
+                                    onClick={() => openDetails(place)}>
+                                    <PlaceCategoryIcon category={place.category} />
+                                    <span className="min-w-0">
+                                        <span className="block break-words font-semibold">{place.name}</span>
+                                        <span className="block text-sm text-muted">{STOP_ICON_LABELS[place.category]}{distance_m !== null && ' · ' + Math.round(distance_m) + 'm'}{saved.includes(place.id) && authenticated && ' · 저장됨'}</span>
+                                    </span>
                                 </button>
                             </li>)}
                         </ul>
-                        {!visible.length && !loading && !error && <p className="text-sm text-muted">조건에 맞는 장소가 없습니다.</p>}
+                        {!visible.length && !loading && !error && <p className="p-4 text-sm text-muted">조건에 맞는 장소가 없습니다.</p>}
                     </section>
                 </div>
             </main>
+            <Modal open={Boolean(selected)} onClose={() => setSelected(undefined)} labelledBy="catalog-place-title">
+                {selected && <>
+                    <ModalHead id="catalog-place-title" title={selected.name}
+                        onClose={() => setSelected(undefined)}
+                        subtitle={<span className="flex items-center gap-2"><PlaceCategoryIcon category={selected.category} />{STOP_ICON_LABELS[selected.category]}{selected.local_name && ' · ' + selected.local_name}</span>} />
+                    <div className="grid gap-5 p-5 sm:p-6">
+                        <dl className="grid gap-4 text-sm">
+                            {([
+                                ['소개', selected.description],
+                                ['주소', selected.address],
+                                ['영업 정보', selected.hours],
+                                ['좌표', selected.lat !== null && selected.lng !== null ? `${selected.lat}, ${selected.lng}` : ''],
+                            ] as const).filter(([, value]) => value).map(([label, value]) => (
+                                <div key={label}>
+                                    <dt className="mb-1 font-semibold">{label}</dt>
+                                    <dd className="whitespace-pre-line break-words text-muted">{value}</dd>
+                                </div>
+                            ))}
+                        </dl>
+                        <div className="flex flex-wrap gap-2">
+                            <a className="btn btn-outline" href={gmaps(selected.lat !== null && selected.lng !== null ? `${selected.lat},${selected.lng}` : selected.local_name || selected.name)} target="_blank" rel="noreferrer">지도 열기 ↗</a>
+                            {safeURL(selected.website) && <a className="btn btn-outline" href={safeURL(selected.website)} target="_blank" rel="noreferrer">공식 사이트 ↗</a>}
+                            {authenticated && <button type="button" className="btn btn-outline" disabled={saving} onClick={() => void toggleSaved(selected)}>{saved.includes(selected.id) ? '저장 취소' : '장소 저장'}</button>}
+                        </div>
+                        {days.length > 0 ? <form className="grid gap-2 sm:grid-cols-2" onSubmit={addSelected}>
+                            <label className="grid gap-1 text-sm">여행
+                                <select className={field} value={tripId} onChange={event => { setTripId(event.target.value); setDayId(''); }}>
+                                    {trips.filter(trip => trip.days.length).map(trip => <option key={trip.id} value={trip.id}>{trip.title}</option>)}
+                                </select>
+                            </label>
+                            <label className="grid gap-1 text-sm">날짜
+                                <select className={field} value={dayId || days[0].id} onChange={event => setDayId(event.target.value)}>
+                                    {days.map((day, index) => <option key={day.id} value={day.id}>{index + 1}일차 {day.date} {day.title}</option>)}
+                                </select>
+                            </label>
+                            <button className="btn btn-primary sm:col-span-2" disabled={selected.lat === null}>일정에 담기</button>
+                            {selected.lat === null && <p className="text-sm text-muted sm:col-span-2">좌표 등록 후 일정에 담을 수 있습니다.</p>}
+                        </form> : <p className="text-sm text-muted">여행 목록에서 날짜를 만든 뒤 일정을 담을 수 있습니다.</p>}
+                        {detailMessage && <p role={detailMessage.error ? 'alert' : 'status'} className={detailMessage.error ? 'text-danger' : 'text-accent-ink'}>{detailMessage.text}</p>}
+                    </div>
+                </>}
+            </Modal>
         </>
     );
 }
@@ -241,8 +298,6 @@ function NearbyCircle({ area }: { area?: { lat: number; lng: number; radius: num
             map, center: { lat: area.lat, lng: area.lng }, radius: area.radius,
             fillColor: '#07808b', fillOpacity: 0.12, strokeColor: '#07808b', strokeOpacity: 0.7, strokeWeight: 1, clickable: false,
         });
-        const bounds = circle.getBounds();
-        if (bounds) map.fitBounds(bounds, 32);
         return () => circle.setMap(null);
     }, [map, area]);
     return null;
