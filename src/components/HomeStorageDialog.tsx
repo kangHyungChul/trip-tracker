@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from './LoadingSkeleton';
 // 첫 화면의 저장·백업 모달: 저장 상태 안내, JSON 백업 파일을 여행으로 추가, 휴지통(삭제한 여행 복구).
 
 import { errorMessage } from '../lib/errors';
@@ -127,7 +128,8 @@ function Body({ onClose, onChanged }: HomeStorageDialogProps) {
                                 </>
                             )}
                         </button>
-                        {deleted && (
+                        {pending === 'list-deleted' && <LoadingSkeleton label="삭제한 여행 불러오는 중" count={2} className="mt-2" />}
+                        {deleted && pending !== 'list-deleted' && (
                             <ul className="my-3 list-none p-0">
                                 {deleted.length === 0 && <li className={desc}>휴지통이 비어 있습니다.</li>}
                                 {deleted.map(row => (

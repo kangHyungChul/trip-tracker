@@ -4,6 +4,7 @@
 import { errorMessage } from '../lib/errors';
 import { useEffect, useState } from 'react';
 import { Bookmark, CalendarDays, Check, Cloud, MapPin, Plus, Settings, Trash2 } from 'lucide-react';
+import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { AppHeader, headerButton, headerIconButton } from '../components/AppHeader';
 import { HomeStorageDialog } from '../components/HomeStorageDialog';
 import { NewTripDialog } from '../components/NewTripDialog';
@@ -151,9 +152,10 @@ export function HomePage({ onOpenSettings }: HomePageProps) {
                 </section>
 
                 {entries.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-line p-10 text-center text-muted">
-                        {cloudSync.state === 'syncing' ? '여행 목록을 불러오는 중…' : '아직 여행이 없습니다. ‘여행 만들기’로 첫 일정을 계획해 보세요.'}
-                    </div>
+                    cloudSync.state === 'syncing' ? <LoadingSkeleton label="여행 목록 불러오는 중" shape="cards" /> :
+                        <div className="rounded-xl border border-dashed border-line p-10 text-center text-muted">
+                            아직 여행이 없습니다. ‘여행 만들기’로 첫 일정을 계획해 보세요.
+                        </div>
                 ) : (
                     <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-5 p-0 max-phone:grid-cols-1">
                         {entries.map(entry => (

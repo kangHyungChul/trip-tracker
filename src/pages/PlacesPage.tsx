@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { AdvancedMarker, Map, useMap, type MapCameraChangedEvent } from '@vis.gl/react-google-maps';
+import { AdvancedMarker, APILoadingStatus, Map, useMap, type MapCameraChangedEvent, type MapEvent } from '@vis.gl/react-google-maps';
 import { AppHeader } from '../components/AppHeader';
+import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { Modal, ModalHead } from '../components/Modal';
 import { PlaceCategoryIcon } from '../components/PlaceCategoryIcon';
 import { LocateFixed, Search } from 'lucide-react';
 import { useMaps, useMapsReady } from '../hooks/useMaps';
+import { PHONE_QUERY, useMediaQuery } from '../hooks/useMediaQuery';
 import { errorMessage } from '../lib/errors';
+import { BASE_MAP_OPTIONS, DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM, PLACE_MAP_ZOOM } from '../lib/googleMaps';
 import { gmaps, safeURL } from '../lib/links';
 import { getMemberClient, memberAuthConfigured } from '../lib/memberAuth';
 import { addCatalogPlaceToTrip, findCatalogPlaces, type CatalogPlace, type PlaceResult, type SearchArea } from '../lib/placeCatalog';
@@ -17,8 +20,10 @@ const distances = [100, 300, 500, 1000];
 
 export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: string; initialDayId?: string }) {
     const ready = useMapsReady();
-    const { config } = useMaps();
-    const bounds = useRef<Bounds>(undefined);
+    const isPhone = useMediaQuery(PHONE_QUERY);
+    const { config, status: mapsStatus } = useMaps();
+    const mapLoading = mapsStatus === APILoadingStatus.NOT_LOADED || mapsStatus === APILoadingStatus.LOADING;
+    const [viewport, setViewport] = useState<Bounds>();
     const map = useRef<google.maps.Map>(undefined);
     const sequence = useRef(0);
     const [initialized, setInitialized] = useState(false);
@@ -27,9 +32,10 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     const [detailMessage, setDetailMessage] = useState<{ text: string; error?: boolean }>();
     const [keyword, setKeyword] = useState('');
     const [category, setCategory] = useState('');
-    const [radius, setRadius] = useState(0);
+    const [radius, setRadius] = useState(500);
     const [places, setPlaces] = useState<PlaceResult[]>([]);
     const [selected, setSelected] = useState<CatalogPlace>();
+    const [activePlaceId, setActivePlaceId] = useState<string>();
     const [memberId, setMemberId] = useState<string>();
     const [bookmarkState, setBookmarks] = useState<{ owner: string; ids: string[] }>();
     const authenticated = Boolean(memberId);
@@ -79,45 +85,56 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
         return () => { active = false; };
     }, [memberId]);
 
-    const visible = authenticated && savedOnly ? places.filter(result => saved.includes(result.place.id)) : places;
+    const filtered = authenticated && savedOnly ? places.filter(result => saved.includes(result.place.id)) : places;
+    const visible = ready
+        ? filtered.filter(({ place }) => viewport && isPlaceInViewport(place, viewport))
+        : filtered;
 
-    function locate() {
-        if (!navigator.geolocation) {
-            setError('기기에서 현재 위치를 지원하지 않습니다.');
-            return;
-        }
+    function updateViewport(event: MapEvent) {
+        const next = event.map.getBounds()?.toJSON();
+        if (next) setViewport(next);
+    }
+
+    async function locate() {
         setError('');
         setLocating(true);
-        navigator.geolocation.getCurrentPosition(({ coords }) => {
-            map.current?.panTo({ lat: coords.latitude, lng: coords.longitude });
+        try {
+            const point = await currentLocation();
+            map.current?.panTo(point);
             map.current?.setZoom(16);
+        } catch (problem) {
+            setError(errorMessage(problem, '기기의 위치 권한을 확인해 주세요.'));
+        } finally {
             setLocating(false);
-        }, () => {
-            setError('기기의 위치 권한을 확인해 주세요.');
-            setLocating(false);
-        }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
+        }
     }
 
     async function search(event: FormEvent) {
         event.preventDefault();
-        const viewport = bounds.current;
-        const center = map.current?.getCenter();
-        const area: SearchArea | undefined = radius && center
-            ? { center_lat: center.lat(), center_lng: center.lng(), radius_m: radius }
-            : viewport;
+        await runSearch(false);
+    }
+
+    async function runSearch(nearby: boolean) {
         const request = ++sequence.current;
         setLoading(true);
         setError('');
         setStatus('');
         try {
+            let area: SearchArea | undefined = map.current?.getBounds()?.toJSON() ?? viewport;
+            if (nearby) {
+                const point = await currentLocation();
+                if (request !== sequence.current) return;
+                area = { center_lat: point.lat, center_lng: point.lng, radius_m: radius };
+            }
             const results = await findCatalogPlaces(keyword, category, area);
             if (request !== sequence.current) return;
             setPlaces(results);
             setInitialized(true);
+            setActivePlaceId(undefined);
             setNearbyArea(area && 'center_lat' in area
                 ? { lat: area.center_lat, lng: area.center_lng, radius: area.radius_m }
                 : undefined);
-            if (area && 'center_lat' in area) setStatus('지도 중심에서 반경 ' + area.radius_m + 'm · 직선거리');
+            if (nearby) setStatus('내 위치에서 반경 ' + (radius === 1000 ? '1km' : radius + 'm') + ' · 직선거리');
         } catch (problem) {
             if (request === sequence.current) setError(errorMessage(problem, '장소를 검색하지 못했습니다.'));
         } finally {
@@ -126,9 +143,11 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     }
 
     function openDetails(place: CatalogPlace) {
+        setActivePlaceId(place.id);
         setDetailMessage(undefined);
         setSelected(place);
     }
+
 
     async function toggleSaved(place: CatalogPlace) {
         if (!memberId) return;
@@ -178,34 +197,42 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                     </select>
                     <button className="btn btn-outline" disabled={!memberAuthConfigured || loading}><Search className="size-4" aria-hidden="true" />검색</button>
                 </form>
+                <div className="mb-4 flex flex-wrap items-center gap-2">
+                    <label className="inline-flex items-center gap-2 text-sm">
+                        내 위치 반경
+                        <select className="rounded-lg border border-line bg-paper px-2 py-1" value={radius} onChange={event => setRadius(Number(event.target.value))}>
+                            {distances.map(value => <option key={value} value={value}>{value === 1000 ? '1km' : value + 'm'}</option>)}
+                        </select>
+                    </label>
+                    <button type="button" className="btn btn-outline" disabled={!memberAuthConfigured || loading || locating} onClick={() => void runSearch(true)}>
+                        <LocateFixed className="size-4" aria-hidden="true" />내 주변 검색
+                    </button>
+                </div>
                 {error && <p role="alert" className="mb-3 text-danger">{error}</p>}
-                {(status || loading) && <p role="status" className="mb-3 text-sm text-muted">{loading ? '장소 검색 중…' : status}</p>}
+                {status && !loading && <p role="status" className="mb-3 text-sm text-muted">{status}</p>}
                 <div className="grid overflow-hidden rounded-xl border border-line bg-paper lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+                    {(mapLoading || (ready && memberAuthConfigured && !initialized)) && <LoadingSkeleton label="지도 불러오는 중" shape="map" className="h-[45dvh] min-h-72 bg-bg p-3 lg:h-[640px]" />}
                     {ready && (initialized || !memberAuthConfigured) && (
                         <div className="relative h-[45dvh] min-h-72 overflow-hidden lg:h-[640px]">
-                            <Map mapId={config.mapId || 'DEMO_MAP_ID'} defaultZoom={12} defaultCenter={firstPin}
-                                gestureHandling="greedy" scrollwheel
-                                onBoundsChanged={(event: MapCameraChangedEvent) => {
-                                    bounds.current = event.detail.bounds;
-                                    map.current = event.map;
-                                }}>
+                            <Map mapId={config.mapId} defaultZoom={firstPin ? PLACE_MAP_ZOOM : DEFAULT_MAP_ZOOM}
+                                defaultCenter={firstPin ?? DEFAULT_MAP_CENTER} {...BASE_MAP_OPTIONS} fullscreenControl={!isPhone}
+                                onBoundsChanged={(event: MapCameraChangedEvent) => { map.current = event.map; }}
+                                onIdle={updateViewport}>
                                 <NearbyCircle area={nearbyArea} />
-                                {visible.map(({ place }) => place.lat !== null && place.lng !== null && (
-                                    <AdvancedMarker key={place.id} position={{ lat: place.lat, lng: place.lng }} title={place.name} onClick={() => openDetails(place)}>
-                                        <span className="block rounded-xl border border-line bg-paper p-0.5 shadow-md">
-                                            <PlaceCategoryIcon category={place.category} />
-                                        </span>
-                                    </AdvancedMarker>
-                                ))}
+                                {filtered.map(({ place }) => {
+                                    if (place.lat === null || place.lng === null) return null;
+                                    const active = activePlaceId === place.id;
+                                    return (
+                                        <AdvancedMarker key={place.id} position={{ lat: place.lat, lng: place.lng }} title={place.name}
+                                            zIndex={active ? 1000 : undefined} onClick={() => openDetails(place)}>
+                                            <span className={`block rounded-xl border bg-paper p-0.5 shadow-md ${active ? 'scale-125 border-green ring-2 ring-green' : 'border-line'}`}>
+                                                <PlaceCategoryIcon category={place.category} />
+                                            </span>
+                                        </AdvancedMarker>
+                                    );
+                                })}
                             </Map>
                             <div className="pointer-events-none absolute inset-x-2 bottom-9 flex flex-wrap items-center justify-center gap-2">
-                                <label className="pointer-events-auto inline-flex min-h-10 items-center rounded-full border border-line bg-paper px-3 shadow-sm">
-                                    <span className="sr-only">지도 검색 범위</span>
-                                    <select className="bg-transparent text-sm" value={radius} onChange={event => setRadius(Number(event.target.value))}>
-                                        <option value={0}>지도 전체 화면</option>
-                                        {distances.map(value => <option key={value} value={value}>반경 {value === 1000 ? '1km' : value + 'm'}</option>)}
-                                    </select>
-                                </label>
                                 <button form="place-search" type="submit" className="btn btn-primary pointer-events-auto min-h-10 rounded-full shadow-sm" disabled={!memberAuthConfigured || loading}>
                                     <Search className="size-4" aria-hidden="true" />지금 위치 조회
                                 </button>
@@ -218,22 +245,26 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                     )}
                     <section className="min-w-0 lg:col-end-3 lg:border-l lg:border-line" aria-label="장소 목록">
                         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
-                            <h2 className="font-semibold">장소 <span className="text-sm font-normal text-muted">{visible.length}</span></h2>
+                            <h2 className="font-semibold">장소 {!loading && <span className="text-sm font-normal text-muted">{visible.length}</span>}</h2>
                             {authenticated && <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={savedOnly} onChange={event => setSavedOnly(event.target.checked)} />저장한 장소만</label>}
                         </div>
+                        {loading ? <LoadingSkeleton label="장소 검색 중" count={5} className="p-2" /> : (
                         <ul className="divide-y divide-line lg:max-h-[585px] lg:overflow-auto">
-                            {visible.map(({ place, distance_m }) => <li key={place.id}>
-                                <button type="button" aria-haspopup="dialog"
-                                    className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-bg"
-                                    onClick={() => openDetails(place)}>
+                            {visible.map(({ place, distance_m }) => <li key={place.id} className="flex items-center">
+                                <button type="button" aria-pressed={activePlaceId === place.id}
+                                    className={`flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left hover:bg-bg ${activePlaceId === place.id ? 'bg-light' : ''}`}
+                                    onClick={() => ready ? setActivePlaceId(place.id) : openDetails(place)}>
                                     <PlaceCategoryIcon category={place.category} />
                                     <span className="min-w-0">
                                         <span className="block break-words font-semibold">{place.name}</span>
                                         <span className="block text-sm text-muted">{STOP_ICON_LABELS[place.category]}{distance_m !== null && ' · ' + Math.round(distance_m) + 'm'}{saved.includes(place.id) && authenticated && ' · 저장됨'}</span>
                                     </span>
                                 </button>
+                                {ready && activePlaceId === place.id && (
+                                    <button type="button" aria-haspopup="dialog" className="btn btn-outline mr-3 shrink-0" onClick={() => openDetails(place)}>상세 보기</button>
+                                )}
                             </li>)}
-                        </ul>
+                        </ul>)}
                         {!visible.length && !loading && !error && <p className="p-4 text-sm text-muted">조건에 맞는 장소가 없습니다.</p>}
                     </section>
                 </div>
@@ -285,9 +316,24 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
 }
 
 
+function isPlaceInViewport(place: CatalogPlace, { south, north, west, east }: Bounds) {
+    const { lat, lng } = place;
+    if (lat === null || lng === null || lat < south || lat > north) return false;
+    return west <= east ? lng >= west && lng <= east : lng >= west || lng <= east;
+}
+
+function currentLocation(): Promise<google.maps.LatLngLiteral> {
+    if (!navigator.geolocation) return Promise.reject(new Error('기기에서 현재 위치를 지원하지 않습니다.'));
+    return new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(
+        ({ coords }) => resolve({ lat: coords.latitude, lng: coords.longitude }),
+        () => reject(new Error('기기의 위치 권한을 확인해 주세요.')),
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
+    ));
+}
+
 function visibleFirstPin(results: PlaceResult[]) {
     const place = results.find(item => item.place.lat !== null && item.place.lng !== null)?.place;
-    return { lat: place?.lat ?? 37.5665, lng: place?.lng ?? 126.978 };
+    return place && place.lat !== null && place.lng !== null ? { lat: place.lat, lng: place.lng } : undefined;
 }
 
 function NearbyCircle({ area }: { area?: { lat: number; lng: number; radius: number } }) {
@@ -298,6 +344,8 @@ function NearbyCircle({ area }: { area?: { lat: number; lng: number; radius: num
             map, center: { lat: area.lat, lng: area.lng }, radius: area.radius,
             fillColor: '#07808b', fillOpacity: 0.12, strokeColor: '#07808b', strokeOpacity: 0.7, strokeWeight: 1, clickable: false,
         });
+        const bounds = circle.getBounds();
+        if (bounds) map.fitBounds(bounds, 32);
         return () => circle.setMap(null);
     }, [map, area]);
     return null;

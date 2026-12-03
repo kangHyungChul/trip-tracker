@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from './LoadingSkeleton';
 import { ChevronDown, CloudSun } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Stop } from '../types';
@@ -59,7 +60,8 @@ function Forecast({ stop, date, timeZone }: { stop: Stop; date: string; timeZone
         );
         return () => { active = false; };
     }, [lat, lng, date, status]);
-    if (status || !result || typeof result === 'string') return <p role="status" className="mt-1 text-muted">{status || (typeof result === 'string' ? result : '예보 불러오는 중…')}</p>;
+    if (status || typeof result === 'string') return <p role="status" className="mt-1 text-muted">{status || (typeof result === 'string' ? result : '')}</p>;
+    if (!result) return <LoadingSkeleton label="장소별 예보 불러오는 중" count={1} className="max-w-64" />;
     const hour = start ? start.slice(0, 2) : '12';
     const hourLabel = `${hour}:00`;
     const index = result.time.indexOf(`${date}T${hourLabel}`);

@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from './LoadingSkeleton';
 import { ChevronDown, ChevronUp, Route } from 'lucide-react';
 import type { Stop } from '../types';
 import type { useRouteCalculation } from '../hooks/useRouteCalculation';
@@ -65,10 +66,10 @@ export function RoutePanel({ stops, variant, bottomInset, open: routePanelOpen, 
             )}
             <div role="status" aria-live="polite" className="mt-1 text-[11px] text-muted">
                 {!currentRoute && stops.length > 1 && `버튼을 누르면 일정 순서대로 경로를 계산합니다.${hadRoute ? ' 변경된 일정은 다시 계산해 주세요.' : ''}`}
-                {currentRoute?.loading && '경로를 불러오고 있습니다.'}
                 {currentRoute?.error && <span className="text-danger">{currentRoute.error}</span>}
                 {currentRoute && !currentRoute.loading && !currentRoute.error && `${confirmedLegs}/${Math.max(0, stops.length - 1)}개 이동 구간 확인${confirmedLegs < stops.length - 1 ? ' · 경로 확인이 필요한 구간이 있어요.' : ''}`}
             </div>
+            {currentRoute?.loading && <LoadingSkeleton label="구간별 경로 계산 중" count={2} />}
             {currentRoute?.diagnostic && (
                 <details className="mt-1 text-[11px]">
                     <summary className="cursor-pointer text-danger">오류 상세</summary>

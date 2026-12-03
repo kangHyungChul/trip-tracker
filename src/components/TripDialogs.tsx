@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from './LoadingSkeleton';
 import { lazy, Suspense, type ComponentProps } from 'react';
 import type { Day, Stop, Trip } from '../types';
 import { addDays } from '../lib/datetime';
@@ -57,7 +58,7 @@ export function TripDialogs({ dialog, closeDialog, trip, day, effectiveDays, vis
         <>
             {dialog?.type === 'live' && <LiveSchedule days={effectiveDays} timeZone={trip.timeZone} onClose={() => closeDialog('live')} onVisit={onVisit} />}
             {dialog?.type === 'correction' && <CoordinateCorrection trip={trip} onClose={() => closeDialog('correction')} onApply={onApplyCoordinates} />}
-            <Suspense fallback={<p role="status" className="fixed top-4 right-4 z-50 rounded-lg border border-line bg-paper px-3 py-2 text-xs shadow-card">편집 화면을 불러오는 중…</p>}>
+            <Suspense fallback={<LoadingSkeleton label="편집 화면 불러오는 중" count={2} className="fixed top-4 right-4 z-50 w-56 rounded-lg border border-line bg-paper p-2 shadow-card" />}>
                 {schedulingCandidate && <CandidateScheduleDialog key={schedulingCandidate.id} candidate={schedulingCandidate} days={trip.days} initialDayId={day?.id ?? ''} onClose={() => closeDialog('scheduleCandidate')} onSave={addCandidateToSchedule} />}
                 {editStopId !== undefined && <StopEditDialog open stop={editStop} bias={bias} currency={trip.currency} candidates={trip.candidates ?? []} onClose={() => closeDialog('editStop')} onSave={saveStop} />}
                 {editDayId !== undefined && <DayEditDialog

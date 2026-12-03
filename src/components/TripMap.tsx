@@ -12,7 +12,9 @@ import { useMaps } from '../hooks/useMaps';
 import { useToast } from '../hooks/useToast';
 import { ExternalLink } from './common';
 import { StopIcon, stopIconName } from './StopIcon';
+import { LoadingSkeleton } from './LoadingSkeleton';
 import { PlaceMarker } from './PlaceMarker';
+import { BASE_MAP_OPTIONS, DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM, PLACE_MAP_ZOOM } from '../lib/googleMaps';
 import { MAP_ICON_BUTTON, ROUTE_COLORS, type MapVariant } from './mapPresentation';
 import { RoutePanel } from './RoutePanel';
 import { RoutePolylines } from './RoutePolylines';
@@ -52,8 +54,6 @@ interface TripMapProps {
 /** 이 지도의 ID. useMap(MAP_ID) 로 지도 인스턴스를 꺼낼 때 사용합니다. */
 const MAP_ID = 'trip-map';
 /** 처음 표시 위치·확대 수준 (표시할 일정이나 후보가 하나도 없을 때). 한국~일본이 한 화면에 보이는 넓은 지도 */
-const DEFAULT_CENTER = { lat: 35.5, lng: 132 };
-const DEFAULT_ZOOM = 5;
 /** 지도 높이 (화면 크기별) */
 const MAP_HEIGHT = 'h-[365px] max-tab:h-[310px] max-phone:h-[270px]';
 /** 지도에 그릴 항목 하나 (일정 핀 또는 후보 배지) */
@@ -106,7 +106,7 @@ function MapPlaceholder({ status, onOpenSettings, fill }: { status: ReturnType<t
             </>
         );
     } else {
-        body = <span className="text-[12px] text-muted">지도를 불러오는 중…</span>;
+        body = <LoadingSkeleton label="지도를 불러오는 중" shape="map" className="w-full max-w-sm" />;
     }
     // fill 모드: 아래쪽은 바텀시트가 가리므로 안내를 위쪽(items-start)에 둡니다.
     const layout = fill ? 'h-full place-items-start pt-10' : `${MAP_HEIGHT} place-items-center`;
@@ -280,19 +280,12 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
                     id={MAP_ID}
                     mapId={config.mapId} // 고급 마커(AdvancedMarker)를 쓰려면 Map ID 가 필요
                     // 첫 항목(일정 → 위치 있는 후보 순) 근처에서 시작하고, 곧바로 fitAll 이 전체가 보이게 맞춥니다.
-                    defaultCenter={items[0]?.position ?? DEFAULT_CENTER}
-                    defaultZoom={items[0] ? 11 : DEFAULT_ZOOM}
-                    // 지도 위에서는 휠·한 손가락으로 바로 조작합니다. Ctrl 안내도 표시하지 않습니다.
-                    gestureHandling="greedy"
-                    mapTypeControl={false}
-                    streetViewControl={false}
-                    // 확대·이동은 휠·드래그·터치로 조작하고, 기본 줌·방향 화살표는 숨깁니다.
-                    zoomControl={false}
+                    defaultCenter={items[0]?.position ?? DEFAULT_MAP_CENTER}
+                    defaultZoom={items[0] ? PLACE_MAP_ZOOM : DEFAULT_MAP_ZOOM}
+                    {...BASE_MAP_OPTIONS}
                     fullscreenControl={!fill}
-                    cameraControl={false}
-                    clickableIcons={false} // 구글 기본 장소 아이콘 클릭 정보창 끄기
                     onClick={() => setInfoId(null)}
-                    className={`${fill || desktop ? 'h-full' : MAP_HEIGHT} bg-[#e2e9df]`}
+                    className={`${fill || desktop ? 'h-full' : MAP_HEIGHT}`}
                 >
                     <RoutePolylines results={routeResults} color={routeColor} />
                     {[...groups].map(([key, group]) => {

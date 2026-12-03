@@ -15,6 +15,22 @@ import { GOOGLE_MAPS_CONFIG_KEY, readItem, removeItem, writeItem } from './stora
  */
 export const DEMO_MAP_ID = 'DEMO_MAP_ID';
 
+export const DEFAULT_MAP_CENTER = { lat: 35.5, lng: 132 };
+export const DEFAULT_MAP_ZOOM = 5;
+export const PLACE_MAP_ZOOM = 11;
+
+export const BASE_MAP_OPTIONS = {
+    gestureHandling: 'greedy',
+    scrollwheel: true,
+    mapTypeControl: false,
+    streetViewControl: false,
+    zoomControl: false,
+    fullscreenControl: true,
+    cameraControl: false,
+    clickableIcons: false,
+    backgroundColor: '#e2e9df',
+} satisfies google.maps.MapOptions;
+
 export interface GoogleMapsConfig {
     apiKey: string;
     mapId: string;

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { CatalogAdmin } from '../components/CatalogAdmin';
 import type { User } from '@supabase/supabase-js';
+import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { AppHeader } from '../components/AppHeader';
 import { getMemberClient, memberAuthConfigured } from '../lib/memberAuth';
 
@@ -96,13 +97,14 @@ export function MemberPage({ admin }: { admin: boolean }) {
             <AppHeader>
                 <a href="#/" className="btn btn-soft">여행 목록</a>
             </AppHeader>
+            {admin && user ? <AccountDetails key={user.id} user={user} admin busy={busy} onSignOut={signOut} error={error} /> : (
             <main className="mx-auto w-full max-w-xl px-5 py-12 max-phone:py-7">
                 <section className="rounded-2xl border border-line bg-paper p-7 max-phone:p-5">
                     <h1 className="mb-6 text-2xl font-semibold">{admin ? '장소 관리' : signup ? '회원가입' : '내 계정'}</h1>
                     {!memberAuthConfigured && <p role="alert">회원 인증 설정이 필요합니다.</p>}
-                                        {error && <p role="alert" className="mb-4 text-sm text-danger">{error}</p>}
+                    {error && <p role="alert" className="mb-4 text-sm text-danger">{error}</p>}
                     {notice && !user && <p role="status" className="mb-4 text-sm">{notice}</p>}
-                    {memberAuthConfigured && user === undefined && !error && <p role="status">로그인 상태 확인 중…</p>}
+                    {memberAuthConfigured && user === undefined && !error && <LoadingSkeleton label="로그인 상태 확인 중" shape="form" count={2} />}
                     {user === null && (
                         <form key={signup ? 'signup' : 'login'} onSubmit={submitAccount} className="grid gap-4">
                             <label className="grid gap-1 text-sm">이메일
@@ -128,15 +130,17 @@ export function MemberPage({ admin }: { admin: boolean }) {
                     )}
                 </section>
             </main>
+            )}
         </>
     );
 }
 
-function AccountDetails({ user, admin, busy, onSignOut }: {
+function AccountDetails({ user, admin, busy, onSignOut, error }: {
     user: User;
     admin: boolean;
     busy: boolean;
     onSignOut: () => void;
+    error?: string;
 }) {
     const [role, setRole] = useState<'loading' | 'member' | 'admin' | 'error'>('loading');
 
@@ -151,13 +155,32 @@ function AccountDetails({ user, admin, busy, onSignOut }: {
         return () => { active = false; };
     }, [user.id]);
 
-    return (
+    if (admin && role === 'admin') {
+        return (
+            <main className="mx-auto w-full max-w-[1680px] px-4 py-6 sm:px-7 lg:px-9">
+                <header className="mb-5 flex flex-wrap items-end justify-between gap-4">
+                    <div>
+                        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">장소 관리</h1>
+                        {user.email && <p className="mt-1 break-all text-sm text-muted">{user.email}</p>}
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                        <a className="btn btn-outline" href="#/places">사용자 화면 ↗</a>
+                        <button type="button" className="btn btn-outline" disabled={busy} onClick={onSignOut}>로그아웃</button>
+                    </div>
+                </header>
+                {error && <p role="alert" className="mb-4 text-sm text-danger">{error}</p>}
+                <CatalogAdmin />
+            </main>
+        );
+    }
+
+    const details = (
         <div className="grid gap-4">
             <p className="break-all text-sm text-muted">{user.email}</p>
-            {role === 'loading' && <p role="status">회원 권한 확인 중…</p>}
+            {role === 'loading' && <LoadingSkeleton label="회원 권한 확인 중" count={1} />}
             {role === 'error' && <p role="alert">회원 권한을 확인하지 못했습니다. 새로고침해 주세요.</p>}
             {role === 'member' && (admin ? <p role="alert">관리자 권한이 필요한 화면입니다.</p> : <p>일반 회원</p>)}
-            {role === 'admin' && (admin ? <CatalogAdmin /> : <p>관리자</p>)}
+            {role === 'admin' && <p>관리자</p>}
             <div className="flex flex-wrap gap-2">
                 {role === 'admin' && !admin && <a className="btn btn-primary" href="#/admin">장소 어드민</a>}
                 {admin && <a className="btn btn-outline" href="#/account">내 계정</a>}
@@ -165,5 +188,15 @@ function AccountDetails({ user, admin, busy, onSignOut }: {
             </div>
         </div>
     );
+
+    return admin ? (
+        <main className="mx-auto w-full max-w-xl px-5 py-12">
+            <section className="rounded-2xl border border-line bg-paper p-6">
+                <h1 className="mb-4 text-2xl font-semibold">장소 관리</h1>
+                {error && <p role="alert" className="mb-4 text-sm text-danger">{error}</p>}
+                {details}
+            </section>
+        </main>
+    ) : details;
 }
 

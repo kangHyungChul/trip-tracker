@@ -3,6 +3,7 @@
 
 import { errorMessage } from './lib/errors';
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { LoadingSkeleton } from './components/LoadingSkeleton';
 import { AppHeader } from './components/AppHeader';
 import { SettingsDialog } from './components/SettingsDialog';
 import { SyncCoordinator } from './components/SyncCoordinator';
@@ -23,7 +24,7 @@ export default function App() {
     const [settingsOpen, setSettingsOpen] = useState(false);
     const openSettings = () => setSettingsOpen(true);
 
-    if (route.page === 'places') return <Suspense fallback={<p role="status">장소 화면을 여는 중…</p>}><PlacesPage key={`${route.tripId}/${route.dayId}`} initialTripId={route.tripId} initialDayId={route.dayId} /></Suspense>;
+    if (route.page === 'places') return <Suspense fallback={<><AppHeader /><LoadingSkeleton label="장소 화면을 여는 중" className="mx-auto max-w-[1280px] p-6" /></>}><PlacesPage key={`${route.tripId}/${route.dayId}`} initialTripId={route.tripId} initialDayId={route.dayId} /></Suspense>;
 
     if (signupReturn && route.page === 'home' && !window.location.hash) return <MemberPage admin={false} />;
 
@@ -80,7 +81,7 @@ function TripRoute({ id, onOpenSettings }: { id: string; onOpenSettings: () => v
             <AppHeader />
             <main className="mx-auto max-w-[700px] px-[22px] py-16 text-center">
                 {loading ? (
-                    <p className="text-[13px] text-muted">클라우드에서 여행을 불러오는 중…</p>
+                    <LoadingSkeleton label="클라우드에서 여행을 불러오는 중" className="rounded-xl border border-line bg-paper p-4" />
                 ) : (
                     <>
                         <h1 className="text-[24px] font-semibold">{stored.status === 'missing' ? '여행을 찾을 수 없습니다' : '여행 데이터를 읽지 못했습니다'}</h1>
