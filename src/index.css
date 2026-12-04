@@ -420,8 +420,19 @@
         background: var(--color-primary-soft);
         text-align: center;
     }
-    .map-group-pin-selected { background: var(--color-primary); color: #fff; }
+    /* 선택된 묶음 핀: 단일 핀(.pin-selected)과 같은 흰 테두리 + 남보라 바깥선. 안쪽 번호는 어두운 칸(흰 글자 대비 7:1), 선택된 번호만 흰 칸 */
+    .map-group-pin-selected {
+        border-color: #fff;
+        background: var(--color-primary);
+        color: #fff;
+        outline: 3px solid var(--color-primary);
+        outline-offset: 1px;
+    }
+    .map-group-pin-selected > span { background: #00000030; color: #fff; }
     .map-group-pin > .map-group-number-selected { background: #fff; color: var(--color-primary-deep); }
+    /* 지도 마커는 브라우저 기본 검은 초점 테두리 대신 핀 모양에 맞춘 남보라 테두리를 씁니다. */
+    gmp-advanced-marker:focus-visible { outline: none; }
+    gmp-advanced-marker:focus-visible :is(.pin, .candidate-badge, .map-group-pin) { outline: 3px solid var(--color-primary); outline-offset: 1px; }
     .pin-number {
         position: absolute;
         top: -9px;
@@ -440,7 +451,9 @@
         line-height: 1;
     }
     .map-info-title {
-        display: block;
+        display: flex;
+        align-items: center;
+        gap: 8px;
         padding-top: 2px;
         font-size: 14px;
         font-weight: 700;
@@ -454,8 +467,23 @@
         color: var(--color-ink);
     }
     .map-info p { margin: 0 0 6px; color: var(--color-muted); }
-    .map-info-actions { display: flex; align-items: center; gap: 10px; }
-    .map-info a { color: var(--color-primary-ink); font-weight: 600; }
+    .map-info-actions { display: flex; align-items: center; gap: 8px; }
+    .map-info a:not(.navlink) { color: var(--color-primary-ink); font-weight: 600; }
+    /* 정보창 제목 앞 역 번호 (일정 카드의 .stop-no 를 작게) */
+    .map-info-no {
+        display: grid;
+        flex-shrink: 0;
+        place-items: center;
+        min-width: 24px;
+        height: 24px;
+        padding: 0 4px;
+        border: 2px solid var(--color-primary);
+        border-radius: 6px;
+        color: var(--color-primary-deep);
+        font-size: 12px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {

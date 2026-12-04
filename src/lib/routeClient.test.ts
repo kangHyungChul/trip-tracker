@@ -36,13 +36,13 @@ describe('구간 재사용과 요청 공유', () => {
         expect(fetch.mock.calls[1][0]).toMatchObject({ origin: point(stops[1]), destination: point(stops[2]), intermediates: [{ location: { lat: stops[1].lat, lng: 128 } }] });
         expect(response.results.map(r => [r.batch.start, r.batch.end])).toEqual([[0, 1], [1, 3], [3, 4]]);
     });
-    it('이동수단·방향·실제 도착지 변경은 기존 구간과 혼동하지 않는다', async () => {
+    it('이동수단·방향·좌표 변경은 기존 구간과 혼동하지 않는다', async () => {
         const fetch = vi.fn(async () => result(stops.slice(0, 2)));
         const client = createRouteClient(fetch, createRoutePathCache(null));
         await client.calculate(stops.slice(0, 2));
         await client.calculate([stops[1], stops[0]]);
         await client.calculate([stops[0], { ...stops[1], mode: 'walking' }]);
-        await client.calculate([stops[0], { ...stops[1], arrival: { type: 'parking', name: '', lat: 38, lng: 128 } }]);
+        await client.calculate([stops[0], { ...stops[1], lat: 38, lng: 128 }]);
         expect(fetch).toHaveBeenCalledTimes(4);
     });
     it('15분 이상 진행 중인 요청과 강제 갱신도 중복 호출하지 않는다', async () => {

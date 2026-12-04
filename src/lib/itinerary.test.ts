@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildRouteBatches, routeKey } from './routes';
 import { createTrip, parseTrip, validateTrip } from './trip';
-import { arrivalLabel, scheduleCandidate, stopDestination, stopPosition } from './itinerary';
+import { scheduleCandidate, stopDestination, stopPosition } from './itinerary';
 import { STOP_ICON_LABELS } from './stopIcons';
 import seed from '../test/fixtures/legacy-trip.json';
 
@@ -60,31 +59,14 @@ describe('여행 공통 후보', () => {
     });
 });
 
-describe('실제 도착 지점', () => {
-    it('장소 위치를 보존하면서 지도·경로·길찾기에 도착 좌표를 사용한다', () => {
+describe('길찾기 목적지', () => {
+    it('예전 백업의 도착 지점·당일 후보 값은 읽을 때 버리고 장소 좌표·검색어를 쓴다', () => {
         const trip = fresh();
         const stop = trip.days[0].stops[1];
-        const original = { lat: stop.lat, lng: stop.lng };
-        const key = routeKey(trip.days[0].stops);
-        stop.arrival = { type: 'parking', name: '동문 주차장', lat: 31.123, lng: 130.456 };
-        expect(stopPosition(stop)).toEqual({ lat: 31.123, lng: 130.456 });
-        expect(stopDestination(stop)).toBe('31.123,130.456');
-        expect(arrivalLabel(stop.arrival)).toBe('주차장 · 동문 주차장');
-        expect(routeKey(trip.days[0].stops)).not.toBe(key);
-        const batch = buildRouteBatches(trip.days[0].stops.slice(0, 2))[0];
-        expect(batch.request.destination).toEqual(stopPosition(stop));
+        Object.assign(stop, { arrival: { type: 'parking', name: '동문 주차장', lat: 31.123, lng: 130.456 }, candidateIds: ['x'], selectedCandidateId: 'x' });
         const restored = parseTrip(JSON.parse(JSON.stringify(trip))).days[0].stops[1];
-        expect(restored.arrival).toEqual(stop.arrival);
-        expect({ lat: restored.lat, lng: restored.lng }).toEqual(original);
-        delete stop.arrival;
-        expect(stopPosition(stop)).toEqual(original);
-        expect(stopDestination(stop)).toBe(stop.query);
-    });
-    it('잘못된 도착 지점과 좌표를 거부한다', () => {
-        for (const arrival of [{ type: 'exit', name: '', lat: 30, lng: 130 }, { type: 'entrance', name: '', lat: 999, lng: 130 }, { type: 'parking', name: '', lat: 30 }]) {
-            const trip = fresh();
-            Object.assign(trip.days[0].stops[0], { arrival });
-            expect(() => validateTrip(trip)).toThrow();
-        }
+        expect('arrival' in restored || 'candidateIds' in restored || 'selectedCandidateId' in restored).toBe(false);
+        expect(stopPosition(restored)).toEqual({ lat: stop.lat, lng: stop.lng });
+        expect(stopDestination(restored)).toBe(stop.query);
     });
 });

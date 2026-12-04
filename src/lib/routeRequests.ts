@@ -1,7 +1,7 @@
 import type { Stop, TravelMode } from '../types';
 import { stopPosition } from './itinerary';
 
-export type RouteStop = Pick<Stop, 'lat' | 'lng' | 'mode' | 'arrival'>;
+export type RouteStop = Pick<Stop, 'lat' | 'lng' | 'mode'>;
 export interface RouteBatch {
     start: number;
     end: number;

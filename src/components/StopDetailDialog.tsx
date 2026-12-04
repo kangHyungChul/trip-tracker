@@ -3,9 +3,11 @@ import { gmaps } from '../lib/links';
 import { ExternalLink, Fact, SourceLink } from './common';
 import { Modal, ModalFooter, ModalHead } from './Modal';
 import type { Stop } from '../types';
-import { arrivalLabel, stopDestination } from '../lib/itinerary';
+import { stopDestination } from '../lib/itinerary';
 
 import { StopWeather } from './StopWeather';
+import { PlaceCategoryIcon } from './PlaceCategoryIcon';
+import { stopIconName } from './StopIcon';
 import { HoursSummary } from './ScheduleExtras';
 
 interface StopDetailDialogProps {
@@ -26,6 +28,7 @@ export function StopDetailDialog({ stop, date, timeZone, checkedAt, onClose, onE
                 <>
                     <ModalHead
                         id="detail-title"
+                        icon={<PlaceCategoryIcon category={stopIconName(stop)} color={stop.iconColor} />}
                         subtitle={stop.kind}
                         title={stop.title}
                         onClose={onClose}
@@ -35,8 +38,6 @@ export function StopDetailDialog({ stop, date, timeZone, checkedAt, onClose, onE
                         <div className="grid gap-2">
                             {stop.fee && <Fact label="비용">{stop.fee}</Fact>}
                             {stop.parking && <Fact label="주차">{stop.parking}</Fact>}
-                            {stop.query && <Fact label="검색">{stop.query}</Fact>}
-                            {stop.arrival && <Fact label="도착">{arrivalLabel(stop.arrival)}</Fact>}
                             {/* 영업시간은 직접 입력한 경우에만 표시 (입력하지 않은 장소마다 '미확인'이 붙지 않도록) */}
                             {stop.businessHours && <Fact label="영업"><HoursSummary stop={stop} date={date} inline /></Fact>}
                         </div>

@@ -25,7 +25,7 @@ import { RoutePolylines } from './RoutePolylines';
 import { MapFilterDialog } from './MapFilterDialog';
 import type { useRouteCalculation } from '../hooks/useRouteCalculation';
 import type { Candidate, Stop } from '../types';
-import { arrivalLabel, currentCandidateId, stopDestination, stopPosition } from '../lib/itinerary';
+import { currentCandidateId, stopDestination, stopPosition } from '../lib/itinerary';
 import { type StopIcon as Category } from '../lib/stopIcons';
 
 /** 지도 포커스 요청. 같은 항목을 다시 눌러도 동작하도록 매번 다른 nonce 를 붙입니다. */
@@ -405,16 +405,12 @@ function GroupedPin({ group, active }: { group: MapItem[]; active?: MapItem }) {
 /** 정보창 제목 (닫기 버튼과 같은 줄에 표시) */
 function InfoTitle({ item }: { item: MapItem }) {
     return (
+        // [역 번호 또는 후보 아이콘] 제목 — 일정 카드·모달 머리와 같은 배치
         <strong className="map-info-title">
-            {item.type === 'stop' ? (
-                `${item.number}. ${item.stop.title}`
-            ) : (
-                // 후보도 지도 배지와 같은 사용자 색상과 대비를 사용합니다.
-                <>
-                    <span className="mr-1 inline-flex align-middle"><PlaceMarker icon={item.candidate.catalogIcon ?? item.candidate.category} color={item.candidate.iconColor} /></span>
-                    {item.candidate.name}
-                </>
-            )}
+            {item.type === 'stop'
+                ? <span className="map-info-no">{item.number}</span>
+                : <PlaceMarker icon={item.candidate.catalogIcon ?? item.candidate.category} color={item.candidate.iconColor} />}
+            <span className="min-w-0">{item.type === 'stop' ? item.stop.title : item.candidate.name}</span>
         </strong>
     );
 }
@@ -425,13 +421,9 @@ function InfoContent({ item, onStopDetail, onCandidateDetail }: { item: MapItem;
         const { stop } = item;
         return (
             <div className="map-info">
-
-                {stop.arrival && <p>도착: {arrivalLabel(stop.arrival)}</p>}
                 <div className="map-info-actions">
-                    <ExternalLink href={gmaps(stopDestination(stop), true, stop.mode)}>길찾기</ExternalLink>
-                    <button type="button" className="btn btn-outline btn-sm" onClick={() => onStopDetail(stop.id)}>
-                        자세히
-                    </button>
+                    <ExternalLink href={gmaps(stopDestination(stop), true, stop.mode)} className="navlink">길찾기</ExternalLink>
+                    <button type="button" className="btn btn-ghost btn-sm text-muted" onClick={() => onStopDetail(stop.id)}>자세히</button>
                 </div>
             </div>
         );
@@ -443,11 +435,8 @@ function InfoContent({ item, onStopDetail, onCandidateDetail }: { item: MapItem;
         <div className="map-info">
             {summary && <p>{summary}</p>}
             <div className="map-info-actions">
-                <ExternalLink href={gmaps(candidate.query, true)}>길찾기</ExternalLink>
-                <ExternalLink href={gmaps(candidate.query, true, 'walking')}>도보</ExternalLink>
-                {onCandidateDetail && <button type="button" className="btn btn-outline btn-sm" onClick={() => onCandidateDetail(candidate.id)}>
-                    자세히
-                </button>}
+                <ExternalLink href={gmaps(candidate.query, true)} className="navlink">길찾기</ExternalLink>
+                {onCandidateDetail && <button type="button" className="btn btn-ghost btn-sm text-muted" onClick={() => onCandidateDetail(candidate.id)}>자세히</button>}
             </div>
         </div>
     );

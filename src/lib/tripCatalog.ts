@@ -1,7 +1,6 @@
 import type { Candidate, Stop, Trip } from '../types';
 import { distanceKilometers } from './coordinates';
 import { STOP_ICON_LABELS } from './stopIcons';
-import { effectiveStop } from './planning';
 import { catalogDetailText, catalogMenu } from './catalogDetails';
 import { getMemberClient } from './memberAuth';
 import { catalogPlaceMarker, type CatalogPlace } from './placeCatalog';
@@ -21,16 +20,11 @@ export function tripCatalogReferences(trip: Pick<Trip, 'days' | 'candidates'>): 
     return [
         ...[...candidates.values()].map(item => ({ key: item.id, id: candidateCatalogId(item), name: item.name, localName: item.localQuery, lat: item.lat, lng: item.lng })),
         ...trip.days.flatMap(day => day.stops.map(stop => {
-            const selected = stop.selectedCandidateId && stop.candidateIds?.includes(stop.selectedCandidateId)
-                ? candidates.get(stop.selectedCandidateId) : undefined;
-            const effective = effectiveStop(stop, candidates);
             const sourceId = stop.sourceCandidateId;
-            const linked = selected && effective !== stop && effective.selectedCandidateId
-                ? candidateCatalogId(selected)
-                : stop.catalogPlaceId ?? candidateCatalogId(candidates.get(sourceId ?? ''))
-                    ?? (sourceId?.startsWith('catalog-') ? sourceId.slice(8) : undefined);
-            return { key: stop.id, id: validId(linked) ? linked : undefined, name: effective.title,
-                localName: effective.localQuery, lat: effective.lat, lng: effective.lng };
+            const linked = stop.catalogPlaceId ?? candidateCatalogId(candidates.get(sourceId ?? ''))
+                ?? (sourceId?.startsWith('catalog-') ? sourceId.slice(8) : undefined);
+            return { key: stop.id, id: validId(linked) ? linked : undefined, name: stop.title,
+                localName: stop.localQuery, lat: stop.lat, lng: stop.lng };
         })),
     ];
 }

@@ -2,27 +2,26 @@ import { describe, expect, it } from 'vitest';
 import { applyCoordinateChanges, coordinateTargets } from '../components/CoordinateCorrection';
 import { stopDestination } from './itinerary';
 import { gmaps } from './links';
-import { businessStatus, effectiveStop, localDateTime } from './planning';
+import { businessStatus, localDateTime } from './planning';
 import { buildRouteBatches } from './routeRequests';
 import { blankCandidate, blankStop, parseTrip, validateTrip } from './trip';
 import seed from '../test/fixtures/legacy-trip.json';
 
 describe('여행 현장 기능', () => {
-    it('버전 3 백업을 검증하고 복원할 때 교통·후보·영업 정보를 보존한다', () => {
+    it('버전 3 백업을 검증하고 복원할 때 교통·영업 정보를 보존한다', () => {
         const trip = parseTrip(seed);
         trip.timeZone = 'Asia/Tokyo';
         const candidate = { ...blankCandidate(), id: 'dinner-option', name: '저녁 후보', query: 'Hakodate dinner', lat: 41.77, lng: 140.73, businessHours: { close: '21:00' } };
         trip.candidates?.push(candidate);
         const stop = trip.days[0].stops[0];
-        Object.assign(stop, { mode: 'transit', transport: { service: '노면전차', line: '2' }, candidateIds: [candidate.id], selectedCandidateId: candidate.id });
+        Object.assign(stop, { mode: 'transit', transport: { service: '노면전차', line: '2' }, businessHours: { close: '20:00' } });
         const restored = validateTrip(JSON.parse(JSON.stringify(trip)));
         const saved = restored.days[0].stops[0];
-        const effective = effectiveStop(saved, new Map(restored.candidates?.map(place => [place.id, place])));
         expect(saved.title).toBe(stop.title);
         expect(saved.transport?.line).toBe('2');
-        expect(effective.title).toBe(candidate.name);
-        expect(effective.businessHours?.close).toBe('21:00');
-        expect(gmaps(stopDestination(effective), true, effective.mode)).toContain('destination=41.77%2C140.73&travelmode=transit');
+        expect(saved.businessHours?.close).toBe('20:00');
+        expect(restored.candidates?.find(place => place.id === candidate.id)?.businessHours?.close).toBe('21:00');
+        expect(gmaps(stopDestination(saved), true, saved.mode)).toContain('travelmode=transit');
         expect(localDateTime(restored.timeZone, new Date('2026-12-29T15:30:00Z'))).toEqual({ date: '2026-12-30', time: '00:30' });
     });
 

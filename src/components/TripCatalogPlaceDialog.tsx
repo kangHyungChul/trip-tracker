@@ -5,6 +5,7 @@ import { modeLabels } from '../lib/planning';
 import { Modal, ModalFooter, ModalHead } from './Modal';
 import { CatalogPlaceDetail } from './CatalogPlaceDetail';
 import { PlaceCategoryIcon } from './PlaceCategoryIcon';
+import { placeCategoryLabel } from '../lib/placeCategories';
 import { PlaceIconPicker } from './PlaceIconPicker';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import type { StopIcon } from '../lib/stopIcons';
@@ -12,16 +13,15 @@ import { stopIconName } from './StopIcon';
 import { ExternalLink, SourceLink } from './common';
 import { gmaps } from '../lib/links';
 
-export type TripPlaceSettings = Pick<CatalogPlaceOverrides, 'catalogIcon' | 'catalogIconColor'> & { note: string; mode?: TravelMode; selectedCandidateId?: string };
+export type TripPlaceSettings = Pick<CatalogPlaceOverrides, 'catalogIcon' | 'catalogIconColor'> & { note: string; mode?: TravelMode };
 
-export function TripCatalogPlaceDialog({ item, place, loading, linked, edit, hasPrevious, linkedCandidates, scheduleDetails, onClose, onEdit, onSave, onDelete }: {
+export function TripCatalogPlaceDialog({ item, place, loading, linked, edit, hasPrevious, scheduleDetails, onClose, onEdit, onSave, onDelete }: {
     item: Candidate | Stop;
     place?: CatalogPlace;
     loading?: boolean;
     linked?: boolean;
     edit?: boolean;
     hasPrevious?: boolean;
-    linkedCandidates?: readonly Candidate[];
     scheduleDetails?: ReactNode;
     onClose: () => void;
     onEdit?: () => void;
@@ -32,8 +32,9 @@ export function TripCatalogPlaceDialog({ item, place, loading, linked, edit, has
     const marker = place ? catalogPlaceMarker(place) : undefined;
     return <Modal open onClose={onClose} labelledBy="trip-catalog-place-heading">
         <ModalHead id="trip-catalog-place-heading" title={edit ? '여행에서 편집' : title}
-            subtitle={edit ? title : marker && <PlaceCategoryIcon {...marker} />} onClose={onClose} />
-        {edit && onSave ? <TripPlaceSettingsForm item={item} marker={marker} hasPrevious={hasPrevious} linkedCandidates={linkedCandidates}
+            icon={edit ? undefined : <PlaceCategoryIcon {...(marker ?? { category: 'title' in item ? stopIconName(item) : item.catalogIcon ?? item.category, color: item.iconColor })} />}
+            subtitle={edit ? title : place ? [placeCategoryLabel(place.category), place.local_name].filter(Boolean).join(' · ') : undefined} onClose={onClose} />
+        {edit && onSave ? <TripPlaceSettingsForm item={item} marker={marker} hasPrevious={hasPrevious}
             onSave={onSave} onClose={onClose} onDelete={onDelete} /> :
             <>
                 <div className="grid gap-4 p-5">
@@ -59,11 +60,10 @@ export function TripCatalogPlaceDialog({ item, place, loading, linked, edit, has
     </Modal>;
 }
 
-function TripPlaceSettingsForm({ item, marker, hasPrevious, linkedCandidates, onSave, onClose, onDelete }: {
+function TripPlaceSettingsForm({ item, marker, hasPrevious, onSave, onClose, onDelete }: {
     item: Candidate | Stop;
     marker?: ReturnType<typeof catalogPlaceMarker>;
     hasPrevious?: boolean;
-    linkedCandidates?: readonly Candidate[];
     onSave: (settings: TripPlaceSettings) => void;
     onClose: () => void;
     onDelete?: () => void;
@@ -71,12 +71,11 @@ function TripPlaceSettingsForm({ item, marker, hasPrevious, linkedCandidates, on
     const [note, setNote] = useState(item.note ?? '');
     const [icon, setIcon] = useState<StopIcon | undefined>(item.catalogIcon);
     const [color, setColor] = useState(item.catalogIconColor);
-    const [selectedCandidateId, setSelectedCandidateId] = useState('title' in item ? item.selectedCandidateId ?? '' : '');
     const [mode, setMode] = useState('mode' in item ? item.mode : undefined);
     const defaultIcon = marker?.category ?? ('title' in item ? stopIconName(item) : item.category);
     function submit(event: FormEvent) {
         event.preventDefault();
-        onSave({ note: note.trim(), catalogIcon: icon, catalogIconColor: color, mode, selectedCandidateId: selectedCandidateId || undefined });
+        onSave({ note: note.trim(), catalogIcon: icon, catalogIconColor: color, mode });
     }
     return <form onSubmit={submit}>
         <div className="grid gap-4 p-5">
@@ -86,12 +85,6 @@ function TripPlaceSettingsForm({ item, marker, hasPrevious, linkedCandidates, on
             {hasPrevious && mode && <label className="field">이전 장소에서 이동수단
                 <select value={mode} onChange={event => setMode(event.target.value as TravelMode)}>
                     {Object.entries(modeLabels).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
-                </select>
-            </label>}
-            {!!linkedCandidates?.length && <label className="field">현재 방문할 후보
-                <select value={selectedCandidateId} onChange={event => setSelectedCandidateId(event.target.value)}>
-                    <option value="">기본 장소</option>
-                    {linkedCandidates.map(candidate => <option key={candidate.id} value={candidate.id} disabled={candidate.lat === null}>{candidate.name}</option>)}
                 </select>
             </label>}
             <details>

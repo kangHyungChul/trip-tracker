@@ -19,7 +19,6 @@ import { PlaceCategoryChips } from '../components/PlaceCategoryChips';
 import { applyCoordinateChanges } from '../components/CoordinateCorrection';
 import { useTripCatalog } from '../hooks/useTripCatalog';
 import { catalogCandidateView, catalogStopView, tripStopNote } from '../lib/tripCatalog';
-import { effectiveStop } from '../lib/planning';
 import type { TripInfo } from '../components/TripInfoDialog';
 import { TripMap, type FocusRequest } from '../components/TripMap';
 import { TripCollaboratorsDialog } from '../components/TripCollaboratorsDialog';
@@ -108,12 +107,10 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
         const place = catalog.get(candidate.id);
         return place ? catalogCandidateView(candidate, place) : candidate;
     }), [trip.candidates, catalog]);
-    const candidateMap = useMemo(() => new Map(candidates.map(place => [place.id, place])), [candidates]);
     const visibleStops = useMemo(() => day?.stops.map(stop => {
-        const effective = effectiveStop(stop, candidateMap);
         const place = catalog.get(stop.id);
-        return place ? catalogStopView({ ...effective, note: tripStopNote(stop, trip.candidates) }, place) : effective;
-    }), [day, candidateMap, catalog, trip.candidates]);
+        return place ? catalogStopView({ ...stop, note: tripStopNote(stop, trip.candidates) }, place) : stop;
+    }), [day, catalog, trip.candidates]);
     const route = useRouteCalculation(visibleStops ?? []);
     const { view, setView, search, setSearch, categories, setCategories, category, searchPins }
         = useTripListFilter(day, visibleStops, trip.candidates, editable && reorder);
@@ -455,7 +452,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     const dayInfo = day && !searchPins && (!editable || !reorder) && <DayInfoPanel day={day} trip={trip}
         onTravelersChange={editable ? actions.setTravelers : undefined} onEditInfo={editable ? () => setDialog({ type: 'info' }) : undefined} />;
 
-    const schedule = day && <ScheduleList day={day} stops={visibleStops ?? day.stops} candidateMap={candidateMap}
+    const schedule = day && <ScheduleList day={day} stops={visibleStops ?? day.stops}
         matchingIds={searchPins} routeResults={route.currentRoute?.results} selectedId={selectedId} timeZone={trip.timeZone} onFocus={focusItem} onToggleDone={editable ? toggleDone : undefined}
         onDetail={openDetail} />;
 

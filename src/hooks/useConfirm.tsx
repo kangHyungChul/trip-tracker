@@ -112,8 +112,8 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                         </div>
                         {/* 버튼: 취소가 왼쪽, 선택 버튼들은 오른쪽. 모바일에서 줄이 넘치면 줄바꿈 */}
                         <div className="flex flex-wrap justify-end gap-2 border-t border-line bg-bg px-6 py-4 max-phone:px-4">
-                            {/* autoFocus: 실수로 Enter 를 눌러도 삭제되지 않도록 기본 포커스는 취소 버튼 */}
-                            <button type="button" autoFocus className="btn btn-outline" onClick={() => finish(null)}>
+                            {/* data-autofocus: 실수로 Enter 를 눌러도 삭제되지 않도록 기본 포커스는 취소 버튼 */}
+                            <button type="button" data-autofocus className="btn btn-outline" onClick={() => finish(null)}>
                                 {pending.cancelLabel ?? '취소'}
                             </button>
                             {pending.choices.map(choice => (

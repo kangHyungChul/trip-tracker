@@ -74,9 +74,6 @@ export function createTripActions({ getTrip, commit, update }: TripWriter) {
         reorderStops: (dayId: string, stops: Stop[]) => changeDay(dayId, day => ({ ...day, stops })),
         toggleDone: (dayId: string, stopId: string, done: boolean) =>
             changeDay(dayId, day => ({ ...day, stops: day.stops.map(stop => stop.id === stopId ? { ...stop, done } : stop) })),
-        chooseCandidate: (dayId: string, stopId: string, candidateId: string) =>
-            changeDay(dayId, day => ({ ...day, stops: day.stops.map(stop => stop.id === stopId
-                ? { ...stop, selectedCandidateId: candidateId || undefined } : stop) })),
         setTravelers: (travelers: number) => {
             if (Number.isInteger(travelers) && travelers >= 1 && travelers <= 20) update(trip => ({ ...trip, travelers }));
         },

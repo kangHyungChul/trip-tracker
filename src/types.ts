@@ -46,15 +46,8 @@ export type TravelMode = 'driving' | 'walking' | 'transit';
 
 export const TRANSPORT_KEYS = ['service', 'line', 'board', 'alight', 'duration', 'fare', 'alternative'] as const;
 export const BUSINESS_HOURS_KEYS = ['open', 'close', 'lastOrder', 'closedWeekdays', 'exceptions', 'checkedAt', 'source'] as const;
-export type Transport = Partial<Record<typeof TRANSPORT_KEYS[number], string>>;
+type Transport = Partial<Record<typeof TRANSPORT_KEYS[number], string>>;
 export type BusinessHours = Partial<Record<typeof BUSINESS_HOURS_KEYS[number], string>>;
-
-export interface ArrivalPoint {
-    type: 'parking' | 'entrance';
-    name: string;
-    lat: number;
-    lng: number;
-}
 
 /** 하루 일정 안의 방문 장소 */
 export interface Stop extends CatalogPlaceOverrides {
@@ -79,9 +72,6 @@ export interface Stop extends CatalogPlaceOverrides {
     kind: string;         // 종류 태그 (관광, 식사, 숙소 …)
     icon?: StopIcon;       // 지도 아이콘. 이전 백업은 종류에 따라 기본값 지정
     iconColor?: string;
-    arrival?: ArrivalPoint; // 실제 경로 도착점 (장소 원래 좌표는 유지)
-    candidateIds?: string[];
-    selectedCandidateId?: string;
     transport?: Transport;
     businessHours?: BusinessHours;
     sourceCandidateId?: string; // 일정에 추가한 원본 후보 ID

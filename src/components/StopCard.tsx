@@ -6,7 +6,7 @@ import { isInteractiveTarget } from '../lib/dom';
 import type { Stop } from '../types';
 import { StopIcon, stopIconName } from './StopIcon';
 import { iconMarkerStyle, DEFAULT_CANDIDATE_COLOR } from '../lib/iconColors';
-import { arrivalLabel, stopDestination } from '../lib/itinerary';
+import { stopDestination } from '../lib/itinerary';
 import type { ReactNode } from 'react';
 
 interface StopCardProps {
@@ -62,10 +62,7 @@ export function StopCard({ stop, number, selected, onFocus, onToggleDone, onDeta
             </div>
             <div className="planner-card-content">
                 {stop.note && <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed whitespace-pre-wrap text-muted print:line-clamp-none">{stop.note}</p>}
-                {(stop.arrival || stop.fee) && <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
-                    {stop.arrival && <Fact label="도착">{arrivalLabel(stop.arrival)}</Fact>}
-                    {stop.fee && <Fact label="비용">{stop.fee}</Fact>}
-                </div>}
+                {stop.fee && <div className="mt-2 text-xs"><Fact label="비용">{stop.fee}</Fact></div>}
                 {extras}
                 <div className="mt-3 flex flex-wrap items-center gap-2 print:hidden">
                     <ExternalLink href={gmaps(stopDestination(stop), true, stop.mode)} className="navlink">길찾기</ExternalLink>

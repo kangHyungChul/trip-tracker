@@ -2,7 +2,7 @@ import { BusFront, CarFront, Footprints } from 'lucide-react';
 import { mapsDirections } from '../lib/links';
 import { stopCoordinates } from '../lib/itinerary';
 import { businessStatus, modeLabels } from '../lib/planning';
-import type { Candidate, Stop } from '../types';
+import type { Stop } from '../types';
 import { ExternalLink, SourceLink } from './common';
 import { StopWeather } from './StopWeather';
 import { formatRouteDuration } from '../lib/routes';
@@ -37,16 +37,8 @@ export function HoursSummary({ stop, date, compact = false, inline = false }: { 
     </p>;
 }
 
-export function ScheduleExtras({ stop, original, date, timeZone, candidates }: {
-    stop: Stop;
-    original: Stop;
-    date: string;
-    timeZone?: string;
-    candidates: Candidate[];
-}) {
-    const selected = candidates.find(place => place.id === original.selectedCandidateId && place.lat !== null && place.lng !== null);
+export function ScheduleExtras({ stop, date, timeZone }: { stop: Stop; date: string; timeZone?: string }) {
     return <div className="mt-2 space-y-1.5">
-        {selected?.hours && <p className="text-xs text-muted">{selected.hours}</p>}
         <HoursSummary stop={stop} date={date} compact />
         <StopWeather stop={stop} date={date} timeZone={timeZone} />
     </div>;

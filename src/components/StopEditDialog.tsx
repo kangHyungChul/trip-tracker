@@ -1,5 +1,5 @@
 // 직접 등록한 일정 장소의 추가·편집 모달. (등록 장소에서 가져온 일정은 TripCatalogPlaceDialog 에서 메모·이동수단만 편집)
-// 기본: 위치·이름·카테고리·이동수단·메모 / 접어 둔 칸: 당일 고를 후보, 비용·주차, 선택 정보(영업시간·도착 지점 등)
+// 기본: 위치·이름·카테고리·이동수단·메모 / 접어 둔 칸: 비용·주차, 추가 정보(영업시간·아이콘·참고 URL·좌표)
 
 import { useState, type FormEvent } from 'react';
 import { currencySymbol } from '../lib/currency';
@@ -16,8 +16,7 @@ import { isStopIcon } from '../lib/stopIcons';
 import { stopIconName } from './StopIcon';
 import { PlaceIconPicker } from './PlaceIconPicker';
 import { BusinessHoursFields } from './BusinessHoursFields';
-import { transportFields } from '../lib/planning';
-import type { CostUnit, Candidate, Stop, TravelMode } from '../types';
+import type { CostUnit, Stop, TravelMode } from '../types';
 
 interface StopEditDialogProps {
     open: boolean;
@@ -28,7 +27,6 @@ interface StopEditDialogProps {
     bias?: LatLng | null;
     /** 여행 통화 코드 (금액 입력칸 라벨에 표시) */
     currency: string;
-    candidates: Candidate[];
     onClose: () => void;
     /** 저장 요청. id 가 없으면 새 장소입니다. 검증에 성공하면 부모가 모달을 닫습니다. */
     onSave: (stop: Omit<Stop, 'id'> & { id?: string }) => void;
@@ -72,14 +70,10 @@ export function StopEditDialog(props: StopEditDialogProps) {
     );
 }
 
-function EditForm({ stop, bias, currency, candidates, hasPrevious, onClose, onSave }: StopEditDialogProps) {
+function EditForm({ stop, bias, currency, hasPrevious, onClose, onSave }: StopEditDialogProps) {
     // useState 초기화 함수: 처음 열렸을 때 한 번만 장소 데이터를 폼 상태로 복사합니다.
     const [draft, setDraft] = useState<Draft>(() => toDraft(stop));
     const [error, setError] = useState('');
-    const [arrivalType, setArrivalType] = useState<'' | 'parking' | 'entrance'>(stop?.arrival?.type ?? '');
-    const [arrivalLat, setArrivalLat] = useState(stop?.arrival ? String(stop.arrival.lat) : '');
-    const [arrivalLng, setArrivalLng] = useState(stop?.arrival ? String(stop.arrival.lng) : '');
-    const [arrivalName, setArrivalName] = useState(stop?.arrival?.name ?? '');
     // 금액 입력칸 라벨에 붙일 통화 표시 (예: "JPY ¥", 기호가 코드와 같으면 코드만)
     const symbol = currencySymbol(currency);
     const unitLabel = symbol === currency ? currency : `${currency} ${symbol}`;
@@ -94,15 +88,9 @@ function EditForm({ stop, bias, currency, candidates, hasPrevious, onClose, onSa
             setError('지도 위치가 없습니다. 위의 "위치 가져오기"로 구글지도 URL이나 장소 이름을 입력하세요.');
             return;
         }
-        const arrivalPosition = parseCoordinateFields(arrivalLat, arrivalLng);
-        if (arrivalType && !arrivalPosition) {
-            setError('주차장·출입구의 위치를 가져오거나 올바른 좌표를 입력해 주세요.');
-            return;
-        }
         // 문자열은 앞뒤 공백 제거, 숫자 필드는 Number 로 변환합니다.
         onSave({
             ...draft,
-            arrival: arrivalType && arrivalPosition ? { type: arrivalType, name: arrivalName.trim(), ...arrivalPosition } : undefined,
             timeNote: draft.timeNote.trim(), title: draft.title.trim(), query: draft.query.trim() || draft.title.trim(), duration: draft.duration.trim(),
             kind: draft.kind.trim(), fee: draft.fee.trim(), parking: draft.parking.trim(),
             note: draft.note.trim(), source: draft.source.trim(),
@@ -111,7 +99,7 @@ function EditForm({ stop, bias, currency, candidates, hasPrevious, onClose, onSa
     };
 
     // 입력칸 공통 속성: value 와 onChange 를 한 번에 연결합니다.
-    const text = (key: 'title' | 'query' | 'fee' | 'source') => ({
+    const text = (key: 'title' | 'fee' | 'source') => ({
         value: draft[key],
         onChange: (event: { target: { value: string } }) => set(key, event.target.value),
     });
@@ -160,35 +148,6 @@ function EditForm({ stop, bias, currency, candidates, hasPrevious, onClose, onSa
                 <Field label="방문 메모">
                     <textarea rows={2} value={draft.note} onChange={event => set('note', event.target.value)} />
                 </Field>
-                {/* 한 시간대에 후보 여러 곳을 묶어 두고 당일 고르는 기능 (실제 일정에서 자주 사용) */}
-                {(candidates.length > 0 || !!draft.candidateIds?.length) && <details open={!!draft.candidateIds?.length} className={SECTION}>
-                    <summary className={SECTION_TITLE}>당일 고를 후보 · {draft.candidateIds?.length ?? 0}개</summary>
-                    <div className="mt-4">
-                        {!!draft.candidateIds?.length && <Field label="현재 방문할 후보">
-                            <select value={draft.selectedCandidateId ?? ''} onChange={event => set('selectedCandidateId', event.target.value || undefined)}>
-                                <option value="">기본 장소</option>
-                                {candidates.filter(place => draft.candidateIds?.includes(place.id)).map(place => (
-                                    <option key={place.id} value={place.id} disabled={place.lat === null || place.lng === null}>{place.name}</option>
-                                ))}
-                            </select>
-                        </Field>}
-                        <div className="max-h-44 overflow-auto rounded-lg border border-line p-2">
-                            {candidates.map(place => (
-                                <label key={place.id} className="flex items-center gap-2 py-1 text-sm">
-                                    <input type="checkbox" checked={draft.candidateIds?.includes(place.id) ?? false} onChange={event => {
-                                        const ids = draft.candidateIds ?? [];
-                                        const checked = event.target.checked;
-                                        setDraft(previous => ({
-                                            ...previous,
-                                            candidateIds: checked ? [...ids, place.id] : ids.filter(id => id !== place.id),
-                                            selectedCandidateId: !checked && previous.selectedCandidateId === place.id ? undefined : previous.selectedCandidateId,
-                                        }));
-                                    }} />{place.name}
-                                </label>
-                            ))}
-                        </div>
-                    </div>
-                </details>}
                 <details className={SECTION}>
                     <summary className={SECTION_TITLE}>비용·주차</summary>
                     <div className="mt-4">
@@ -208,34 +167,10 @@ function EditForm({ stop, bias, currency, candidates, hasPrevious, onClose, onSa
                     </div>
                 </details>
                 <details className={SECTION}>
-                    <summary className={SECTION_TITLE}>선택 정보</summary>
+                    <summary className={SECTION_TITLE}>추가 정보</summary>
                     <div className="mt-4">
-                        <Hint>필요할 때만 채우세요. 영업시간을 넣으면 방문일 기준 휴무·마감 임박을 알려 줍니다.</Hint>
+                        {/* 영업시간을 넣으면 방문일 기준 휴무·마감 임박을 일정 카드에 알려 줍니다. */}
                         <BusinessHoursFields value={draft.businessHours} onChange={value => set('businessHours', value)} />
-                        <fieldset className="mb-4 rounded-lg border border-line p-3">
-                            <legend className="px-1 text-xs font-bold">실제 도착 지점</legend>
-                            <Field label="경로·길찾기 목적지">
-                                <select value={arrivalType} onChange={event => setArrivalType(event.target.value as typeof arrivalType)}>
-                                    <option value="">장소 원래 위치</option><option value="parking">주차장</option><option value="entrance">출입구</option>
-                                </select>
-                            </Field>
-                            {arrivalType && <>
-                                <PlaceLocator key={arrivalType} lat={toCoord(arrivalLat)} lng={toCoord(arrivalLng)} bias={latLngBias(draft)} label={`${arrivalType === 'parking' ? '주차장' : '출입구'} URL 또는 이름`} onFound={place => { setArrivalLat(String(place.lat)); setArrivalLng(String(place.lng)); setArrivalName(place.name || place.address); }} />
-                                <Field label="도착 지점 이름 (선택)"><input value={arrivalName} onChange={event => setArrivalName(event.target.value)} /></Field>
-                                <details className="text-xs"><summary className="mb-2 cursor-pointer text-muted">도착 좌표 직접 입력</summary>
-                                    <Row2><Field label="도착 위도"><input type="number" step="any" min="-90" max="90" value={arrivalLat} onChange={event => setArrivalLat(event.target.value)} /></Field><Field label="도착 경도"><input type="number" step="any" min="-180" max="180" value={arrivalLng} onChange={event => setArrivalLng(event.target.value)} /></Field></Row2>
-                                </details>
-                            </>}
-                            <p className="mt-1 text-xs text-muted">지도 핀과 이동 경로·길찾기는 선택한 도착 지점을 사용합니다. 장소의 원래 위치는 유지됩니다.</p>
-                        </fieldset>
-                        {hasPrevious && <details className="mb-4">
-                            <summary className="mb-2 cursor-pointer text-sm font-semibold">이전 장소에서 오는 교통 정보</summary>
-                            {Object.entries(transportFields).map(([key, label]) => {
-                                const field = key as keyof typeof transportFields;
-                                return <Field key={key} label={label}><input maxLength={3000} value={draft.transport?.[field] ?? ''} onChange={event => set('transport', { ...draft.transport, [field]: event.target.value })} /></Field>;
-                            })}
-                        </details>}
-                        <Field label="길찾기 검색어 (비우면 장소 이름)"><input {...text('query')} /></Field>
                         <PlaceIconPicker value={stopIconName(draft)} onChange={value => set('icon', value)} color={draft.iconColor} onColorChange={value => set('iconColor', value)} hint="아이콘과 방문 순서가 지도에 함께 표시됩니다." />
                         <Field label="공식·참고 URL"><input type="url" {...text('source')} /></Field>
                         {/* 위치 가져오기로 해결되지 않는 경우를 위한 직접 입력 */}
@@ -256,10 +191,4 @@ function EditForm({ stop, bias, currency, candidates, hasPrevious, onClose, onSa
             </ModalFooter>
         </form>
     );
-}
-
-function latLngBias(draft: Draft): LatLng | null {
-    const lat = toCoord(draft.lat);
-    const lng = toCoord(draft.lng);
-    return lat !== null && lng !== null ? { lat, lng } : null;
 }

@@ -32,8 +32,8 @@ function NewTripForm({ onClose, onCreate }: NewTripDialogProps) {
             <div className="px-6 py-5 max-phone:p-4">
                 <label className="field">
                     여행 이름
-                    {/* autoFocus: 모달이 열리면 바로 입력할 수 있게 */}
-                    <input required autoFocus maxLength={100} placeholder="예: 오사카 가족 여행" value={title} onChange={event => setTitle(event.target.value)} />
+                    {/* data-autofocus: 모달이 열리면 바로 입력할 수 있게 (Modal 이 포커스를 줌) */}
+                    <input required data-autofocus maxLength={100} placeholder="예: 오사카 가족 여행" value={title} onChange={event => setTitle(event.target.value)} />
                 </label>
                 <div className="mt-3 grid gap-1.5">
                     <h3 className="text-sm font-semibold">여행 기본 지역 (선택)</h3>

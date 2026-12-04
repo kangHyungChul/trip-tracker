@@ -1,23 +1,24 @@
 import { blankStop, clone, newId } from './trip';
 import { STOP_ICON_LABELS } from './stopIcons';
-import type { ArrivalPoint, Stop, TravelMode, Trip } from '../types';
+import type { Stop, TravelMode, Trip } from '../types';
 
-export const stopPosition = (stop: { lat: number; lng: number; arrival?: ArrivalPoint }) => ({ lat: stop.arrival?.lat ?? stop.lat, lng: stop.arrival?.lng ?? stop.lng });
+export const stopPosition = (stop: { lat: number; lng: number }) => ({ lat: stop.lat, lng: stop.lng });
 export function stopCoordinates(stop: Parameters<typeof stopPosition>[0]) {
     const { lat, lng } = stopPosition(stop);
     return `${lat},${lng}`;
 }
 
-export function currentCandidateId(stop: Pick<Stop, 'selectedCandidateId' | 'sourceCandidateId'>) {
-    return stop.selectedCandidateId ?? stop.sourceCandidateId;
+/** 일정이 만들어진 원본 후보 ID (후보 목록에서 같은 장소를 찾을 때) */
+export function currentCandidateId(stop: Pick<Stop, 'sourceCandidateId'>) {
+    return stop.sourceCandidateId;
 }
 
 export function isScheduledFrom(stops: readonly Stop[], candidateId: string) {
     return stops.some(stop => stop.sourceCandidateId === candidateId);
 }
 
-export const stopDestination = (stop: Pick<Stop, 'lat' | 'lng' | 'arrival' | 'query' | 'selectedCandidateId'>) => stop.arrival ? `${stop.arrival.lat},${stop.arrival.lng}` : stop.selectedCandidateId ? `${stop.lat},${stop.lng}` : stop.query;
-export const arrivalLabel = (arrival: ArrivalPoint) => `${arrival.type === 'parking' ? '주차장' : '출입구'}${arrival.name ? ` · ${arrival.name}` : ''}`;
+/** 길찾기 목적지: 구글지도 검색어 (장소 카드·지도 정보창이 함께 보여서 좌표보다 알아보기 쉬움) */
+export const stopDestination = (stop: Pick<Stop, 'query'>) => stop.query;
 
 export interface ScheduleCandidateInput {
     candidateId: string;

@@ -102,11 +102,6 @@ function validateCandidate(value: unknown, ids: Set<string>): Candidate {
 }
 
 /** 장소 1개 검증. ids 는 여행 전체 일정·후보 ID 중복을 막기 위한 집합입니다. */
-function validateCandidateIds(value: unknown, message: string): string[] {
-    if (!Array.isArray(value) || value.length > 3000) throw new Error(message);
-    return [...new Set(value.map(id => str(id, 200, message)))];
-}
-
 function optionalTextFields<K extends string>(value: unknown, keys: readonly K[]): Partial<Record<K, string>> | undefined {
     if (value === undefined) return undefined;
     const message = '교통 또는 영업 정보 형식을 확인하세요.';
@@ -136,12 +131,6 @@ function validateStop(value: unknown, ids: Set<string>): Stop {
     if (value.mode !== 'driving' && value.mode !== 'walking' && value.mode !== 'transit') throw new Error(message);
     if (value.icon !== undefined && !isStopIcon(value.icon)) throw new Error('지도 아이콘 종류를 확인하세요.');
     if (value.iconColor !== undefined && !isIconColor(value.iconColor)) throw new Error('아이콘 색상을 확인해 주세요.');
-    let arrival: Stop['arrival'];
-    if (value.arrival !== undefined) {
-        const point = value.arrival;
-        if (!isObject(point) || (point.type !== 'parking' && point.type !== 'entrance')) throw new Error('도착 지점 형식을 확인하세요.');
-        arrival = { type: point.type, name: str(point.name, 12000, message), lat: num(point.lat, -90, 90, coordMessage), lng: num(point.lng, -180, 180, coordMessage) };
-    }
     return {
         id,
         start,
@@ -164,11 +153,8 @@ function validateStop(value: unknown, ids: Set<string>): Stop {
         kind: str(value.kind, 12000, message),
         icon: value.icon ?? inferStopIcon(str(value.kind, 12000, message)),
         iconColor: iconColor(value.iconColor as string | undefined),
-        ...(arrival ? { arrival } : {}),
         ...catalogOverrides(value, message),
         ...(value.sourceCandidateId !== undefined ? { sourceCandidateId: str(value.sourceCandidateId, 200, message) } : {}),
-        candidateIds: value.candidateIds === undefined ? undefined : validateCandidateIds(value.candidateIds, message),
-        selectedCandidateId: value.selectedCandidateId === undefined ? undefined : str(value.selectedCandidateId, 200, message),
         transport: optionalTextFields(value.transport, TRANSPORT_KEYS),
         businessHours: optionalTextFields(value.businessHours, BUSINESS_HOURS_KEYS),
         mode: value.mode as TravelMode,

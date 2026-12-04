@@ -298,7 +298,8 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                 {selected && <>
                     <ModalHead id="catalog-place-title" title={selected.name}
                         onClose={() => setSelected(undefined)}
-                        subtitle={<span className="flex items-center gap-2"><PlaceCategoryIcon {...catalogPlaceMarker(selected)} />{placeCategoryLabel(selected.category)}{selected.local_name && ' · ' + selected.local_name}</span>} />
+                        icon={<PlaceCategoryIcon {...catalogPlaceMarker(selected)} />}
+                        subtitle={[placeCategoryLabel(selected.category), selected.local_name].filter(Boolean).join(' · ')} />
                     <div className="grid min-w-0 gap-4 p-4 sm:gap-5 sm:p-6">
                         <CatalogPlaceDetail place={selected} actions={authenticated && <button type="button" className="btn btn-outline"
                             disabled={saving} onClick={() => void toggleSaved(selected)}><Bookmark className="size-4" aria-hidden="true" />{saved.includes(selected.id) ? '저장 취소' : '장소 저장'}</button>} />

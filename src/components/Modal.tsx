@@ -44,6 +44,9 @@ export function Modal({ open, onClose, onCancel, children, labelledBy, size = 'd
         if (open && !dialog.open) {
             opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
             dialog.showModal();
+            // 브라우저는 첫 버튼(대개 닫기 X)에 포커스를 줘서 열자마자 초점 테두리가 보입니다.
+            // data-autofocus 칸이 있으면 그곳, 없으면 창 자체에 포커스를 둡니다. (Tab 을 누르면 첫 버튼부터 이동)
+            (dialog.querySelector<HTMLElement>('[data-autofocus]') ?? dialog).focus({ preventScroll: true });
         } else if (!open && dialog.open) dialog.close();
     }, [open]);
 
@@ -54,7 +57,8 @@ export function Modal({ open, onClose, onCancel, children, labelledBy, size = 'd
             onClose={event => { if (open && !event.currentTarget.open) onClose(); }}
             onCancel={onCancel ? event => { event.preventDefault(); onCancel(); } : undefined}
             aria-labelledby={labelledBy}
-            className={`max-h-[calc(100dvh-2rem)] w-[calc(100%-28px)] overscroll-contain ${modalWidths[size]} rounded-2xl border border-line bg-paper p-0 text-ink shadow-pop backdrop:bg-[#1c202466]`}
+            tabIndex={-1}
+            className={`outline-none max-h-[calc(100dvh-2rem)] w-[calc(100%-28px)] overscroll-contain ${modalWidths[size]} rounded-2xl border border-line bg-paper p-0 text-ink shadow-pop backdrop:bg-[#1c202466]`}
         >
             {/* 닫혀 있을 때는 내용을 렌더링하지 않아, 다시 열 때마다 폼 상태가 새로 초기화됩니다. */}
             {open && children}
@@ -63,16 +67,20 @@ export function Modal({ open, onClose, onCancel, children, labelledBy, size = 'd
 }
 
 /** 모달 상단 제목 영역 (작은 머리말 + 제목 + X 닫기 버튼) */
-export function ModalHead({ id, subtitle, title, onClose }: { id?: string; subtitle?: ReactNode; title: string; onClose: () => void }) {
+/** 모달 머리: [아이콘] 제목/부제 ··· 닫기. 장소 아이콘은 제목 왼쪽에 세로 가운데로 둡니다. */
+export function ModalHead({ id, icon, subtitle, title, onClose }: { id?: string; icon?: ReactNode; subtitle?: ReactNode; title: string; onClose: () => void }) {
     return (
         <div className="flex items-center justify-between gap-3 border-b border-line px-6 py-4 max-phone:px-4">
-            <div className="min-w-0">
-                <h2 id={id} className="m-0 wrap-anywhere text-lg font-bold">
-                    {title}
-                </h2>
-                {subtitle && <div className="mt-0.5 text-sm text-muted">{subtitle}</div>}
+            <div className="flex min-w-0 items-center gap-3">
+                {icon}
+                <div className="min-w-0">
+                    <h2 id={id} className="m-0 wrap-anywhere text-lg font-bold">
+                        {title}
+                    </h2>
+                    {subtitle && <div className="mt-0.5 text-sm text-muted">{subtitle}</div>}
+                </div>
             </div>
-            
+
             <button type="button" onClick={onClose} aria-label="닫기" className="icon-btn -mr-2">
                 <X className="size-5" />
             </button>

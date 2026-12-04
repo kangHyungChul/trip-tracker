@@ -1,11 +1,6 @@
-import type { BusinessHours, Candidate, Stop, Transport } from '../types';
+import type { BusinessHours } from '../types';
 
 export const modeLabels = { driving: '자동차', walking: '도보', transit: '대중교통' };
-
-export const transportFields = {
-    service: '교통수단 (예: 노면전차)', line: '노선·방면', board: '승차 정류장', alight: '하차 정류장',
-    duration: '예상 이동시간', fare: '예상 요금', alternative: '도보 연결·대체 이동수단',
-} satisfies Record<keyof Transport, string>;
 
 export const businessFields = {
     open: '개점', close: '마감', lastOrder: '라스트오더',
@@ -13,18 +8,6 @@ export const businessFields = {
     exceptions: '특별영업·휴무 (한 줄에 날짜와 시간, 예: 2026-12-29 10:00-18:00 17:30 또는 2026-12-30 휴무)',
     checkedAt: '정보 확인일', source: '공식 영업정보 URL',
 } satisfies Record<keyof BusinessHours, string>;
-
-export function effectiveStop(stop: Stop, candidates: ReadonlyMap<string, Candidate>): Stop {
-    const id = stop.selectedCandidateId;
-    const place = id && stop.candidateIds?.includes(id) ? candidates.get(id) : undefined;
-    if (!place || place.lat === null || place.lng === null) return stop.selectedCandidateId ? { ...stop, selectedCandidateId: undefined } : stop;
-    return {
-        ...stop, title: place.name, query: place.query, localQuery: place.localQuery, lat: place.lat, lng: place.lng, arrival: undefined,
-        icon: place.category, iconColor: place.iconColor, parking: place.parking, parkingQuery: '',
-        source: place.source, businessHours: place.businessHours,
-        kind: place.kind || stop.kind,
-    };
-}
 
 export function localDateTime(timeZone: string | undefined, now: Date) {
     const parts = new Intl.DateTimeFormat('en-GB', {

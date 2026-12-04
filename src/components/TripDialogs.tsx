@@ -77,7 +77,7 @@ export function TripDialogs({ dialog, onPickCandidate, onAddRegistered, onAddReg
     const detailPlace = detailId ? catalog.get(detailId) : undefined;
     const editStopPlace = editStop ? catalog.get(editStop.id) : undefined;
     const editCandidatePlace = editCandidate ? catalog.get(editCandidate.id) : undefined;
-    const linkedStop = (item: Stop) => Boolean(item.catalogPlaceId || item.sourceCandidateId?.startsWith('catalog-') || item.selectedCandidateId?.startsWith('catalog-'));
+    const linkedStop = (item: Stop) => Boolean(item.catalogPlaceId || item.sourceCandidateId?.startsWith('catalog-'));
     const linkedCandidate = (item: { id: string; catalogPlaceId?: string }) => Boolean(item.catalogPlaceId || item.id.startsWith('catalog-'));
     const inferredRegion = firstStop && catalogRegionOf(firstStop).region;
     const baseRegion = trip.baseRegion === undefined
@@ -108,7 +108,7 @@ export function TripDialogs({ dialog, onPickCandidate, onAddRegistered, onAddReg
             {dialog?.type === 'correction' && <CoordinateCorrection trip={trip} linkedPlaces={catalog} onClose={() => closeDialog('correction')} onApply={onApplyCoordinates} />}
             <Suspense fallback={<LoadingSkeleton label="편집 화면 불러오는 중" count={2} className="fixed top-4 right-4 z-50 w-56 rounded-lg border border-line bg-paper p-2 shadow-pop" />}>
                 {schedulingCandidate && <CandidateScheduleDialog key={schedulingCandidate.id} candidate={schedulingCandidate} days={trip.days} initialDayId={day?.id ?? ''} onClose={() => closeDialog('scheduleCandidate')} onSave={addCandidateToSchedule} />}
-                {editStopId !== undefined && (!editStop || (!catalogLoading && !editStopPlace && !linkedStop(editStop))) && <StopEditDialog open stop={editStop} hasPrevious={editStopId === null ? Boolean(day?.stops.length) : (day?.stops.findIndex(stop => stop.id === editStopId) ?? -1) > 0} bias={bias} currency={trip.currency} candidates={trip.candidates ?? []} onClose={() => closeDialog('editStop')} onSave={saveStop} />}
+                {editStopId !== undefined && (!editStop || (!catalogLoading && !editStopPlace && !linkedStop(editStop))) && <StopEditDialog open stop={editStop} hasPrevious={editStopId === null ? Boolean(day?.stops.length) : (day?.stops.findIndex(stop => stop.id === editStopId) ?? -1) > 0} bias={bias} currency={trip.currency} onClose={() => closeDialog('editStop')} onSave={saveStop} />}
                 {editDayId !== undefined && <DayEditDialog
                     open
                     day={editDay}
@@ -139,11 +139,11 @@ export function TripDialogs({ dialog, onPickCandidate, onAddRegistered, onAddReg
                 place={catalog.get(detailCandidate.id)} linked={linkedCandidate(detailCandidate)} loading={catalogLoading}
                 onClose={() => closeDialog('candidateDetail')} onEdit={editable ? () => openCandidateEdit(detailCandidate.id) : undefined} />}
             {editStop && (editStopPlace || linkedStop(editStop)) && <TripCatalogPlaceDialog key={editStop.id + ':edit'} edit item={{ ...editStop, note: tripStopNote(editStop, trip.candidates) }}
-                linkedCandidates={trip.candidates?.filter(candidate => editStop.candidateIds?.includes(candidate.id))} place={editStopPlace} hasPrevious={(day?.stops.findIndex(item => item.id === editStop.id) ?? -1) > 0}
+                place={editStopPlace} hasPrevious={(day?.stops.findIndex(item => item.id === editStop.id) ?? -1) > 0}
                 onClose={() => closeDialog('editStop')} onSave={settings => saveStop({
                     ...editStop, ...settings, mode: settings.mode ?? editStop.mode,
                     transport: settings.mode && settings.mode !== editStop.mode ? undefined : editStop.transport,
-                    catalogPlaceId: editStop.catalogPlaceId ?? (!editStop.selectedCandidateId ? editStopPlace?.id : undefined),
+                    catalogPlaceId: editStop.catalogPlaceId ?? editStopPlace?.id,
                 })} />}
             {editCandidate && (editCandidatePlace || linkedCandidate(editCandidate)) && <TripCatalogPlaceDialog key={editCandidate.id + ':edit'}
                 edit item={editCandidate} place={editCandidatePlace} onClose={() => closeDialog('editCandidate')}

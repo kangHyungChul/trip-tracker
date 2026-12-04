@@ -1,5 +1,5 @@
 // 직접 등록하는 장소 후보 추가·편집 모달. (등록 장소에서 가져온 후보는 TripCatalogPlaceDialog 사용)
-// 기본: 위치·이름·카테고리·소개·영업시간·주차 / 접어 둔 칸: 선택 정보(휴무 경고용 영업시간, 길찾기 검색어, 아이콘, 출처)
+// 기본: 위치·이름·카테고리·소개·영업시간·주차 / 접어 둔 칸: 추가 정보(휴무 알림용 영업시간, 아이콘, 출처)
 
 import { BusinessHoursFields } from './BusinessHoursFields';
 import { useState, type FormEvent } from 'react';
@@ -40,7 +40,7 @@ function CandidateForm({ candidate, bias, onClose, onSave, onDelete }: Candidate
     const [draft, setDraft] = useState<Omit<Candidate, 'id'> & { id?: string }>(() => (candidate ? clone(candidate) : blankCandidate()));
     const set = <K extends keyof Candidate>(key: K, value: Candidate[K]) => setDraft(prev => ({ ...prev, [key]: value }));
     // 텍스트 입력칸 공통 속성
-    const text = (key: 'name' | 'query' | 'menu' | 'budget' | 'kind' | 'hours' | 'parking' | 'source') => ({
+    const text = (key: 'name' | 'menu' | 'budget' | 'kind' | 'hours' | 'parking' | 'source') => ({
         value: draft[key],
         onChange: (event: { target: { value: string } }) => set(key, event.target.value),
     });
@@ -92,10 +92,9 @@ function CandidateForm({ candidate, bias, onClose, onSave, onDelete }: Candidate
                 <Field label="영업시간·휴무"><input {...text('hours')} /></Field>
                 <Field label="주차 안내"><input {...text('parking')} /></Field>
                 <details className="rounded-xl border border-line p-3">
-                    <summary className="cursor-pointer text-sm font-semibold">선택 정보</summary>
+                    <summary className="cursor-pointer text-sm font-semibold">추가 정보</summary>
                     <div className="mt-4">
                         <BusinessHoursFields value={draft.businessHours} onChange={value => set('businessHours', value)} />
-                        <Field label="길찾기 검색어 (비우면 장소 이름)"><input {...text('query')} /></Field>
                         <PlaceIconPicker categories={placeCategoryGroup(draft.category)?.categories} value={draft.category} onChange={value => set('category', value)} color={draft.iconColor ?? DEFAULT_CANDIDATE_COLOR} onColorChange={value => set('iconColor', value)} hint="후보 목록과 지도, 일정에 같은 아이콘이 표시됩니다." />
                         <Field label="출처 URL"><input type="url" {...text('source')} /></Field>
                     </div>

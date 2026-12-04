@@ -10,7 +10,7 @@ import { gmaps } from '../lib/links';
 
 interface Target {
     key: string;
-    type: 'stop' | 'arrival' | 'candidate';
+    type: 'stop' | 'candidate';
     label: string;
     query: string;
     localQuery?: string;
@@ -21,16 +21,12 @@ interface Target {
 
 export function coordinateTargets(trip: Trip, linkedPlaces?: ReadonlyMap<string, unknown>): Target[] {
     const stops = trip.days.flatMap(day => day.stops.flatMap(stop => {
-        if (linkedPlaces?.has(stop.id) || stop.catalogPlaceId || stop.sourceCandidateId?.startsWith('catalog-') || stop.selectedCandidateId?.startsWith('catalog-')) return [];
-        const target: Target = {
-            key: `stop:${stop.id}`, type: 'stop', label: `${day.date || day.title} · ${stop.title}`,
+        if (linkedPlaces?.has(stop.id) || stop.catalogPlaceId || stop.sourceCandidateId?.startsWith('catalog-')) return [];
+        return [{
+            key: `stop:${stop.id}`, type: 'stop' as const, label: `${day.date || day.title} · ${stop.title}`,
             query: stop.query, localQuery: stop.localQuery, lat: stop.lat, lng: stop.lng,
             bias: stop.lat || stop.lng ? { lat: stop.lat, lng: stop.lng } : undefined,
-        };
-        if (!stop.arrival) return [target];
-        const { type, name, lat, lng } = stop.arrival;
-        return [target, { key: `arrival:${stop.id}`, type: 'arrival' as const, label: `${target.label} · ${type === 'parking' ? '주차장' : '출입구'}`,
-            query: (type === 'parking' ? stop.parkingQuery : '') || name, lat, lng, bias: target.bias }];
+        }];
     }));
     return [...stops, ...(trip.candidates ?? []).filter(place => !linkedPlaces?.has(place.id) && !place.catalogPlaceId && !place.id.startsWith('catalog-')).map(place => ({
         key: `candidate:${place.id}`, type: 'candidate' as const, label: `후보 · ${place.name}`,
@@ -49,10 +45,7 @@ export function applyCoordinateChanges(trip: Trip, changes: { target: Target; po
         applied: accepted.size,
         trip: {
             ...trip,
-            days: trip.days.map(day => ({ ...day, stops: day.stops.map(stop => ({
-                ...stop, ...accepted.get(`stop:${stop.id}`),
-                arrival: stop.arrival && { ...stop.arrival, ...accepted.get(`arrival:${stop.id}`) },
-            })) })),
+            days: trip.days.map(day => ({ ...day, stops: day.stops.map(stop => ({ ...stop, ...accepted.get(`stop:${stop.id}`) })) })),
             candidates: trip.candidates?.map(place => ({ ...place, ...accepted.get(`candidate:${place.id}`) })),
         },
     };
