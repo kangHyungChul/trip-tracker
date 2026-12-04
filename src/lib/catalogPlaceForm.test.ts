@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { readCatalogPlaceForm } from './catalogPlaceForm';
+import { catalogMenu } from './catalogDetails';
 
 describe('catalog editor data', () => {
+    it('recovers an old featured menu description as an editable menu item', () => {
+        const menus = catalogMenu({ menu: '계절 대표 요리', menuItems: [{ name: '라테', price: '', photo: '' }] });
+        expect(menus.at(-1)).toEqual({ name: '계절 대표 요리', price: '', photo: '', featured: true });
+        expect(catalogMenu({ menu: '라테', menuItems: [{ name: '라테', price: '', photo: '' }] })).toEqual([
+            { name: '라테', price: '', photo: '', featured: true },
+        ]);
+    });
     it('uses the same public category details and menu for preview and save', () => {
         const form = new FormData();
         for (const [key, value] of Object.entries({

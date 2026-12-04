@@ -27,6 +27,8 @@ import { BASE_MAP_OPTIONS, DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM, PLACE_MAP_ZOOM 
 import { memberAuthConfigured } from '../lib/memberAuth';
 import { addCatalogPlaceToTrip, catalogPlaceMarker, type CatalogPlace, type SearchArea } from '../lib/placeCatalog';
 import { placeCategoryLabel } from '../lib/placeCategories';
+import { onSyncEvent, syncAll } from '../lib/sync';
+import { readMeta } from '../lib/syncMetadata';
 import { readAllTrips } from '../lib/tripStore';
 import { lastDayKey, writeItem } from '../lib/storage';
 
@@ -54,19 +56,30 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     const authenticated = Boolean(user);
     const { saved, saving, savedError, retry, toggle } = useSavedPlaces(user?.id);
     const [savedOnly, setSavedOnly] = useState(false);
-    const [trips] = useState(() => readAllTrips().flatMap(item => item.status === 'ok' ? [item.trip] : []));
+    const [trips, setTrips] = useState(readAvailableTrips);
+    useEffect(() => {
+        if (!authenticated) return;
+        let active = true;
+        const refresh = () => { if (active) setTrips(readAvailableTrips()); };
+        const unsubscribe = onSyncEvent(event => { if (event.type === 'remote' || event.type === 'access-blocked') refresh(); });
+        void syncAll().then(refresh, refresh);
+        return () => { active = false; unsubscribe(); };
+    }, [authenticated]);
     const [tripId, setTripId] = useState(trips.find(trip => trip.id === initialTripId && trip.days.length)?.id ?? trips.find(trip => trip.days.length)?.id ?? '');
     const [dayId, setDayId] = useState(() => trips.find(trip => trip.id === initialTripId)?.days.some(day => day.id === initialDayId) ? initialDayId ?? '' : '');
-    const targetTrip = trips.find(trip => trip.id === tripId);
+    const targetTrip = trips.find(trip => trip.id === tripId && trip.days.length)
+        ?? trips.find(trip => trip.id === initialTripId && trip.days.length) ?? trips.find(trip => trip.days.length);
+    const targetTripId = targetTrip?.id ?? '';
     const days = targetTrip?.days ?? [];
-    const fixedDay = initialTripId === tripId && initialDayId ? days.find(day => day.id === initialDayId) : undefined;
+    const targetDayId = days.find(day => day.id === dayId)?.id ?? days[0]?.id ?? '';
+    const fixedDay = initialTripId === targetTripId && initialDayId ? days.find(day => day.id === initialDayId) : undefined;
     const originTrip = trips.find(trip => trip.id === initialTripId);
     const initialStop = originTrip?.days.find(day => day.id === initialDayId)?.stops[0]
         ?? originTrip?.days.find(day => day.stops.length)?.stops[0];
     const initialPosition = initialStop && stopPosition(initialStop);
     const { places, initialized, nearbyArea, mode, submittedKeyword, loading, status, error, setError, runSearch }
         = usePlaceSearch(map, viewport, ready || mapLoading, initialPosition, setActivePlaceId);
-    const targetStops = days.find(day => day.id === (dayId || days[0]?.id))?.stops ?? [];
+    const targetStops = days.find(day => day.id === targetDayId)?.stops ?? [];
     const pickedPosition = selected?.lat != null && selected.lng != null ? { lat: selected.lat, lng: selected.lng } : undefined;
     const nearestDistance = pickedPosition && targetStops.length
         ? Math.min(...targetStops.map(stop => distanceKilometers(pickedPosition, stopPosition(stop)))) : undefined;
@@ -137,11 +150,10 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
 
     function addSelected(event: FormEvent) {
         event.preventDefault();
-        if (!selected) return;
+        if (!selected || !targetTripId) return;
         try {
-            const targetDay = dayId || days[0]?.id || '';
-            addCatalogPlaceToTrip(selected, tripId, targetDay);
-            writeItem(lastDayKey(tripId), targetDay);
+            addCatalogPlaceToTrip(selected, targetTripId, targetDayId);
+            writeItem(lastDayKey(targetTripId), targetDayId);
             setDetailMessage({ text: selected.name + '을(를) 일정에 담았습니다.' });
         } catch (problem) {
             setDetailMessage({ text: errorMessage(problem, '일정에 담지 못했습니다.'), error: true });
@@ -289,12 +301,12 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                         {days.length > 0 ? <form className="grid min-w-0 gap-2 rounded-xl border border-line bg-bg/50 p-3 sm:grid-cols-2" onSubmit={addSelected}>
                             {fixedDay ? <p className="text-sm text-muted sm:col-span-2">{targetTrip?.title} · {fixedDay.title}</p> : <>
                             <label className="grid gap-1 text-sm">여행
-                                <select className={field + ' min-w-0 max-w-full'} value={tripId} onChange={event => { setTripId(event.target.value); setDayId(''); }}>
+                                <select className={field + ' min-w-0 max-w-full'} value={targetTripId} onChange={event => { setTripId(event.target.value); setDayId(''); }}>
                                     {trips.filter(trip => trip.days.length).map(trip => <option key={trip.id} value={trip.id}>{trip.title}</option>)}
                                 </select>
                             </label>
                             <label className="grid gap-1 text-sm">날짜
-                                <select className={field + ' min-w-0 max-w-full'} value={dayId || days[0].id} onChange={event => setDayId(event.target.value)}>
+                                <select className={field + ' min-w-0 max-w-full'} value={targetDayId} onChange={event => setDayId(event.target.value)}>
                                     {days.map((day, index) => <option key={day.id} value={day.id}>{index + 1}일차 {day.date} {day.title}</option>)}
                                 </select>
                             </label>
@@ -309,6 +321,10 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
             </Modal>
         </>
     );
+}
+
+function readAvailableTrips() {
+    return readAllTrips().flatMap(item => item.status === 'ok' && !readMeta(item.id)?.accessBlocked ? [item.trip] : []);
 }
 
 function isPlaceInViewport(place: CatalogPlace, { south, north, west, east }: Bounds) {

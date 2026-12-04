@@ -40,7 +40,13 @@ function AppRoutes() {
         document.title = label ? label + ' · TRIP TRACKER' : 'TRIP TRACKER';
     }, [route.page, signupReturn]);
 
-    if (route.page === 'places' && !accountChanging && (!route.tripId || memberReady)) return <Suspense fallback={<><AppHeader /><LoadingSkeleton label="장소 화면을 여는 중" className="mx-auto max-w-[1280px] p-6" /></>}><PlacesPage key={`${route.tripId}/${route.dayId}`} initialTripId={route.tripId} initialDayId={route.dayId} /></Suspense>;
+    if (route.page === 'places' && !accountChanging && (!route.tripId || memberReady)) {
+        const loadingPlaces = <><AppHeader /><LoadingSkeleton label="장소 화면을 여는 중" className="mx-auto max-w-[1280px] p-6" /></>;
+        if (memberAuthConfigured && user === undefined && !sessionError) return loadingPlaces;
+        return <Suspense fallback={loadingPlaces}>
+            <PlacesPage key={`${user?.id ?? 'guest'}/${route.tripId}/${route.dayId}`} initialTripId={route.tripId} initialDayId={route.dayId} />
+        </Suspense>;
+    }
 
     if (signupReturn && route.page === 'home' && !window.location.hash) return <MemberPage admin={false} />;
 

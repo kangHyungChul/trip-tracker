@@ -63,13 +63,36 @@ function toRow(row: { id: string; owner_id: string; payload: unknown; revision: 
     }
 }
 
-const COLUMNS = 'id,owner_id,payload,revision,updated_at,deleted_at';
+const METADATA_COLUMNS = 'id,owner_id,revision,updated_at,deleted_at';
+const COLUMNS = `${METADATA_COLUMNS},payload` as const;
+const LIST_PAGE_SIZE = 250;
 
-/** 삭제되지 않은 모든 여행 (최근 수정 순) */
-export async function listCloudTrips(): Promise<CloudRow[]> {
-    const { data, error } = await (await requireClient()).from('trips').select(COLUMNS).is('deleted_at', null).order('updated_at', { ascending: false });
-    if (error) throw new Error(error.message);
-    return (data ?? []).map(toRow);
+export async function listCloudTripVersions(): Promise<CloudRow[]> {
+    const client = await requireClient();
+    const trips: CloudRow[] = [];
+    let after = '';
+    for (;;) {
+        const { data, error } = await client.from('trips').select(METADATA_COLUMNS).is('deleted_at', null)
+            .gt('id', after).order('id').limit(LIST_PAGE_SIZE);
+        if (error) throw new Error(error.message);
+        trips.push(...data.map(row => ({ id: row.id, owner: row.owner_id === tripMemberId(), revision: row.revision,
+            updatedAt: row.updated_at, deletedAt: row.deleted_at, trip: null, error: '' })));
+        if (data.length < LIST_PAGE_SIZE) return trips;
+        after = data[data.length - 1].id;
+    }
+}
+
+/** 지정한 활성 여행의 내용을 조회합니다. */
+export async function listCloudTrips(ids: readonly string[]): Promise<CloudRow[]> {
+    if (!ids.length) return [];
+    const client = await requireClient();
+    const trips: CloudRow[] = [];
+    for (let start = 0; start < ids.length; start += 50) {
+        const { data, error } = await client.from('trips').select(COLUMNS).is('deleted_at', null).in('id', ids.slice(start, start + 50));
+        if (error) throw new Error(error.message);
+        trips.push(...data.map(toRow));
+    }
+    return trips;
 }
 
 /** 휴지통의 여행 (최근 삭제 순, 최대 50개) */

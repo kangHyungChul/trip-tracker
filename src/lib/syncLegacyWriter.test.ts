@@ -100,3 +100,64 @@ it('현재 앱이 로컬에 쓴 표식만 읽고 백업 형식에는 넣지 않�
     writeTrip(trip);
     expect(readTrip(trip.id)).toMatchObject({ currentWriter: true });
 });
+
+it.each([false, true])('접근 거부 또는 공유 종료에도 미동기화 편집을 보관한다 (공동 편집자: %s)', async editor => {
+    const url = 'https://trip-test.supabase.co';
+    vi.stubEnv('VITE_SUPABASE_URL', url);
+    vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'test-key');
+    const cache = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+        getItem: (key: string) => cache.get(key) ?? null,
+        setItem: (key: string, value: string) => cache.set(key, value),
+        removeItem: (key: string) => cache.delete(key),
+    });
+    const request = vi.fn(async (input: string) => {
+        const saving = input.includes('/rpc/');
+        return new Response(JSON.stringify(saving ? { message: 'trip_access_denied' } : []),
+            { status: saving ? 400 : 200, headers: { 'Content-Type': 'application/json' } });
+    });
+    vi.stubGlobal('fetch', request);
+    const storage = await import('./storage');
+    vi.spyOn(storage, 'tripMemberId').mockReturnValue(account);
+    const { readTrip, setTripOwner, writeTrip } = await import('./tripStore');
+    const { readMeta, writeMeta } = await import('./syncMetadata');
+    const { syncAll, syncOne } = await import('./sync');
+    const trip = createTrip('미동기화 여행');
+    writeTrip(trip);
+    setTripOwner(trip.id, !editor);
+    writeMeta(trip.id, { url, revision: editor ? 4 : 0, dirty: true });
+
+    await syncOne(trip.id);
+    await vi.waitFor(() => expect(readMeta(trip.id)?.accessBlocked).toBe(true));
+    expect(readTrip(trip.id)).toMatchObject({ status: 'ok', trip });
+    const calls = request.mock.calls.filter(([input]) => input.includes('/rpc/')).length;
+    expect(calls).toBe(editor ? 0 : 1);
+    await syncAll();
+    expect(request.mock.calls.filter(([input]) => input.includes('/rpc/'))).toHaveLength(calls);
+});
+
+it('전체 동기화에서 revision이 같은 여행의 본문은 조회하지 않는다', async () => {
+    const url = 'https://trip-test.supabase.co';
+    vi.stubEnv('VITE_SUPABASE_URL', url);
+    vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'test-key');
+    const cache = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+        getItem: (key: string) => cache.get(key) ?? null,
+        setItem: (key: string, value: string) => cache.set(key, value),
+    });
+    const trip = createTrip('변경 없는 여행');
+    const request = vi.fn(async (_input: string) => new Response(JSON.stringify([
+        { id: trip.id, owner_id: account, revision: 4, deleted_at: null },
+    ]), { headers: { 'Content-Type': 'application/json' } }));
+    vi.stubGlobal('fetch', request);
+    const storage = await import('./storage');
+    vi.spyOn(storage, 'tripMemberId').mockReturnValue(account);
+    const { writeTrip } = await import('./tripStore');
+    const { writeMeta } = await import('./syncMetadata');
+    const { syncAll } = await import('./sync');
+    writeTrip(trip);
+    writeMeta(trip.id, { url, revision: 4, dirty: false });
+    await syncAll();
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(new URL(request.mock.calls[0][0]).searchParams.get('select')).not.toContain('payload');
+});

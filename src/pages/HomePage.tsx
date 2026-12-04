@@ -8,11 +8,12 @@ import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { AppHeader, headerButton, headerIconButton } from '../components/AppHeader';
 import { HomeStorageDialog } from '../components/HomeStorageDialog';
 import { NewTripDialog } from '../components/NewTripDialog';
-import { downloadText } from '../lib/backup';
+import { downloadText, exportTrip } from '../lib/backup';
 import { isCloudEnabled } from '../lib/cloudTrips';
 import { isTripOwner } from '../lib/tripStore';
 import { markDirty, onSyncEvent, removeTrip, syncAll } from '../lib/sync';
 import { createTrip } from '../lib/trip';
+import { readMeta } from '../lib/syncMetadata';
 import { countItems, formatDateRange } from '../lib/tripSummary';
 import { canAddTrip, deleteTrip, MAX_TRIPS, readAllTrips, readTrip, writeTrip, type StoredTrip } from '../lib/tripStore';
 import { useConfirm } from '../hooks/useConfirm';
@@ -57,7 +58,7 @@ export function HomePage({ onOpenSettings }: HomePageProps) {
     // 동기화로 기기 캐시가 바뀌거나(remote), 다른 탭에서 여행을 바꾸면(storage) 목록을 다시 읽습니다.
     useEffect(() => {
         const off = onSyncEvent(event => {
-            if (event.type === 'remote') setEntries(readAllTrips());
+            if (event.type === 'remote' || event.type === 'access-blocked') setEntries(readAllTrips());
         });
         const onStorage = (event: StorageEvent) => {
             if (event.key === null || event.key.startsWith('trip-tracker:')) setEntries(readAllTrips());
@@ -69,7 +70,7 @@ export function HomePage({ onOpenSettings }: HomePageProps) {
         };
     }, []);
 
-    const create = (title: string, baseRegion: NonNullable<Parameters<typeof createTrip>[1]>) => {
+    const create = (title: string, baseRegion: Parameters<typeof createTrip>[1]) => {
         if (!canAddTrip()) {
             toast(`여행은 최대 ${MAX_TRIPS}개까지 저장할 수 있습니다.`);
             return;
@@ -184,6 +185,7 @@ function TripCard({ entry, onDelete }: { entry: StoredTrip; onDelete: (id: strin
         );
     }
     const { trip } = entry;
+    const accessBlocked = readMeta(trip.id)?.accessBlocked;
     const range = formatDateRange(trip);
     const counts = countItems(trip);
     return (
@@ -191,6 +193,7 @@ function TripCard({ entry, onDelete }: { entry: StoredTrip; onDelete: (id: strin
             {/* 카드 전체를 여행 화면 링크로 (삭제 버튼은 링크 위에 따로 배치) */}
             <a href={`#/trip/${trip.id}`} className="flex h-full min-w-0 flex-col px-6 pt-6 pb-4 no-underline">
                 <p className="mb-3 pr-6 text-[12px] text-muted">{range || '날짜 미정'}{!isTripOwner(trip.id) && <span className="ml-2 inline-block rounded-full bg-light px-2 py-0.5 font-medium text-accent-ink">공유받은 여행</span>}</p>
+                {accessBlocked && <p className="mb-1 text-xs font-semibold text-danger">기기에 보관된 미동기화 여행</p>}
                 <h2 className="m-0 pr-9 text-[23px] leading-[1.4] font-semibold tracking-[-0.7px] wrap-anywhere">{trip.title}</h2>
                 {trip.companion && <p className="mt-1 text-[12px] text-muted">{trip.companion}</p>}
                 {trip.tagline && <p className="mt-3 mb-0 line-clamp-2 text-[13px] text-muted">{trip.tagline}</p>}
@@ -203,6 +206,7 @@ function TripCard({ entry, onDelete }: { entry: StoredTrip; onDelete: (id: strin
                     {trip.updatedAt && <small className="mt-3 block text-[11px] text-muted">{new Date(trip.updatedAt).toLocaleDateString('ko-KR')} 수정</small>}
                 </div>
             </a>
+            {accessBlocked && <div className="px-6 pb-4"><button type="button" className="btn btn-outline min-h-11" onClick={() => exportTrip(trip)}>미동기화 여행 백업</button></div>}
             {isTripOwner(trip.id) && <details className="absolute top-3 right-3 z-10">
                 <summary aria-label={trip.title + ' 더보기'} className="grid size-11 cursor-pointer list-none place-items-center rounded-lg text-muted hover:bg-bg [&::-webkit-details-marker]:hidden">
                     <Ellipsis className="size-5" aria-hidden="true" />

@@ -3,7 +3,7 @@ import { ChevronRight, Pencil, Trash2 } from 'lucide-react';
 import { useCatalogRegions } from '../hooks/useCatalogRegions';
 import { useConfirm } from '../hooks/useConfirm';
 import { errorMessage } from '../lib/errors';
-import { getMemberClient } from '../lib/memberAuth';
+import { deleteCatalogRegion, saveCatalogRegion } from '../lib/catalogRegionApi';
 import { Modal, ModalFooter, ModalHead } from './Modal';
 
 const messages: Record<string, string> = {
@@ -65,23 +65,12 @@ export function ManageCatalogRegions({ onClose }: { onClose: () => void }) {
         event.preventDefault();
         const name = label.trim();
         if (!name || busy) return;
-        void change(async () => {
-            const client = await getMemberClient();
-            const key = crypto.randomUUID();
-            const result = editing
-                ? await client.from('catalog_regions').update({ label: name }).eq('id', editing).select('id').single()
-                : await client.from('catalog_regions').insert({ id: selected ? selected.key + ':' + key : 'region-' + key, parent_id: selected?.key ?? null, label: name });
-            if (result.error) throw result.error;
-        }, editing ? scope + ' 이름을 수정했습니다.' : scope + '을 등록했습니다.');
+        void change(() => saveCatalogRegion(name, selected?.key ?? null, editing || undefined), editing ? scope + ' 이름을 수정했습니다.' : scope + '을 등록했습니다.');
     }
 
     async function remove(id: string, name: string) {
         if (!await confirm({ title: '지역을 삭제할까요?', message: '‘' + name + '’ 지역을 삭제합니다.', confirmLabel: '삭제', danger: true })) return;
-        await change(async () => {
-            const client = await getMemberClient();
-            const { error } = await client.rpc('delete_catalog_region', { region_id: id });
-            if (error) throw error;
-        }, scope + '을 삭제했습니다.');
+        await change(() => deleteCatalogRegion(id), scope + '을 삭제했습니다.');
     }
 
     const close = () => { if (!busy) onClose(); };

@@ -1,6 +1,6 @@
 // 모든 화면 공통 상단 바: TRIP TRACKER 로고(첫 화면 링크) + 오른쪽 버튼 영역.
 
-import { useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { ChevronDown, Route, UserRound } from 'lucide-react';
 import { MemberNavigationLinks } from './MemberNavigation';
 import { useMemberAccount } from '../hooks/useMemberAccount';
@@ -8,6 +8,14 @@ import { useMemberAccount } from '../hooks/useMemberAccount';
 export function AppHeader({ children }: { children?: ReactNode }) {
     const menu = useRef<HTMLDetailsElement>(null);
     const { user } = useMemberAccount();
+    useEffect(() => {
+        function closeOutside(event: PointerEvent) {
+            const details = menu.current;
+            if (details?.open && event.target instanceof Node && !details.contains(event.target)) details.open = false;
+        }
+        document.addEventListener('pointerdown', closeOutside);
+        return () => document.removeEventListener('pointerdown', closeOutside);
+    }, []);
     return (
         <header className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-line bg-paper px-6 max-phone:h-14 max-phone:px-2.5">
             {/* #/ : 여행 목록(첫 화면)으로 이동 */}

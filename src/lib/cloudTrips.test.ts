@@ -33,7 +33,7 @@ it('클라우드 첫 조회에서 클라이언트를 불러와 응답을 현재 
     expect(isCloudEnabled()).toBe(true);
     expect(request).not.toHaveBeenCalled();
 
-    const rows = await listCloudTrips();
+    const rows = await listCloudTrips([trip.id]);
     expect(rows).toMatchObject([{ id: trip.id, owner: true, revision: 4, trip: { title: trip.title } }]);
     expect(request).toHaveBeenCalledExactlyOnceWith(
         expect.stringContaining('https://trip-test.supabase.co/rest/v1/trips?'), expect.anything(),
@@ -75,5 +75,5 @@ it('잘못된 URL에서는 클라우드 조회를 시작하지 않는다', async
     const { isCloudEnabled, cloudConnectError, listCloudTrips } = await import('./cloudTrips');
     expect(isCloudEnabled()).toBe(false);
     expect(cloudConnectError()).toBe('');
-    await expect(listCloudTrips()).rejects.toThrow('연결 설정');
+    await expect(listCloudTrips(['some-trip'])).rejects.toThrow('연결 설정');
 });

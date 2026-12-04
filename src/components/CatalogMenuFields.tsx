@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { catalogMenuPhoto, MAX_CATALOG_MENU_ITEMS, type CatalogMenuItem } from '../lib/catalogDetails';
+import { catalogMenuPhoto, MAX_CATALOG_MENU_ITEMS, MAX_CATALOG_MENU_NAME, type CatalogMenuItem } from '../lib/catalogDetails';
 
 export function CatalogMenuFields({ initial, onChange }: { initial: CatalogMenuItem[]; onChange: () => void }) {
     const [items, setItems] = useState(() => initial.map((item, key) => ({ ...item, key: String(key) })));
@@ -9,7 +9,7 @@ export function CatalogMenuFields({ initial, onChange }: { initial: CatalogMenuI
             {items.map((item, index) => <fieldset key={item.key} className="grid gap-2 rounded-lg border border-line p-3">
                 <legend className="px-1 text-sm font-medium">메뉴 {index + 1}</legend>
                 <div className="grid gap-2 sm:grid-cols-2">
-                    <label className="grid gap-1 text-sm">메뉴 이름<input name="menu_name" maxLength={100} defaultValue={item.name} /></label>
+                    <label className="grid gap-1 text-sm">메뉴 이름<input name="menu_name" maxLength={MAX_CATALOG_MENU_NAME} defaultValue={item.name} /></label>
                     <label className="grid gap-1 text-sm">메뉴 가격<input name="menu_price" maxLength={60} defaultValue={item.price} /></label>
                 </div>
                 <label className="grid gap-1 text-sm">메뉴 사진 URL

@@ -10,11 +10,10 @@ import { adoptRestored, markDirty } from '../lib/sync';
 import { formatDateRange } from '../lib/tripSummary';
 import { newId } from '../lib/trip';
 import { canAddTrip, deleteTrip, listTripIds, MAX_TRIPS, writeTrip } from '../lib/tripStore';
-import { useChoice, useConfirm } from '../hooks/useConfirm';
+import { useConfirm } from '../hooks/useConfirm';
 import { useToast } from '../hooks/useToast';
 import { useRunner } from '../hooks/useRunner';
 import { Modal, ModalHead } from './Modal';
-import type { Trip } from '../types';
 
 interface HomeStorageDialogProps {
     open: boolean;
@@ -37,36 +36,21 @@ const desc = 'text-[12px] text-muted';
 function Body({ onClose, onChanged }: HomeStorageDialogProps) {
     const toast = useToast();
     const confirm = useConfirm();
-    const choose = useChoice(); // 버튼 여러 개 확인창
     const { pending, run } = useRunner();
     const cloud = isCloudEnabled();
     /** 휴지통 목록 (아직 불러오지 않았으면 null) */
     const [deleted, setDeleted] = useState<CloudRow[] | null>(null);
 
-    /** 백업 파일을 여행으로 추가. 같은 ID 의 여행이 있으면 덮어쓸지, 새 여행으로 따로 둘지 묻습니다. */
+    /** 백업은 회원 소유의 별도 여행으로 추가합니다. */
     const importFile = async (event: ChangeEvent<HTMLInputElement>) => {
         const input = event.target;
         const file = input.files?.[0];
         if (!file) return;
         try {
-            let trip: Trip = await readTripFile(file);
-            if (listTripIds().includes(trip.id)) {
-                // 같은 여행이 이미 있으면 덮어쓰기 / 새 여행으로 추가 / 취소 중에서 고릅니다.
-                const picked = await choose({
-                    title: `'${trip.title}' 여행이 이미 있습니다`,
-                    message: '덮어쓰면 기존 여행이 백업 내용으로 바뀝니다. 새 여행으로 추가하면 두 여행을 따로 보관합니다.',
-                    choices: [
-                        { value: 'copy', label: '새 여행으로 추가', tone: 'outline' },
-                        { value: 'overwrite', label: '덮어쓰기', tone: 'danger' },
-                    ],
-                });
-                if (picked === null) return; // 취소: 아무것도 하지 않음 (finally 에서 파일 선택만 초기화)
-                // 새 여행으로 추가할 때는 ID 를 새로 만들어 기존 여행·클라우드 행과 분리합니다.
-                if (picked === 'copy') trip = { ...trip, id: newId() };
-            }
-            if (!listTripIds().includes(trip.id) && !canAddTrip()) throw new Error(`여행은 최대 ${MAX_TRIPS}개까지 저장할 수 있습니다.`);
+            if (!canAddTrip()) throw new Error(`여행은 최대 ${MAX_TRIPS}개까지 저장할 수 있습니다.`);
+            const trip = { ...await readTripFile(file), id: newId() };
             if (!writeTrip(trip)) throw new Error('기기 저장 공간이 부족합니다.');
-            markDirty(trip.id); // Supabase 업로드 예약 (같은 ID 가 클라우드에서 바뀌어 있으면 충돌 선택창이 뜸)
+            markDirty(trip.id);
             onChanged();
             toast(`'${trip.title}' 여행을 추가했습니다.`);
         } catch (error) {
@@ -112,7 +96,7 @@ function Body({ onClose, onChanged }: HomeStorageDialogProps) {
 
                 <section className={block}>
                     <h3 className="mb-2 text-[16px] font-bold">백업 파일로 여행 추가</h3>
-                    <p className={desc}>내려받아 둔 여행 백업 파일을 불러와 목록에 추가합니다.</p>
+                    <p className={desc}>백업 파일을 내 계정에 새 여행으로 추가합니다.</p>
                     <label className="btn btn-outline mt-2">
                         <Upload className="icon" />백업 파일 불러오기
                         <input type="file" accept=".json,application/json" hidden onChange={importFile} />

@@ -5,6 +5,7 @@ import { PENDING_DELETES_KEY, readItem, removeItem, syncKey, writeItem } from '.
 interface SyncMeta {
     url: string;      // 어느 Supabase 프로젝트 기준인지 (프로젝트를 바꾸면 기록 무효)
     revision: number; // 마지막으로 클라우드와 맞춘 revision (0 = 아직 올린 적 없음)
+    accessBlocked?: boolean;
     dirty: boolean;   // 기기에만 있고 아직 올리지 못한 변경이 있는지
 }
 

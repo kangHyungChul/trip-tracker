@@ -12,11 +12,11 @@
 
 import { errorMessage } from './errors';
 import {
-    cloudUrl, ConflictError, deleteCloudTrip, fetchCloudTrip, InvalidRequestError, isCloudEnabled, listCloudTrips, saveCloudTrip, TripAccessError,
+    cloudUrl, ConflictError, deleteCloudTrip, fetchCloudTrip, InvalidRequestError, isCloudEnabled, listCloudTrips, listCloudTripVersions, saveCloudTrip, TripAccessError,
     type CloudRow,
 } from './cloudTrips';
 import { readMeta, writeMeta, syncedRevision, readPendingDeletes, writePendingDeletes } from './syncMetadata';
-import { clearStatus, setStatus } from './syncStatusStore';
+import { ACCESS_BLOCKED_MESSAGE, clearStatus, setStatus } from './syncStatusStore';
 import { deleteTrip as deleteLocalTrip, isTripOwner, listTripIds, readTrip, setTripOwner, writeTrip } from './tripStore';
 import type { Trip } from '../types';
 
@@ -75,7 +75,7 @@ export const sameTrip = (a: Trip, b: Trip) => JSON.stringify({ ...a, updatedAt: 
  *  - conflict: 사용자 선택이 필요한 충돌 발생
  *  - remote: 클라우드 내용으로 기기 캐시가 바뀜 (trip = 새 내용, null = 삭제됨)
  */
-export type SyncEvent = { type: 'conflict'; id: string } | { type: 'remote'; id: string; trip: Trip | null };
+export type SyncEvent = { type: 'conflict' | 'access-blocked'; id: string } | { type: 'remote'; id: string; trip: Trip | null };
 const eventListeners = new Set<(event: SyncEvent) => void>();
 const emit = (event: SyncEvent) => eventListeners.forEach(listener => listener(event));
 
@@ -108,7 +108,8 @@ function schedule(id: string, delay: number) {
 export function markDirty(id: string) {
     editCount.set(id, (editCount.get(id) ?? 0) + 1);
     const meta = readMeta(id);
-    writeMeta(id, { url: meta?.url ?? cloudUrl(), revision: meta?.revision ?? 0, dirty: true });
+    writeMeta(id, { url: meta?.url ?? cloudUrl(), revision: meta?.revision ?? 0, dirty: true, accessBlocked: meta?.accessBlocked });
+    if (meta?.accessBlocked) return;
     if (!isCloudEnabled()) {
         setStatus(id, 'local');
         return;
@@ -128,6 +129,7 @@ async function push(id: string): Promise<boolean> {
     const stored = readTrip(id);
     if (stored.status !== 'ok') return false; // 삭제됐거나 손상된 여행은 올리지 않음
     const meta = readMeta(id);
+    if (meta?.accessBlocked) return false;
     const base = syncedRevision(meta);
     if (meta && !meta.dirty && base !== null) {
         setStatus(id, 'saved'); // 이미 클라우드와 같음
@@ -158,9 +160,7 @@ async function push(id: string): Promise<boolean> {
             setStatus(id, 'conflict', message);
             emit({ type: 'conflict', id });
         } else if (error instanceof TripAccessError) {
-            deleteLocalTrip(id);
-            clearStatus(id);
-            emit({ type: 'remote', id, trip: null });
+            preserveUnsyncedTrip(id);
         } else if (error instanceof InvalidRequestError) {
             setStatus(id, 'error', message); // 재시도해도 같은 결과이므로 다음 편집 때까지 대기
         } else {
@@ -177,8 +177,27 @@ async function push(id: string): Promise<boolean> {
 
 // ───────────────────────── 클라우드 → 기기 맞추기 ─────────────────────────
 
+function preserveUnsyncedTrip(id: string) {
+    if (readTrip(id).status !== 'ok') return;
+    const meta = readMeta(id);
+    if (meta?.accessBlocked) return;
+    clearTimeout(timers.get(id));
+    timers.delete(id);
+    conflicts.delete(id);
+    writeMeta(id, { url: meta?.url ?? cloudUrl(), revision: meta?.revision ?? 0, dirty: true, accessBlocked: true });
+    setStatus(id, 'error', ACCESS_BLOCKED_MESSAGE);
+    emit({ type: 'access-blocked', id });
+}
+
 /** 여행 1개를 클라우드 행과 비교해 필요한 동작을 실행합니다. */
 function applyRow(id: string, row: CloudRow | null) {
+    if (running.has(id)) return;
+    const meta = readMeta(id);
+    if ((!row || row.deletedAt) && (meta?.accessBlocked || (meta?.dirty && (syncedRevision(meta) !== null || !isTripOwner(id))))) {
+        preserveUnsyncedTrip(id);
+        return;
+    }
+    if (row && !row.deletedAt && meta?.accessBlocked) writeMeta(id, { ...meta, accessBlocked: false });
     if (!row && !isTripOwner(id)) {
         clearTimeout(timers.get(id));
         timers.delete(id);
@@ -189,10 +208,10 @@ function applyRow(id: string, row: CloudRow | null) {
         return;
     }
     if (row) setTripOwner(id, row.owner);
-    if (running.has(id) || conflicts.has(id)) return; // 업로드 중·충돌 대기 중에는 건드리지 않음
+    if (conflicts.has(id)) return;
+    if (row && !row.deletedAt && !row.trip && !meta?.dirty && syncedRevision(meta) === row.revision) return;
     const stored = readTrip(id);
     if (stored.status === 'broken') return; // 손상된 기기 데이터는 사용자가 직접 처리 (원문 보존)
-    const meta = readMeta(id);
     const local: LocalState = {
         exists: stored.status === 'ok',
         revision: syncedRevision(meta),
@@ -248,13 +267,19 @@ export function syncAll(): Promise<void> {
     if (!isCloudEnabled()) return Promise.resolve();
     syncing ??= (async () => {
         await flushDeletes();
-        const rows = await listCloudTrips();
-        const pendingDeletes = readPendingDeletes();
-        const remoteById = new Map(rows.map(row => [row.id, row]));
+        const versions = await listCloudTripVersions();
+        const pendingDeletes = new Set(readPendingDeletes());
+        const localIds = new Set(listTripIds());
+        const changed = versions.filter(row => !pendingDeletes.has(row.id)
+            && (!localIds.has(row.id) || syncedRevision(readMeta(row.id)) !== row.revision));
+        const remoteById = new Map(versions.map(row => [row.id, row]));
+        for (const row of changed) remoteById.delete(row.id);
+        for (const row of await listCloudTrips(changed.map(row => row.id))) remoteById.set(row.id, row);
         // 기기에만 있는 여행 + 클라우드에만 있는 여행 + 양쪽에 있는 여행 모두 검사
-        const ids = new Set([...listTripIds(), ...remoteById.keys()]);
+        const ids = new Set([...localIds, ...remoteById.keys()]);
+        const deletingNow = new Set(readPendingDeletes());
         for (const id of ids) {
-            if (pendingDeletes.includes(id)) continue; // 이 기기에서 지웠는데 아직 반영 전
+            if (pendingDeletes.has(id) || deletingNow.has(id)) continue; // 이 기기에서 지웠는데 아직 반영 전
             applyRow(id, remoteById.get(id) ?? null);
         }
     })().finally(() => {
@@ -316,7 +341,11 @@ export async function resolveConflict(id: string, choice: 'mine' | 'cloud', revi
             conflicts.add(id);
             throw new Error('기기 저장 공간을 확보한 뒤 다시 시도하세요.');
         }
-        writeMeta(id, { url: cloudUrl(), revision: row?.revision ?? 0, dirty: true });
+        if (!row || row.deletedAt) {
+            preserveUnsyncedTrip(id);
+            throw new TripAccessError(ACCESS_BLOCKED_MESSAGE);
+        }
+        writeMeta(id, { url: cloudUrl(), revision: row.revision, dirty: true });
         if (!(await push(id))) throw new Error('클라우드 저장을 완료하지 못했습니다. 저장 상태를 확인해 주세요.');
         return;
     }

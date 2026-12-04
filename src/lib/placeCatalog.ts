@@ -55,15 +55,8 @@ export async function findCatalogPlaces(keyword: string, category: string, area?
     return data ?? [];
 }
 
-export async function findPlacesByRegion(keyword: string, category: string, region: CatalogRegionFilter): Promise<PlaceResult[]> {
-    if (!region.region) return findCatalogPlaces(keyword, category);
-    const client = await getMemberClient();
-    const { data, error } = await client.rpc('search_catalog_places_in_region', {
-        keyword, category_filter: catalogCategoryFilter(category), requested_region: region.region,
-        requested_area: region.area === 'other' ? 'other' : region.area ? region.region + ':' + region.area : null,
-    });
-    if (error) throw error;
-    return data ?? [];
+export function findPlacesByRegion(keyword: string, category: string, region: CatalogRegionFilter) {
+    return findCatalogPlaces(keyword, category, undefined, region);
 }
 
 export function addCatalogPlaceToTrip(place: CatalogPlace, tripId: string, dayId: string) {

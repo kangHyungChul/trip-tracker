@@ -6,6 +6,7 @@ import { errorMessage } from '../lib/errors';
 import { useEffect } from 'react';
 import { isCloudEnabled } from '../lib/cloudTrips';
 import { onSyncEvent, pendingConflicts, resolveConflict, syncAll } from '../lib/sync';
+import { ACCESS_BLOCKED_MESSAGE } from '../lib/syncStatusStore';
 import { readTrip } from '../lib/tripStore';
 import { useChoice } from '../hooks/useConfirm';
 import { useToast } from '../hooks/useToast';
@@ -63,6 +64,7 @@ export function SyncCoordinator() {
         };
         const off = onSyncEvent(event => {
             if (event.type === 'conflict') enqueue(event.id);
+            if (event.type === 'access-blocked') toast(ACCESS_BLOCKED_MESSAGE);
         });
         // 구독 전에 이미 생긴 충돌도 처리
         pendingConflicts().forEach(enqueue);
