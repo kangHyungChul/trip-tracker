@@ -129,7 +129,7 @@ export function HomePage({ onOpenSettings }: HomePageProps) {
             <main className="px-6 pb-16 max-phone:px-4">
                 <section className="flex flex-wrap items-end justify-between gap-4 pt-10 pb-6 max-phone:pt-6">
                     <div className="min-w-0">
-                        <h1 className="m-0 flex items-baseline gap-2 text-3xl font-bold">나의 여행<span className="text-base font-semibold tabular-nums text-faint">{entries.length}</span></h1>
+                        <h1 className="m-0 flex items-baseline gap-2 text-3xl font-bold">나의 여행<span className="text-base font-semibold tabular-nums text-muted">{entries.length}</span></h1>
                         <p className="mt-2 max-w-[36em] text-sm text-muted">가고 싶은 곳을 모으고, 날짜별 동선을 짜 보세요.</p>
                         {/* 클라우드 동기화 상태 한 줄 */}
                         <p role="status" className="mt-2 flex items-center gap-1 text-xs text-muted">
@@ -211,11 +211,11 @@ function TripCard({ entry, onDelete }: { entry: StoredTrip; onDelete: (id: strin
                 {trip.companion && <p className="mt-1 text-sm text-muted">{trip.companion}</p>}
                 {trip.tagline && <p className="mt-3 mb-0 line-clamp-2 text-sm text-muted">{trip.tagline}</p>}
                 <div className="mt-auto pt-5">
-                    <div className="flex flex-wrap gap-x-4 gap-y-2 border-t border-line pt-3 text-sm text-muted">
+                    <div className="flex flex-wrap gap-x-4 gap-y-2 border-t border-line pt-3 text-sm text-muted max-phone:gap-x-3">
                         <span className="flex items-center gap-1.5"><CalendarDays className="size-4 text-faint" />{trip.days.length}일</span>
                         <span className="flex items-center gap-1.5"><MapPin className="size-4 text-faint" />일정 {counts.stops}</span>
                         <span className="flex items-center gap-1.5"><Bookmark className="size-4 text-faint" />후보 {counts.candidates}</span>
-                        {trip.updatedAt && <span className="ml-auto text-xs text-faint">{new Date(trip.updatedAt).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' })} 수정</span>}
+                        {trip.updatedAt && <span className="ml-auto text-xs text-muted">{new Date(trip.updatedAt).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' })} 수정</span>}
                     </div>
                 </div>
             </a>

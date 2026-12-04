@@ -65,3 +65,8 @@ export function attachDragScroll(element: HTMLElement) {
         element.removeEventListener('click', click, true);
     };
 }
+
+/** JSX 의 ref 로 바로 붙이는 형태. (React 19 는 ref 콜백이 돌려준 정리 함수를 해제 때 호출합니다.) */
+export function dragScrollRef(element: HTMLElement | null) {
+    return element ? attachDragScroll(element) : undefined;
+}

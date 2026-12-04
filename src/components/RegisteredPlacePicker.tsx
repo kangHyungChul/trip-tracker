@@ -133,7 +133,7 @@ function PickerRow({ name, category, color, unavailable, active, onSelect, onAdd
             <span className="min-w-0 break-words text-sm font-medium">{name}</span>
         </button>
         {unavailable ? <span className="shrink-0 text-xs text-muted">좌표 없음</span>
-            : <button type="button" className="btn btn-outline btn-mini shrink-0" aria-label={name + (target === 'candidate' ? ' 후보에 추가' : ' 일정에 추가')} onClick={onAdd}>추가</button>}
+            : <button type="button" className="btn btn-soft btn-sm shrink-0" aria-label={name + (target === 'candidate' ? ' 후보에 추가' : ' 일정에 추가')} onClick={onAdd}>추가</button>}
     </li>;
 }
 

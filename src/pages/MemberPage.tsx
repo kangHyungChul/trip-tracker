@@ -148,10 +148,10 @@ function AccountDetails({ user, admin, busy, onSignOut, error }: {
             <p className="break-all text-sm text-muted">{user.email}</p>
             {role === 'loading' && <LoadingSkeleton label="회원 권한 확인 중" count={1} />}
             {role === 'error' && <p role="alert">회원 권한을 확인하지 못했습니다. 새로고침해 주세요.</p>}
-            {role === 'member' && (admin ? <p role="alert">관리자 권한이 필요한 화면입니다.</p> : <p>일반 회원</p>)}
-            {role === 'admin' && <p>관리자</p>}
+            {role === 'member' && (admin ? <p role="alert">관리자 권한이 필요한 화면입니다.</p> : <span className="w-fit rounded-md bg-sunken px-2 py-0.5 text-xs font-semibold">일반 회원</span>)}
+            {role === 'admin' && <span className="w-fit rounded-md bg-primary-soft px-2 py-0.5 text-xs font-semibold text-primary-ink">관리자</span>}
             <div className="flex flex-wrap gap-2">
-                {role === 'admin' && !admin && <a className="btn btn-primary" href="#/admin">장소 어드민</a>}
+                {role === 'admin' && !admin && <a className="btn btn-primary" href="#/admin">장소 관리</a>}
                 {admin && <a className="btn btn-outline" href="#/account">내 계정</a>}
                 <button type="button" className="btn btn-outline" disabled={busy} onClick={onSignOut}>로그아웃</button>
             </div>

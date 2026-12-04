@@ -27,9 +27,9 @@ export function SourceLink({ url, label = '공식·참고 원문', className }: 
 /** "비용 / 주차" 처럼 이름표와 값을 한 줄로 보여주는 항목 */
 export function Fact({ label, children }: { label: string; children: ReactNode }) {
     return (
-        <div className="flex gap-2">
+        <div className="flex items-baseline gap-2">
             <span className="min-w-8 shrink-0 text-xs text-muted">{label}</span>
-            <span className="min-w-0 wrap-anywhere text-muted">{children}</span>
+            <div className="min-w-0 wrap-anywhere text-muted">{children}</div>
         </div>
     );
 }

@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { Check, Pencil, Search, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowDownUp, Check, Search, SlidersHorizontal, X } from 'lucide-react';
 import { PLACE_CATEGORIES } from '../lib/placeCategories';
 import type { Stop } from '../types';
 import { SortableStopList } from './SortableStopList';
@@ -32,7 +32,7 @@ export function TripListSection({ stops, candidateCount, layout, view, onViewCha
     const showChips = !reorder && (!phone || filtersOpen || Boolean(category));
     const categoryLabel = PLACE_CATEGORIES.find(item => item.key === category)?.label;
     return (
-        <section className="min-w-0">
+        <section className="@container min-w-0">
             {/* 탭 줄 고정 위치: 휴대폰은 바텀시트 목록 맨 위(top-0), 좁은 화면은 상단 바·날짜 탭 아래 */}
             <div
                 className={`mb-2 flex min-w-0 items-center gap-2 print:hidden ${
@@ -44,7 +44,7 @@ export function TripListSection({ stops, candidateCount, layout, view, onViewCha
                     {(
                         [
                             ['route', '일정', stops.length],
-                            ['candidates', phone ? '후보' : '장소 후보', candidateCount],
+                            ['candidates', '후보', candidateCount],
                         ] as const
                     ).map(([key, label, count]) => (
                         <button
@@ -53,7 +53,7 @@ export function TripListSection({ stops, candidateCount, layout, view, onViewCha
                             onClick={() => onViewChange(key)}
                             aria-pressed={view === key}
                         >
-                            {label}<span className="text-xs font-medium tabular-nums text-faint">{count}</span>
+                            {label}<span className="text-xs font-medium tabular-nums text-muted">{count}</span>
                         </button>
                     ))}
                 </div>
@@ -61,7 +61,7 @@ export function TripListSection({ stops, candidateCount, layout, view, onViewCha
 
                     {/* 순서 편집 중에는 검색으로 일부만 보이면 순서가 헷갈리므로 검색칸을 숨깁니다. */}
                     {!reorder && (
-                        <div className="flex min-h-10 min-w-0 flex-1 items-center gap-1.5 rounded-lg border border-line-strong bg-paper pl-3 pr-1 focus-within:border-primary">
+                        <div className="flex min-h-10 min-w-24 flex-1 items-center gap-1.5 rounded-lg border border-line-strong bg-paper pl-3 pr-1 focus-within:border-primary">
                             {/* 돋보기 SVG 아이콘 (장식용) */}
                             <Search className="size-4 shrink-0 text-faint" />
                             <input
@@ -83,23 +83,17 @@ export function TripListSection({ stops, candidateCount, layout, view, onViewCha
                         {category && <span className="absolute -top-1 -right-1 size-2.5 rounded-full border-2 border-paper bg-primary" />}
                     </button>}
                     {view === 'route' && toggleReorder && (
-                        <button
-                            type="button"
-                            className={phone && !reorder ? 'icon-btn border border-line-strong bg-paper text-ink' : `btn shrink-0 px-3 ${reorder ? 'btn-primary' : 'btn-outline'}`}
-                            onClick={toggleReorder}
-                            disabled={!reorder && !stops.length}
-                            aria-label={reorder ? '순서 편집 완료' : '순서 편집'}
-                        >
-                            {reorder ? (
-                                <>
-                                    <Check className="icon" />완료
-                                </>
-                            ) : (
-                                <>
-                                    <Pencil className="icon" />{!phone && '편집'}
-                                </>
-                            )}
-                        </button>
+                        reorder ? (
+                            <button type="button" className="btn btn-primary shrink-0 px-3" onClick={toggleReorder} aria-label="순서 편집 완료">
+                                <Check className="icon" />완료
+                            </button>
+                        ) : (
+                            // 좁은 목록에서는 아이콘만, 넓으면 '순서' 글자를 함께 보여줍니다. (제목 옆 연필=날짜 정보 편집과 구분)
+                            <button type="button" className="btn btn-outline w-10 shrink-0 px-0 @md:w-auto @md:px-3"
+                                onClick={toggleReorder} disabled={!stops.length} aria-label="순서 편집" title="순서 편집">
+                                <ArrowDownUp className="icon" /><span className="hidden @md:inline">순서</span>
+                            </button>
+                        )
                     )}
                 </div>
             </div>

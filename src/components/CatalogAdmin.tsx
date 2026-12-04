@@ -262,7 +262,7 @@ export function CatalogAdmin() {
                     <ModalHead id="catalog-editor-title" title={draft?.name ?? '새 장소'} subtitle={editorStatus ? <PublicationStatus state={editorStatus} /> : '아직 저장되지 않은 장소'} onClose={closeEditor} />
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-bg px-4 py-3 text-sm sm:px-5">
                         <p className="text-muted">{dirty ? '편집 중인 변경사항이 있습니다.' : editorStatus ? publicationHelp[editorStatus] : '초안으로 보관하거나 사용자 화면에 공개할 수 있습니다.'}</p>
-                        <button type="button" className="btn btn-text btn-mini" onClick={resetEditor} disabled={busy || !dirty}>변경사항 초기화</button>
+                        <button type="button" className="btn btn-text" onClick={resetEditor} disabled={busy || !dirty}>변경사항 초기화</button>
                     </div>
                     <div hidden={Boolean(preview)}>
                     <fieldset disabled={busy} className="grid gap-6 p-4 sm:p-5">

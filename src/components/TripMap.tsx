@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AdvancedMarker, APILoadingStatus, InfoWindow, Map, useMap } from '@vis.gl/react-google-maps';
-import { Layers, LocateFixed, Scan, Settings } from 'lucide-react';
+import { Layers, LocateFixed, MapPinned, Settings } from 'lucide-react';
 import { gmaps } from '../lib/links';
 import { getCurrentPosition } from '../lib/geolocation';
 import { errorMessage } from '../lib/errors';
@@ -258,7 +258,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
             {!searchPins && <button type="button" className={MAP_ICON_BUTTON} onClick={() => setFiltersOpen(true)} aria-label="지도 카테고리 필터" title="지도 카테고리 필터">
                 <Layers className="size-[18px]" />
             </button>}
-            <button type="button" className={MAP_ICON_BUTTON} onClick={fitAll} aria-label="전체 보기" title="전체 보기"><Scan className="size-[18px]" /></button>
+            <button type="button" className={MAP_ICON_BUTTON} onClick={fitAll} aria-label="일정 장소 모두 보기" title="일정 장소 모두 보기"><MapPinned className="size-[18px]" /></button>
             <button type="button" className={MAP_ICON_BUTTON} onClick={locate} aria-label="내 위치 표시" title="내 위치"><LocateFixed className="size-[18px]" /></button>
         </div>
     );

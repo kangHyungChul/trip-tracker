@@ -26,11 +26,12 @@ export function VehicleLeg({ origin, destination, durationMillis }: { origin: St
     </aside>;
 }
 
-export function HoursSummary({ stop, date, compact = false }: { stop: Stop; date: string; compact?: boolean }) {
+/** 영업 상태 한 줄. compact: 카드용(미확인이면 숨김) / inline: 상세 창의 '영업' 항목 안에 넣을 때 */
+export function HoursSummary({ stop, date, compact = false, inline = false }: { stop: Stop; date: string; compact?: boolean; inline?: boolean }) {
     const status = businessStatus(stop.businessHours, date, '', '');
     const warning = /휴무|마감 후|마감 임박|방문 중 마감|개점 전/.test(status);
     if (compact && status.includes('미확인')) return null;
-    return <p className={`text-xs ${compact ? '' : 'mt-2'} ${warning ? 'font-semibold text-danger' : 'text-muted'}`}>
+    return <p className={`${inline ? '' : 'text-xs'} ${compact || inline ? '' : 'mt-2'} ${warning ? 'font-semibold text-danger' : 'text-muted'}`}>
         {status}{!compact && stop.businessHours?.checkedAt && ` · ${stop.businessHours.checkedAt} 확인`}
         {!compact && stop.businessHours?.source && <> · <SourceLink url={stop.businessHours.source} label="공식 영업정보" /></>}
     </p>;

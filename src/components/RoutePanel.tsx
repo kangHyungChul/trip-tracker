@@ -36,10 +36,10 @@ export function RoutePanel({ stops, variant, bottomInset, open: routePanelOpen, 
             <div id="trip-route-panel" hidden={!routePanelOpen}>
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs text-muted">{stops.length < 2 ? '장소를 2곳 이상 추가하면 경로를 볼 수 있어요.' : '자동차 실선 · 도보 점선 · 교통 미반영'}</span>
-                {stops.length > 1 && <button type="button" className="btn btn-mini" aria-pressed={hasRoutePaths && routesVisible} onClick={() => hasRoutePaths ? setRoutesVisible(visible => !visible) : void calculateRoutes()} disabled={currentRoute?.loading}>
+                {stops.length > 1 && <button type="button" className="btn btn-outline btn-sm" aria-pressed={hasRoutePaths && routesVisible} onClick={() => hasRoutePaths ? setRoutesVisible(visible => !visible) : void calculateRoutes()} disabled={currentRoute?.loading}>
                     {currentRoute?.loading ? '경로 계산 중…' : hasRoutePaths ? routesVisible ? '경로 숨기기' : '경로 표시하기' : currentRoute?.error ? '경로 다시 시도' : '경로 표시하기'}
                 </button>}
-                {hasRoutePaths && <button type="button" className="btn btn-mini" disabled={currentRoute?.loading} onClick={() => void calculateRoutes(true)}>
+                {hasRoutePaths && <button type="button" className="btn btn-ghost btn-sm" disabled={currentRoute?.loading} onClick={() => void calculateRoutes(true)}>
                     최신 경로 조회
                 </button>}
             </div>
@@ -47,7 +47,7 @@ export function RoutePanel({ stops, variant, bottomInset, open: routePanelOpen, 
                 <legend className="mb-1 text-xs text-muted">경로 색상</legend>
                 <div className="flex flex-wrap gap-1.5">
                     {ROUTE_COLORS.map(color => (
-                        <label key={color.value} className={`flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1.5 text-xs ${routeColor === color.value ? 'border-primary bg-primary-soft' : 'border-line'}`}>
+                        <label key={color.value} className={`chip cursor-pointer gap-1.5 px-2.5 text-xs ${routeColor === color.value ? 'border-primary bg-primary-soft font-semibold text-primary-ink' : 'text-ink'}`}>
                             <input type="radio" name="route-color" value={color.value} checked={routeColor === color.value} onChange={() => setRouteColor(color.value)} className="sr-only peer" />
                             <span className="flex items-center gap-1.5 rounded peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary">
                                 <span aria-hidden="true" className="h-1.5 w-5 rounded-full ring-2 ring-white" style={{ backgroundColor: color.value }} />
