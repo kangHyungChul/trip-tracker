@@ -12,8 +12,16 @@
 import type { StopIcon } from './lib/stopIcons';
 export type CandidateCategory = StopIcon;
 
+/** 공개 장소와 연결된 여행별 표시 설정 */
+export interface CatalogPlaceOverrides {
+    catalogPlaceId?: string;
+    catalogIcon?: StopIcon;
+    catalogIconColor?: string;
+}
+
 /** 여행 전체에서 관리하는 장소 후보 */
-export interface Candidate {
+export interface Candidate extends CatalogPlaceOverrides {
+    note?: string;
     iconColor?: string;       // 사용자가 고른 지도 아이콘 색상 (#RRGGBB)
     id: string;               // 여행 전체에서 유일한 ID (장소 ID 와도 겹치지 않음)
     category: CandidateCategory;   // 지도에 표시할 장소 종류
@@ -49,7 +57,7 @@ export interface ArrivalPoint {
 }
 
 /** 하루 일정 안의 방문 장소 */
-export interface Stop {
+export interface Stop extends CatalogPlaceOverrides {
     id: string;           // 여행 전체에서 유일한 ID
     start: string;        // 시작 시각 "HH:mm" (없으면 빈 문자열)
     end: string;          // 종료 시각 "HH:mm" (없으면 빈 문자열)

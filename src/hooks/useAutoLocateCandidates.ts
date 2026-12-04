@@ -30,7 +30,7 @@ export function useAutoLocateCandidates(
         if (!ready) return;
         // 아직 조회하지 않은 위치 미정 후보만 대상으로 합니다.
         const pending = (trip.candidates ?? [])
-                .filter(candidate => candidate.lat === null)
+                .filter(candidate => candidate.lat === null && !candidate.catalogPlaceId && !candidate.id.startsWith('catalog-'))
                 .map(candidate => ({ candidate, key: `${trip.id}:${candidate.id}:${candidate.query}:${candidate.localQuery ?? ''}` }))
                 .filter(item => !attempted.has(item.key));
         if (!pending.length) return;

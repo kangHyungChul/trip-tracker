@@ -1,0 +1,97 @@
+import type { Candidate, Stop, Trip } from '../types';
+import { distanceKilometers } from './coordinates';
+import { STOP_ICON_LABELS } from './stopIcons';
+import { effectiveStop } from './planning';
+import { catalogDetailText, catalogMenu } from './catalogDetails';
+import { getMemberClient } from './memberAuth';
+import { catalogPlaceMarker, type CatalogPlace } from './placeCatalog';
+
+export type TripCatalogReference = { key: string; id?: string; name: string; localName?: string; lat: number | null; lng: number | null };
+
+const validId = (id: string | undefined): id is string => Boolean(id && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id));
+const normalized = (value: string) => value.normalize('NFKC').trim().toLowerCase();
+
+function candidateCatalogId(candidate?: Candidate) {
+    const id = candidate?.catalogPlaceId ?? (candidate?.id.startsWith('catalog-') ? candidate.id.slice(8) : undefined);
+    return validId(id) ? id : undefined;
+}
+
+export function tripCatalogReferences(trip: Trip): TripCatalogReference[] {
+    const candidates = new Map(trip.candidates?.map(item => [item.id, item]));
+    return [
+        ...[...candidates.values()].map(item => ({ key: item.id, id: candidateCatalogId(item), name: item.name, localName: item.localQuery, lat: item.lat, lng: item.lng })),
+        ...trip.days.flatMap(day => day.stops.map(stop => {
+            const selected = stop.selectedCandidateId && stop.candidateIds?.includes(stop.selectedCandidateId)
+                ? candidates.get(stop.selectedCandidateId) : undefined;
+            const effective = effectiveStop(stop, candidates);
+            const sourceId = stop.sourceCandidateId;
+            const linked = selected && effective !== stop && effective.selectedCandidateId
+                ? candidateCatalogId(selected)
+                : stop.catalogPlaceId ?? candidateCatalogId(candidates.get(sourceId ?? ''))
+                    ?? (sourceId?.startsWith('catalog-') ? sourceId.slice(8) : undefined);
+            return { key: stop.id, id: validId(linked) ? linked : undefined, name: effective.title,
+                localName: effective.localQuery, lat: effective.lat, lng: effective.lng };
+        })),
+    ];
+}
+
+export function matchTripCatalogPlaces(references: readonly TripCatalogReference[], places: readonly CatalogPlace[]) {
+    const byId = new Map(places.map(place => [place.id, place]));
+    const matched = new Map<string, CatalogPlace>();
+    for (const reference of references) {
+        if (reference.id) {
+            const place = byId.get(reference.id);
+            if (place) matched.set(reference.key, place);
+            continue;
+        }
+        if (reference.lat === null || reference.lng === null) continue;
+        const position = { lat: reference.lat, lng: reference.lng };
+        const names = [reference.name, reference.localName].flatMap(name => name?.trim() ? [normalized(name)] : []);
+        const nearby = places.filter(place => place.lat !== null && place.lng !== null
+            && [place.name, place.local_name].some(name => names.includes(normalized(name)))
+            && distanceKilometers(position, { lat: place.lat, lng: place.lng }) <= 0.08);
+        if (nearby.length === 1) matched.set(reference.key, nearby[0]);
+    }
+    return matched;
+}
+
+export async function fetchTripCatalogPlaces(references: readonly TripCatalogReference[]) {
+    if (!references.length) return new Map<string, CatalogPlace>();
+    const client = await getMemberClient();
+    const ids = [...new Set(references.flatMap(ref => ref.id ? [ref.id] : []))];
+    const names = [...new Set(references.flatMap(ref => !ref.id && ref.lat !== null
+        ? [ref.name, ref.localName].filter((name): name is string => Boolean(name?.trim())) : []))];
+    const requests = (column: 'id' | 'name' | 'local_name', values: string[]) =>
+        Array.from({ length: Math.ceil(values.length / 35) }, async (_, index) => {
+            const { data, error } = await client.from('catalog_places').select('*').in(column, values.slice(index * 35, index * 35 + 35))
+                .returns<CatalogPlace[]>();
+            if (error) throw error;
+            return data ?? [];
+        });
+    const rows = (await Promise.all([...requests('id', ids), ...requests('name', names), ...requests('local_name', names)])).flat();
+    return matchTripCatalogPlaces(references, [...new Map(rows.map(place => [place.id, place])).values()]);
+}
+
+export function catalogCandidateView(candidate: Candidate, place: CatalogPlace): Candidate {
+    const marker = catalogPlaceMarker(place);
+    return { ...candidate, name: place.name, query: place.address ? place.name + ' ' + place.address : place.name,
+        localQuery: place.local_name, category: place.category, lat: place.lat, lng: place.lng, hours: place.hours, source: place.website,
+        kind: place.description, budget: catalogDetailText(place.category_details, 'price') ?? '',
+        menu: catalogMenu(place.category_details).filter(item => item.featured === true).map(item => item.name).join(' · '),
+        catalogIcon: candidate.catalogIcon ?? marker.category, iconColor: candidate.catalogIconColor ?? marker.color };
+}
+
+export function tripStopNote(stop: Stop, candidates: readonly Candidate[] | undefined) {
+    if (stop.catalogPlaceId || !stop.sourceCandidateId?.startsWith('catalog-')) return stop.note;
+    const source = candidates?.find(candidate => candidate.id === stop.sourceCandidateId);
+    const generated = source && [source.kind, source.menu, source.hours].filter(Boolean).join('\n');
+    return stop.note === generated ? '' : stop.note;
+}
+
+export function catalogStopView(stop: Stop, place: CatalogPlace): Stop {
+    const marker = catalogPlaceMarker(place);
+    return { ...stop, title: place.name, query: place.address ? place.name + ' ' + place.address : place.name,
+        localQuery: place.local_name, lat: place.lat ?? stop.lat, lng: place.lng ?? stop.lng, source: place.website,
+        kind: STOP_ICON_LABELS[place.category],
+        icon: stop.catalogIcon ?? marker.category, iconColor: stop.catalogIconColor ?? marker.color };
+}

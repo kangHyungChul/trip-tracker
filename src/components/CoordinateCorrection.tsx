@@ -19,8 +19,9 @@ interface Target {
     bias?: LatLng;
 }
 
-export function coordinateTargets(trip: Trip): Target[] {
+export function coordinateTargets(trip: Trip, linkedPlaces?: ReadonlyMap<string, unknown>): Target[] {
     const stops = trip.days.flatMap(day => day.stops.flatMap(stop => {
+        if (linkedPlaces?.has(stop.id) || stop.catalogPlaceId || stop.sourceCandidateId?.startsWith('catalog-') || stop.selectedCandidateId?.startsWith('catalog-')) return [];
         const target: Target = {
             key: `stop:${stop.id}`, type: 'stop', label: `${day.date || day.title} · ${stop.title}`,
             query: stop.query, localQuery: stop.localQuery, lat: stop.lat, lng: stop.lng,
@@ -31,7 +32,7 @@ export function coordinateTargets(trip: Trip): Target[] {
         return [target, { key: `arrival:${stop.id}`, type: 'arrival' as const, label: `${target.label} · ${type === 'parking' ? '주차장' : '출입구'}`,
             query: (type === 'parking' ? stop.parkingQuery : '') || name, lat, lng, bias: target.bias }];
     }));
-    return [...stops, ...(trip.candidates ?? []).map(place => ({
+    return [...stops, ...(trip.candidates ?? []).filter(place => !linkedPlaces?.has(place.id) && !place.catalogPlaceId && !place.id.startsWith('catalog-')).map(place => ({
         key: `candidate:${place.id}`, type: 'candidate' as const, label: `후보 · ${place.name}`,
         query: place.query, localQuery: place.localQuery, lat: place.lat, lng: place.lng,
         bias: place.lat === null || place.lng === null ? undefined : { lat: place.lat, lng: place.lng },
@@ -68,11 +69,11 @@ async function lookup(input: string, fallback?: string, bias?: LatLng): Promise<
     return place;
 }
 
-export function CoordinateCorrection({ trip, onClose, onApply }: {
-    trip: Trip; onClose: () => void;
+export function CoordinateCorrection({ trip, linkedPlaces, onClose, onApply }: {
+    trip: Trip; linkedPlaces?: ReadonlyMap<string, unknown>; onClose: () => void;
     onApply: (changes: { target: Target; point: LatLng }[]) => void;
 }) {
-    const [targets] = useState(() => coordinateTargets(trip));
+    const [targets] = useState(() => coordinateTargets(trip, linkedPlaces));
     const [inputs, setInputs] = useState<Record<string, string>>({});
     const [results, setResults] = useState<Record<string, Result>>({});
     const [chosen, setChosen] = useState<Set<string>>(() => new Set());

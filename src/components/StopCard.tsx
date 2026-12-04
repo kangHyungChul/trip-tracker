@@ -26,9 +26,9 @@ export function StopCard({ stop, number, selected, onFocus, onToggleDone, onDeta
         <article
             // id 는 지도 핀 클릭 시 이 카드로 스크롤하기 위해 사용합니다.
             id={`item-${stop.id}`}
-            // 카드 아무 곳이나 누르면 지도에서 위치 보기 (안의 링크·버튼·체크박스는 각자 동작)
+            // 본문을 누르면 상세 정보를 열고, 번호 버튼은 지도 위치로 이동합니다.
             onClick={event => {
-                if (!isInteractiveTarget(event.target)) onFocus(stop.id);
+                if (!isInteractiveTarget(event.target)) onDetail(stop.id);
             }}
             className={[
                 'planner-card min-w-0 cursor-pointer scroll-mt-[15px] wrap-anywhere print:break-inside-avoid print:shadow-none',

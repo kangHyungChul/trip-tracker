@@ -190,6 +190,14 @@ function EditForm({ stop, bias, currency, candidates, hasPrevious, onClose, onSa
                         </details>}
                         <details className="mb-4">
                             <summary className="mb-2 cursor-pointer text-sm font-semibold">연결할 장소 후보 · {draft.candidateIds?.length ?? 0}개</summary>
+                            {!!draft.candidateIds?.length && <Field label="현재 방문할 후보">
+                                <select value={draft.selectedCandidateId ?? ''} onChange={event => set('selectedCandidateId', event.target.value || undefined)}>
+                                    <option value="">기본 장소</option>
+                                    {candidates.filter(place => draft.candidateIds?.includes(place.id)).map(place => (
+                                        <option key={place.id} value={place.id} disabled={place.lat === null || place.lng === null}>{place.name}</option>
+                                    ))}
+                                </select>
+                            </Field>}
                             <div className="max-h-44 overflow-auto rounded-lg border border-line p-2">
                                 {candidates.length ? candidates.map(place => (
                                     <label key={place.id} className="flex items-center gap-2 py-1 text-sm">

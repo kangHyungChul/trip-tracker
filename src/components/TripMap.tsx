@@ -43,7 +43,7 @@ interface TripMapProps {
     /** 핀·배지를 눌렀을 때 (목록에서 해당 카드 선택) */
     onSelect: (id: string) => void;
     onStopDetail: (id: string) => void;
-    onCandidateEdit?: (id: string) => void;
+    onCandidateDetail?: (id: string) => void;
     /** 키가 없을 때 설정 화면 열기 */
     onOpenSettings: () => void;
     /**
@@ -123,7 +123,7 @@ function MapPlaceholder({ status, onOpenSettings, fill }: { status: ReturnType<t
 }
 
 /** Google 지도 본체 (스크립트 로드 완료 후에만 렌더링) */
-function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, onStopDetail, onCandidateEdit, variant = 'card', bottomInset = 0, searchPins, routePanelOpen, onRoutePanelChange, mapControlsHidden, route }: TripMapProps) {
+function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, onStopDetail, onCandidateDetail, variant = 'card', bottomInset = 0, searchPins, routePanelOpen, onRoutePanelChange, mapControlsHidden, route }: TripMapProps) {
     const fill = variant === 'fill';
     const desktop = variant === 'panel';
     const toast = useToast();
@@ -326,7 +326,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
                                 anchorTop="-50%"
                                 zIndex={selected ? 1000 : 100}
                             >
-                                <PlaceMarker icon={item.candidate.category} color={item.candidate.iconColor} selected={selected} />
+                                <PlaceMarker icon={item.candidate.catalogIcon ?? item.candidate.category} color={item.candidate.iconColor} selected={selected} />
                             </AdvancedMarker>
                         );
                     }} />
@@ -351,7 +351,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
                                     {item.type === 'stop' ? `${item.number}. ${item.stop.title}` : `후보 · ${item.candidate.name}`}
                                 </button>)}
                             </div>}
-                            <InfoContent item={infoItem} onStopDetail={onStopDetail} onCandidateEdit={onCandidateEdit} />
+                            <InfoContent item={infoItem} onStopDetail={onStopDetail} onCandidateDetail={onCandidateDetail} />
                         </InfoWindow>
                     )}
                 </Map>
@@ -408,7 +408,7 @@ function InfoTitle({ item }: { item: MapItem }) {
             ) : (
                 // 후보도 지도 배지와 같은 사용자 색상과 대비를 사용합니다.
                 <>
-                    <span className="mr-1 inline-flex align-middle"><PlaceMarker icon={item.candidate.category} color={item.candidate.iconColor} /></span>
+                    <span className="mr-1 inline-flex align-middle"><PlaceMarker icon={item.candidate.catalogIcon ?? item.candidate.category} color={item.candidate.iconColor} /></span>
                     {item.candidate.name}
                 </>
             )}
@@ -417,7 +417,7 @@ function InfoTitle({ item }: { item: MapItem }) {
 }
 
 /** 정보창 본문: 한 줄 요약 + 링크·버튼 한 줄 */
-function InfoContent({ item, onStopDetail, onCandidateEdit }: { item: MapItem; onStopDetail: (id: string) => void; onCandidateEdit?: (id: string) => void }) {
+function InfoContent({ item, onStopDetail, onCandidateDetail }: { item: MapItem; onStopDetail: (id: string) => void; onCandidateDetail?: (id: string) => void }) {
     if (item.type === 'stop') {
         const { stop } = item;
         return (
@@ -442,8 +442,8 @@ function InfoContent({ item, onStopDetail, onCandidateEdit }: { item: MapItem; o
             <div className="map-info-actions">
                 <ExternalLink href={gmaps(candidate.query, true)}>길찾기</ExternalLink>
                 <ExternalLink href={gmaps(candidate.query, true, 'walking')}>도보</ExternalLink>
-                {onCandidateEdit && <button type="button" className="btn btn-mini" onClick={() => onCandidateEdit(candidate.id)}>
-                    편집
+                {onCandidateDetail && <button type="button" className="btn btn-mini" onClick={() => onCandidateDetail(candidate.id)}>
+                    자세히
                 </button>}
             </div>
         </div>

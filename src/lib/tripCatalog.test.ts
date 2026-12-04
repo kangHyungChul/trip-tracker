@@ -1,0 +1,31 @@
+import { expect, it } from 'vitest';
+import { createTrip, parseTrip } from './trip';
+import { createCatalogCandidate } from './placeCatalog';
+import type { CatalogPlace } from './placeCatalog';
+import { catalogCandidateView, matchTripCatalogPlaces, type TripCatalogReference } from './tripCatalog';
+import { toTripPayload } from './tripPayload';
+
+const cafe: CatalogPlace = {
+    id: '00000000-0000-0000-0000-000000000011', name: '하코다테 카페', local_name: '函館カフェ',
+    category: 'cafe', icon: 'cafe', icon_color: '#113355', aliases: '',
+    lat: 41.77, lng: 140.73, address: '하코다테', description: '운영 장소 안내', hours: '09:00–17:00', website: '',
+};
+const other = { ...cafe, id: '00000000-0000-0000-0000-000000000012' };
+const legacy: TripCatalogReference = { key: 'legacy', name: cafe.name, lat: 41.7701, lng: 140.73 };
+
+it('uses the explicit published place and only links a legacy stop to a unique nearby name', () => {
+    expect(matchTripCatalogPlaces([legacy], [cafe, { ...other, lat: 42 }]).get(legacy.key)).toEqual(cafe);
+    expect(matchTripCatalogPlaces([legacy], [cafe, other]).has(legacy.key)).toBe(false);
+    expect(matchTripCatalogPlaces([{ ...legacy, name: '다른 카페' }], [cafe]).has(legacy.key)).toBe(false);
+    expect(matchTripCatalogPlaces([{ ...legacy, id: other.id }], [cafe]).has(legacy.key)).toBe(false);
+    expect(matchTripCatalogPlaces([{ ...legacy, id: other.id }], [cafe, other]).get(legacy.key)).toEqual(other);
+});
+
+it('round-trips personal fields and refreshes public content without replacing overrides', () => {
+    const trip = createTrip('카탈로그 여행');
+    const candidate = { ...createCatalogCandidate(trip, cafe), note: '케이크 먹기', catalogIcon: 'restaurant' as const, catalogIconColor: '#224466' };
+    const restored = parseTrip(toTripPayload({ ...trip, candidates: [candidate] })).candidates![0];
+    const updated = catalogCandidateView(restored, { ...cafe, hours: '10:00–18:00', name: '새 이름' });
+    expect(updated).toMatchObject({ name: '새 이름', hours: '10:00–18:00', note: '케이크 먹기', catalogIcon: 'restaurant', iconColor: '#224466' });
+    expect(createCatalogCandidate({ ...trip, candidates: [restored] }, cafe)).toMatchObject({ note: '케이크 먹기', catalogIconColor: '#224466' });
+});

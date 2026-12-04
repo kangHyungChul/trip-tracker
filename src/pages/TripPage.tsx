@@ -16,6 +16,8 @@ import { DayInfoPanel } from '../components/DayInfoPanel';
 import { TripListSection } from '../components/TripListSection';
 import { PlaceCategoryChips } from '../components/PlaceCategoryChips';
 import { applyCoordinateChanges } from '../components/CoordinateCorrection';
+import { useTripCatalog } from '../hooks/useTripCatalog';
+import { catalogCandidateView, catalogStopView, tripStopNote } from '../lib/tripCatalog';
 import { effectiveStop } from '../lib/planning';
 import type { TripInfo } from '../components/TripInfoDialog';
 import { TripMap, type FocusRequest } from '../components/TripMap';
@@ -24,7 +26,7 @@ import { useTripPermission } from '../hooks/useTripPermission';
 import { exportTrip } from '../lib/backup';
 import { TripDialogs, type TripDialog } from '../components/TripDialogs';
 import { shortDate } from '../lib/datetime';
-import { scheduleCatalogPlace, type CatalogPlace } from '../lib/placeCatalog';
+import { createCatalogCandidate, scheduleCatalogPlace, type CatalogPlace } from '../lib/placeCatalog';
 import { useTripListFilter } from '../hooks/useTripListFilter';
 import { useRouteCalculation } from '../hooks/useRouteCalculation';
 import { lastDayKey, readItem, writeItem } from '../lib/storage';
@@ -101,8 +103,17 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     const day: Day | null = trip.days.find(item => item.id === selectedDayId) ?? trip.days[0] ?? null;
 
     // ── 파생 값 ──
-    const candidateMap = useMemo(() => new Map(trip.candidates?.map(place => [place.id, place])), [trip.candidates]);
-    const visibleStops = useMemo(() => day?.stops.map(stop => effectiveStop(stop, candidateMap)), [day, candidateMap]);
+    const { places: catalog, loading: catalogLoading } = useTripCatalog(trip);
+    const candidates = useMemo(() => (trip.candidates ?? []).map(candidate => {
+        const place = catalog.get(candidate.id);
+        return place ? catalogCandidateView(candidate, place) : candidate;
+    }), [trip.candidates, catalog]);
+    const candidateMap = useMemo(() => new Map(candidates.map(place => [place.id, place])), [candidates]);
+    const visibleStops = useMemo(() => day?.stops.map(stop => {
+        const effective = effectiveStop(stop, candidateMap);
+        const place = catalog.get(stop.id);
+        return place ? catalogStopView({ ...effective, note: tripStopNote(stop, trip.candidates) }, place) : effective;
+    }), [day, candidateMap, catalog, trip.candidates]);
     const route = useRouteCalculation(visibleStops ?? []);
     const { view, setView, search, setSearch, categories, setCategories, category, searchPins }
         = useTripListFilter(day, visibleStops, trip.candidates, editable && reorder);
@@ -200,6 +211,11 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
         setDialog({ type: 'detail', id: id });
     };
 
+    const openCandidateDetail = (id: string) => {
+        setSelectedId(id);
+        setDialog({ type: 'candidateDetail', id });
+    };
+
     const openStopEdit = (id: string | null) => {
         setDialog({ type: 'editStop', id: id });
     };
@@ -270,6 +286,14 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
         } catch (error) {
             toast(error instanceof Error ? error.message : '장소를 추가하지 못했습니다.');
         }
+    };
+
+    const addRegisteredCandidate = (place: CatalogPlace) => {
+        const candidate = report(actions.saveCandidate(createCatalogCandidate(getTrip(), place)));
+        if (!candidate) return;
+        closeDialog('pickCandidate');
+        setSelectedId(candidate.id);
+        toast('등록된 장소를 후보에 담았습니다.');
     };
 
     const addCandidateToSchedule = (input: ScheduleCandidateInput) => {
@@ -370,8 +394,8 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     /** 날짜 탭 (날짜가 많으면 가로 스크롤). [scrollbar-width:none]: 가로 스크롤은 유지하되 스크롤 막대는 숨깁니다. */
     const dayTabs = <DayTabs days={trip.days} selectedId={day?.id} activeRef={activeChipRef} onSelect={selectDay} onAdd={editable ? () => setDialog({ type: 'editDay', id: null }) : undefined} />;
 
-    const candidateList = <CandidateList trip={trip} stops={visibleStops} search={search} category={categories.candidates} selectedId={selectedId}
-        onFocus={focusItem} onEdit={editable ? id => setDialog({ type: 'editCandidate', id }) : undefined}
+    const candidateList = <CandidateList trip={{ ...trip, candidates }} stops={visibleStops} search={search} category={categories.candidates} selectedId={selectedId}
+        onFocus={focusItem} onDetail={openCandidateDetail}
         onSchedule={editable ? id => setDialog({ type: 'scheduleCandidate', id }) : undefined} />;
 
     /** 날짜가 하나도 없을 때도 여행 공통 후보는 관리할 수 있습니다. */
@@ -379,7 +403,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
         <div className="my-10 rounded-xl border border-dashed border-line p-10 text-center">
             <p className="mb-4 text-muted">날짜를 정하기 전에도 장소 후보를 모아둘 수 있습니다.</p>
             {editable && <><button type="button" className="btn btn-primary" onClick={() => setDialog({ type: 'editDay', id: null })}><Plus className="icon" />첫 날짜 추가</button>
-            <button type="button" className="btn btn-outline ml-2" onClick={() => setDialog({ type: 'editCandidate', id: null })}><Plus className="icon" />후보 추가</button></>}
+            <button type="button" className="btn btn-outline ml-2" onClick={() => setDialog({ type: 'addCandidate' })}><Plus className="icon" />후보 추가</button></>}
             <div className="mt-5 text-left">
                 <PlaceCategoryChips ariaLabel="후보 카테고리" value={categories.candidates}
                     onChange={value => setCategories(current => ({ ...current, candidates: value }))} />
@@ -395,18 +419,18 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     };
     const heading = (layout: 'desktop' | 'phone' | 'regular') => day && <PlannerHeading day={day} candidates={view === 'candidates'} tripTitle={trip.title} layout={layout}
         onEditDay={editable ? () => setDialog({ type: 'editDay', id: day.id }) : undefined}
-        onAdd={editable ? () => view === 'candidates' ? setDialog({ type: 'editCandidate', id: null }) : setDialog({ type: 'addStop' }) : undefined} />;
+        onAdd={editable ? () => view === 'candidates' ? setDialog({ type: 'addCandidate' }) : setDialog({ type: 'addStop' }) : undefined} />;
 
     /** 지도 (휴대폰: 영역을 꽉 채우는 fill 모드 + 바텀시트 높이만큼 아래 여백) */
     const tripMap = day && (
         <TripMap
             stops={visibleStops ?? day.stops}
-            candidates={trip.candidates ?? []}
+            candidates={candidates}
             selectedId={selectedId}
             focusRequest={focusRequest}
             onSelect={onMapSelect}
             onStopDetail={openDetail}
-            onCandidateEdit={editable ? id => setDialog({ type: 'editCandidate', id }) : undefined}
+            onCandidateDetail={openCandidateDetail}
             onOpenSettings={onOpenSettings}
             variant={phoneLayout ? 'fill' : desktopLayout ? 'panel' : 'card'}
             bottomInset={bottomInset}
@@ -427,7 +451,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
 
     const schedule = day && <ScheduleList day={day} stops={visibleStops ?? day.stops} candidateMap={candidateMap}
         matchingIds={searchPins} routeResults={route.currentRoute?.results} selectedId={selectedId} timeZone={trip.timeZone} onFocus={focusItem} onToggleDone={editable ? toggleDone : undefined}
-        onDetail={openDetail} onChoose={editable ? (stopId, candidateId) => actions.chooseCandidate(day.id, stopId, candidateId) : undefined} />;
+        onDetail={openDetail} />;
 
     const listSection = day && <TripListSection stops={day.stops} candidateCount={trip.candidates?.length ?? 0}
         layout={phoneLayout ? 'phone' : desktopLayout ? 'desktop' : 'regular'} view={view} onViewChange={next => { if (next !== view) { setView(next); setReorder(false); setSearch(''); setFocusRequest(null); } }}
@@ -446,8 +470,10 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
         closeDialog('correction');
         toast(`${result.applied}개 좌표를 저장했습니다.${result.applied < changes.length ? ' 조회 후 수정된 위치는 다시 조회해 주세요.' : ''}`);
     };
-    const dialogs = <>{sharingOpen && owner && <TripCollaboratorsDialog id={trip.id} onClose={() => setSharingOpen(false)} />}<TripDialogs onPickRegistered={() => setDialog({ type: 'pickStop' })} onBackToAddMode={() => setDialog({ type: 'addStop' })} onPickCandidate={id => setDialog({ type: 'scheduleCandidate', id })} onAddRegistered={addRegisteredStop} dialog={editable || dialog?.type === 'detail' ? dialog : null} closeDialog={closeDialog} trip={trip} day={day}
-        visibleStops={visibleStops}
+    const dialogs = <>{sharingOpen && owner && <TripCollaboratorsDialog id={trip.id} onClose={() => setSharingOpen(false)} />}<TripDialogs onPickRegistered={() => setDialog({ type: 'pickStop' })} onBackToAddMode={() => setDialog({ type: 'addStop' })} onPickCandidate={id => setDialog({ type: 'scheduleCandidate', id })} onAddRegistered={addRegisteredStop} onAddRegisteredCandidate={addRegisteredCandidate}
+        openCandidatePicker={() => setDialog({ type: 'pickCandidate' })} openCandidateMode={() => setDialog({ type: 'addCandidate' })} openNewCandidate={() => setDialog({ type: 'editCandidate', id: null })} dialog={editable || dialog?.type === 'detail' || dialog?.type === 'candidateDetail' ? dialog : null} closeDialog={closeDialog} trip={trip} day={day}
+        visibleStops={visibleStops} catalog={catalog} catalogLoading={catalogLoading} editable={editable}
+        openCandidateEdit={id => setDialog({ type: 'editCandidate', id })}
         onApplyCoordinates={onApplyCoordinates} addCandidateToSchedule={addCandidateToSchedule}
         openStopEdit={openStopEdit} saveStop={saveStop} saveDay={saveDay} deleteDay={deleteDay}
         saveCandidate={saveCandidate} deleteCandidate={deleteCandidate} saveInfo={saveInfo}

@@ -16,9 +16,10 @@ interface StopDetailDialogProps {
     /** 정보 확인일 (출처 옆에 표시) */
     checkedAt?: string;
     onClose: () => void;
+    onEdit?: () => void;
 }
 
-export function StopDetailDialog({ stop, date, timeZone, checkedAt, onClose }: StopDetailDialogProps) {
+export function StopDetailDialog({ stop, date, timeZone, checkedAt, onClose, onEdit }: StopDetailDialogProps) {
     return (
         <Modal open={!!stop} onClose={onClose} labelledBy="detail-title">
             {stop && (
@@ -52,7 +53,7 @@ export function StopDetailDialog({ stop, date, timeZone, checkedAt, onClose }: S
                             <SourceLink url={stop.source} /> · {checkedAt ? `${checkedAt.replace(/-/g, '.')} 확인` : '확인일 미기재'} / 비용·운영은 현장 공지 우선
                         </p>
                     </div>
-
+                    {onEdit && <div className="flex justify-end border-t border-line p-4"><button type="button" className="btn btn-outline min-h-11" onClick={onEdit}>편집</button></div>}
                 </>
             )}
         </Modal>

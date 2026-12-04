@@ -7,7 +7,7 @@ import { getMemberClient } from './memberAuth';
 import { scheduleCandidate } from './itinerary';
 import { markDirty } from './sync';
 import { readTrip, tripPermission, writeTrip } from './tripStore';
-import type { CandidateCategory, Trip } from '../types';
+import type { Candidate, CandidateCategory, Trip } from '../types';
 import { catalogDetailText, catalogMenu, type CatalogDetails } from './catalogDetails';
 import { catalogRegionOf, type CatalogRegionFilter } from './catalogRegions';
 
@@ -69,31 +69,31 @@ export function addCatalogPlaceToTrip(place: CatalogPlace, tripId: string, dayId
     markDirty(tripId);
 }
 
+export function createCatalogCandidate(current: Trip, place: CatalogPlace): Candidate {
+    const candidateId = 'catalog-' + place.id;
+    return {
+        ...current.candidates?.find(item => item.id === candidateId),
+        id: candidateId, catalogPlaceId: place.id, name: place.name, localQuery: place.local_name,
+        query: place.address ? place.name + ' ' + place.address : place.name,
+        category: place.category, lat: place.lat, lng: place.lng, iconColor: catalogPlaceMarker(place).color,
+        kind: place.description, hours: place.hours, source: place.website,
+        menu: catalogMenu(place.category_details).filter(item => item.featured === true).map(item => item.name).join(' · ')
+            || catalogDetailText(place.category_details, 'menu') || '',
+        budget: catalogDetailText(place.category_details, 'price') ?? '', parking: '',
+    };
+}
+
 export function scheduleCatalogPlace(current: Trip, place: CatalogPlace, dayId: string) {
     const day = current.days.find(item => item.id === dayId);
     if (!day) throw new Error('날짜를 다시 선택해 주세요.');
     if (place.lat === null || place.lng === null) throw new Error('좌표가 등록된 장소만 일정에 담을 수 있습니다.');
-    const marker = catalogPlaceMarker(place);
-    const candidateId = 'catalog-' + place.id;
-    const trip = {
-        ...current,
-        candidates: [
-            ...(current.candidates ?? []).filter(item => item.id !== candidateId),
-            {
-                id: candidateId, name: place.name, localQuery: place.local_name,
-                query: place.address ? place.name + ' ' + place.address : place.name,
-                category: place.category, lat: place.lat, lng: place.lng, iconColor: marker.color,
-                kind: place.description, hours: place.hours, source: place.website,
-                menu: catalogMenu(place.category_details).filter(item => item.featured === true).map(item => item.name).join(' · ')
-                    || catalogDetailText(place.category_details, 'menu') || '', budget: catalogDetailText(place.category_details, 'price') ?? '', parking: '',
-            },
-        ],
-    };
+    const candidate = createCatalogCandidate(current, place);
+    const trip = { ...current, candidates: [...(current.candidates ?? []).filter(item => item.id !== candidate.id), candidate] };
     const result = scheduleCandidate(trip, {
-        candidateId, dayId, afterStopId: day.stops.at(-1)?.id ?? '', start: '',
+        candidateId: candidate.id, dayId, afterStopId: day.stops.at(-1)?.id ?? '', start: '',
         mode: 'walking', position: { lat: place.lat, lng: place.lng },
     });
-    result.stop.icon = marker.category;
+    result.stop.icon = candidate.catalogIcon ?? catalogPlaceMarker(place).category;
     return result;
 }
 

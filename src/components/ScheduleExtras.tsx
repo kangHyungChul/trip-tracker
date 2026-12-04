@@ -40,27 +40,16 @@ export function HoursSummary({ stop, date, compact = false }: { stop: Stop; date
     </p>;
 }
 
-export function ScheduleExtras({ stop, original, date, timeZone, candidates, onChoose }: {
+export function ScheduleExtras({ stop, original, date, timeZone, candidates }: {
     stop: Stop;
     original: Stop;
     date: string;
     timeZone?: string;
     candidates: Candidate[];
-    onChoose?: (id: string) => void;
 }) {
     const selected = candidates.find(place => place.id === original.selectedCandidateId && place.lat !== null && place.lng !== null);
     return <div className="mt-2 space-y-1.5">
-        {!!candidates.length && onChoose && <div className="flex flex-wrap items-center gap-2 text-xs">
-            <label className="flex min-w-0 items-center gap-2"><span className="shrink-0">장소 후보</span>
-                <select className="min-w-0 max-w-full flex-1" value={selected?.id ?? ''} onChange={event => onChoose(event.target.value)}>
-                    <option value="">기본 · {original.title}</option>
-                    {candidates.map(place => <option key={place.id} value={place.id} disabled={place.lat === null || place.lng === null}>
-                        {place.name}{place.lat === null || place.lng === null ? ' (좌표 필요)' : ''}
-                    </option>)}
-                </select>
-            </label>
-            {selected?.hours && <p className="w-full text-muted">{selected.hours}</p>}
-        </div>}
+        {selected?.hours && <p className="text-xs text-muted">{selected.hours}</p>}
         <HoursSummary stop={stop} date={date} compact />
         <StopWeather stop={stop} date={date} timeZone={timeZone} />
     </div>;

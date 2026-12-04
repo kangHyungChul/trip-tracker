@@ -58,6 +58,16 @@ function uniqueId(value: unknown, ids: Set<string>, message: string): string {
 // ───────────────────────── 항목별 검증 ─────────────────────────
 
 /** 장소 후보 1개 검증. 알 수 없는 키는 버리고 정해진 필드만 새 객체로 만듭니다. */
+function catalogOverrides(value: Record<string, unknown>, message: string) {
+    if (value.catalogIcon !== undefined && !isStopIcon(value.catalogIcon)) throw new Error(message);
+    if (value.catalogIconColor !== undefined && !isIconColor(value.catalogIconColor)) throw new Error(message);
+    return {
+        ...(value.catalogPlaceId !== undefined ? { catalogPlaceId: str(value.catalogPlaceId, 100, message) } : {}),
+        ...(value.catalogIcon !== undefined ? { catalogIcon: value.catalogIcon } : {}),
+        ...(value.catalogIconColor !== undefined ? { catalogIconColor: value.catalogIconColor } : {}),
+    };
+}
+
 function validateCandidate(value: unknown, ids: Set<string>): Candidate {
     const message = '장소 후보 항목 형식을 확인하세요.';
     if (!isObject(value)) throw new Error(message);
@@ -72,6 +82,8 @@ function validateCandidate(value: unknown, ids: Set<string>): Candidate {
     const hasCoords = value.lat !== null || value.lng !== null;
     return {
         id,
+        ...catalogOverrides(value, message),
+        ...(value.note !== undefined ? { note: str(value.note, 3000, message) } : {}),
         category: value.category as CandidateCategory,
         iconColor: iconColor(value.iconColor as string | undefined),
         name,
@@ -153,6 +165,7 @@ function validateStop(value: unknown, ids: Set<string>): Stop {
         icon: value.icon ?? inferStopIcon(str(value.kind, 12000, message)),
         iconColor: iconColor(value.iconColor as string | undefined),
         ...(arrival ? { arrival } : {}),
+        ...catalogOverrides(value, message),
         ...(value.sourceCandidateId !== undefined ? { sourceCandidateId: str(value.sourceCandidateId, 200, message) } : {}),
         candidateIds: value.candidateIds === undefined ? undefined : validateCandidateIds(value.candidateIds, message),
         selectedCandidateId: value.selectedCandidateId === undefined ? undefined : str(value.selectedCandidateId, 200, message),
