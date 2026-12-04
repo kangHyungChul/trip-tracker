@@ -1,4 +1,5 @@
 import { Pencil, Plus } from 'lucide-react';
+import type { ReactNode } from 'react';
 import type { Day } from '../types';
 
 interface Props {
@@ -8,6 +9,7 @@ interface Props {
     layout: 'desktop' | 'phone' | 'regular';
     onEditDay: () => void;
     onAdd: () => void;
+    filter?: ReactNode;
 }
 
 const layouts = {
@@ -17,20 +19,21 @@ const layouts = {
 };
 
 /** 화면별 크기만 달리하고, 탭의 제목·편집·추가 동작은 한곳에서 관리합니다. */
-export function PlannerHeading({ day, candidates, tripTitle, layout, onEditDay, onAdd }: Props) {
+export function PlannerHeading({ day, candidates, tripTitle, layout, onEditDay, onAdd, filter }: Props) {
     const styles = layouts[layout];
     const title = candidates ? '장소 후보' : day.title;
     const subtitle = candidates ? '여행 전체 공통' : layout === 'desktop' ? tripTitle : [day.subtitle, day.hotel].filter(Boolean).join(' · ');
     const Heading = layout === 'desktop' ? 'h1' : 'h2';
     return <div className={styles.wrapper}>
         <div className="min-w-0 flex-1">
-            {subtitle && <p className={styles.subtitle} title={subtitle}>{subtitle}</p>}
+            {subtitle && layout !== 'phone' && <p className={styles.subtitle} title={subtitle}>{subtitle}</p>}
             <div className="flex min-w-0 items-center gap-1">
                 <Heading className={styles.title} title={title}>{title}</Heading>
-                {!candidates && <button type="button" className="grid h-8 w-8 shrink-0 place-items-center rounded-full" onClick={onEditDay} aria-label="날짜 편집" title="날짜 편집"><Pencil className="size-4" /></button>}
+                {!candidates && <button type="button" className="grid h-8 w-8 shrink-0 place-items-center rounded-full max-phone:size-11" onClick={onEditDay} aria-label="날짜 편집" title="날짜 편집"><Pencil className="size-4" /></button>}
             </div>
         </div>
-        <button type="button" className="btn btn-primary shrink-0 gap-1 whitespace-nowrap px-2.5 py-2 text-[11px] print:hidden" onClick={onAdd}>
+        {filter}
+        <button type="button" className="btn btn-primary shrink-0 gap-1 whitespace-nowrap px-2.5 py-2 text-xs max-phone:min-h-11 print:hidden" onClick={onAdd}>
             <Plus className="size-4" />{candidates ? '후보 추가' : '장소 추가'}
         </button>
     </div>;

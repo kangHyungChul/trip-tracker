@@ -1,11 +1,12 @@
+import { CatalogPlaceDetail } from './CatalogPlaceDetail';
+import { readCatalogPlaceForm } from '../lib/catalogPlaceForm';
 import { PlaceCategoryChips } from './PlaceCategoryChips';
 import { Disclosure } from './common';
 import { matchesPlaceSearch, placeSearchKeyword } from '../lib/placeSearchText';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Pencil, Plus, Search, X } from 'lucide-react';
 import { Modal, ModalHead } from './Modal';
-import { getMemberClient } from '../lib/memberAuth';
-import { isStopIcon } from '../lib/stopIcons';
+import { importCatalogDrafts, loadCatalogAdmin, publishCatalogDraft, readPublishedPlace, saveCatalogDraft, unpublishCatalogPlace } from '../lib/catalogAdmin';
 import { categoryMatches, placeCategoryLabel } from '../lib/placeCategories';
 import { errorMessage } from '../lib/errors';
 import { catalogDraftsFromTrip, catalogPlaceMarker, type CatalogPlace, type PlaceDraft } from '../lib/placeCatalog';
@@ -15,7 +16,6 @@ import { LoadingSkeleton } from './LoadingSkeleton';
 import { PlaceCategoryIcon } from './PlaceCategoryIcon';
 import { CatalogPlacesMap } from './CatalogPlacesMap';
 import { CatalogPlaceFields } from './CatalogPlaceFields';
-import { categoryPlaceFields, hasCatalogMenu, readCatalogMenuForm, type CatalogDetails } from '../lib/catalogDetails';
 
 const blank = { name: '', local_name: '', aliases: '', category: 'sightseeing', lat: null, lng: null,
     address: '', description: '', hours: '', website: '', review_note: '' } satisfies Omit<PlaceDraft, 'id'>;
@@ -42,20 +42,15 @@ export function CatalogAdmin() {
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState('');
-    const [preview, setPreview] = useState<Pick<PlaceDraft, 'name' | 'local_name' | 'address' | 'description' | 'hours'>>();
+    const [preview, setPreview] = useState<CatalogPlace>();
     const draft = drafts.find(item => item.id === editor);
 
     useEffect(() => {
         let active = true;
-        void getMemberClient().then(async client => {
-            const [working, live] = await Promise.all([
-                client.from('catalog_place_drafts').select('*').order('name'),
-                client.from('catalog_places').select('*'),
-            ]);
-            if (working.error || live.error) throw working.error ?? live.error;
+        void loadCatalogAdmin().then(({ drafts, published }) => {
             if (!active) return;
-            setDrafts(working.data ?? []);
-            setPublished(live.data ?? []);
+            setDrafts(drafts);
+            setPublished(published);
         }).catch(problem => {
             if (!active) return;
             setNotice(errorMessage(problem, '장소 목록을 불러오지 못했습니다.'));
@@ -67,16 +62,13 @@ export function CatalogAdmin() {
         event.preventDefault();
         const action = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') ?? 'draft';
         const data = new FormData(event.currentTarget);
-        const value = (key: string) => String(data.get(key) ?? '').trim();
-        if (action !== 'archive' && data.has('location_pending')) {
-            setNotice('장소 정보를 가져온 뒤 다시 시도해 주세요.');
-            return;
-        }
         if (action === 'preview') {
-            setPreview({
-                name: value('name'), local_name: value('local_name'), address: value('address'),
-                description: value('description'), hours: value('hours'),
-            });
+            try {
+                setPreview(readCatalogPlaceForm(data, draft?.id ?? 'preview'));
+                setNotice('');
+            } catch (problem) {
+                setNotice(errorMessage(problem, '미리보기를 열지 못했습니다.'));
+            }
             return;
         }
         setBusy(true);
@@ -84,53 +76,27 @@ export function CatalogAdmin() {
         let draftSaved = false;
         let publishCompleted = false;
         try {
-            const client = await getMemberClient();
-
             if (action === 'archive') {
                 if (!draft || !window.confirm('이 장소를 공개 목록에서 숨길까요?')) return;
-                const result = await client.from('catalog_places').delete().eq('id', draft.id).select('id').single();
-                if (result.error) throw result.error;
+                await unpublishCatalogPlace(draft.id);
                 setPublished(items => items.filter(item => item.id !== draft.id));
                 setEditor(null);
                 toast('공개를 중단했습니다. 초안은 보관했습니다.');
                 return;
             }
-            const category = value('category');
-            if (!isStopIcon(category)) throw new Error('카테고리를 선택해 주세요.');
-            const categoryDetails: CatalogDetails = Object.fromEntries(categoryPlaceFields(category).flatMap(([key]) => {
-                const detail = value('detail_' + key);
-                return detail ? [[key, detail]] : [];
-            }));
-            if (hasCatalogMenu(category)) {
-                const menu = readCatalogMenuForm(data);
-                if (menu.length) categoryDetails.menuItems = menu;
-            }
-            const icon = value('icon');
-            const iconColor = value('icon_color');
-            const custom = icon || iconColor || Object.keys(categoryDetails).length || draft?.icon !== undefined;
-            const input = {
-                ...(custom ? { icon: isStopIcon(icon) ? icon : null, icon_color: iconColor || null, category_details: categoryDetails } : {}),
-                id: draft?.id ?? crypto.randomUUID(), name: value('name'), local_name: value('local_name'),
-                aliases: value('aliases'), category, address: value('address'),
-                lat: value('lat') ? Number(value('lat')) : null, lng: value('lng') ? Number(value('lng')) : null,
-                description: value('description'), hours: value('hours'), website: value('website'),
-                review_note: value('review_note'),
-            };
-            const working = await client.from('catalog_place_drafts').upsert(input).select().single<PlaceDraft>();
-            if (working.error) throw working.error;
+            const input = readCatalogPlaceForm(data, draft?.id ?? crypto.randomUUID());
+            const working = await saveCatalogDraft(input);
             draftSaved = true;
-            setDrafts(items => [...items.filter(item => item.id !== working.data.id), working.data]
+            setDrafts(items => [...items.filter(item => item.id !== working.id), working]
                 .sort((a, b) => a.name.localeCompare(b.name, 'ko')));
-            setSelection(working.data.id);
-            setEditor(working.data.id);
+            setSelection(working.id);
+            setEditor(working.id);
             setDirty(false);
             if (action === 'publish') {
-                const live = await client.rpc('publish_catalog_place', { place_id: input.id });
-                if (live.error || !live.data) throw live.error ?? new Error('공개 권한을 확인해 주세요.');
+                await publishCatalogDraft(input.id);
                 publishCompleted = true;
-                const publishedPlace = await client.from('catalog_places').select('*').eq('id', input.id).single<CatalogPlace>();
-                if (publishedPlace.error) throw publishedPlace.error;
-                setPublished(items => [...items.filter(item => item.id !== input.id), publishedPlace.data]);
+                const publishedPlace = await readPublishedPlace(input.id);
+                setPublished(items => [...items.filter(item => item.id !== input.id), publishedPlace]);
             }
             setEditor(null);
             toast(action === 'publish' ? '사용자 화면에 장소를 공개했습니다.' : '초안을 저장했습니다.');
@@ -152,10 +118,8 @@ export function CatalogAdmin() {
                 toast('새로 가져올 장소가 없습니다.');
                 return;
             }
-            const client = await getMemberClient();
-            const result = await client.from('catalog_place_drafts').insert(places).select().returns<PlaceDraft[]>();
-            if (result.error) throw result.error;
-            setDrafts(items => [...items, ...result.data].sort((a, b) => a.name.localeCompare(b.name, 'ko')));
+            const imported = await importCatalogDrafts(places);
+            setDrafts(items => [...items, ...imported].sort((a, b) => a.name.localeCompare(b.name, 'ko')));
             toast(places.length + '곳을 비공개 초안으로 가져왔습니다.');
         } catch (problem) {
             setNotice(errorMessage(problem, '여행 JSON에서 장소를 가져오지 못했습니다.'));
@@ -191,6 +155,7 @@ export function CatalogAdmin() {
     }
 
     function closeEditor() {
+        if (preview) { setPreview(undefined); return; }
         if (busy || (dirty && !window.confirm('저장하지 않은 변경사항을 버릴까요?'))) return;
         setEditor(null);
         setNotice('');
@@ -294,6 +259,7 @@ export function CatalogAdmin() {
                         <p className="text-muted">{dirty ? '편집 중인 변경사항이 있습니다.' : editorStatus ? publicationHelp[editorStatus] : '초안으로 보관하거나 사용자 화면에 공개할 수 있습니다.'}</p>
                         <button type="button" className="btn btn-text btn-mini" onClick={resetEditor} disabled={busy || !dirty}>변경사항 초기화</button>
                     </div>
+                    <div hidden={Boolean(preview)}>
                     <fieldset disabled={busy} className="grid gap-6 p-4 sm:p-5">
                         <CatalogPlaceFields place={place} bias={bias} onChange={() => setDirty(true)} />
                         <Disclosure title="추가 정보">
@@ -313,32 +279,24 @@ export function CatalogAdmin() {
                             </div>
                         </Disclosure>
                     </fieldset>
+                    </div>
+                    {preview && <section aria-label="공개 미리보기" className="grid gap-4 p-5">
+                        <h3 className="font-semibold">{preview.name} · 공개 미리보기</h3>
+                        <CatalogPlaceDetail place={preview} />
+                    </section>}
                     <footer className="sticky bottom-0 flex flex-wrap gap-2 rounded-b-xl border-t border-line bg-paper p-3 sm:p-4">
                         {feedback && <div className="w-full">{feedback}</div>}
+                        {preview ? <button type="button" className="btn btn-outline" onClick={() => setPreview(undefined)}>편집으로 돌아가기</button> : <>
                         <button className="btn btn-outline" value="draft" disabled={busy}>초안 저장</button>
                         <button className="btn btn-outline" value="preview" disabled={busy}>미리보기</button>
                         <button className="btn btn-primary" value="publish" disabled={busy}>{editorStatus && editorStatus !== 'draft' ? '변경사항 공개' : '공개하기'}</button>
                         {editorStatus && editorStatus !== 'draft' && <button className="btn btn-text text-danger sm:ml-auto" value="archive" formNoValidate disabled={busy}>공개 중단</button>}
+                        </>}
                     </footer>
                 </form>
             </Modal>
 
-            <Modal open={Boolean(preview)} onClose={() => setPreview(undefined)} labelledBy="catalog-preview-title">
-                {preview && <>
-                    <ModalHead id="catalog-preview-title" subtitle="공개 미리보기" title={preview.name} onClose={() => setPreview(undefined)} />
-                    <dl className="grid gap-4 p-5 text-sm">
-                        {([
-                            ['현지어 이름', preview.local_name], ['주소', preview.address],
-                            ['소개', preview.description], ['영업시간', preview.hours],
-                        ] as const).filter(([, value]) => value).map(([label, value]) => (
-                            <div key={label}>
-                                <dt className="font-semibold">{label}</dt>
-                                <dd className="whitespace-pre-line break-words text-muted">{value}</dd>
-                            </div>
-                        ))}
-                    </dl>
-                </>}
-            </Modal>
+
         </>
     );
 }

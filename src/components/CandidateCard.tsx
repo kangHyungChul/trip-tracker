@@ -54,8 +54,8 @@ export function CandidateCard({ candidate, selected, onFocus, onEdit, onSchedule
                 </div>
             </div>
             <div className="planner-card-content">
-                {candidate.menu && <p className="mt-2 text-[13px] leading-relaxed whitespace-pre-wrap text-muted">{candidate.menu}</p>}
-                {(candidate.budget || candidate.hours || candidate.parking) && <div className="mt-2 grid gap-0.5 rounded-lg bg-bg px-2.5 py-1.5 text-xs">
+                {candidate.menu && <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed whitespace-pre-wrap text-muted">{candidate.menu}</p>}
+                {(candidate.budget || candidate.hours || candidate.parking) && <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
                     {candidate.budget && <Fact label="비용">{candidate.budget}</Fact>}
                     {candidate.hours && <Fact label="영업">{candidate.hours}</Fact>}
                     {candidate.parking && <Fact label="주차">{candidate.parking}</Fact>}

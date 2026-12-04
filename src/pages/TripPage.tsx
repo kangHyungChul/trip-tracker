@@ -12,7 +12,7 @@ import { currentCandidateId, type ScheduleCandidateInput } from '../lib/itinerar
 import { CandidateList } from '../components/CandidateList';
 import { ScheduleList } from '../components/ScheduleList';
 import { DayInfoPanel } from '../components/DayInfoPanel';
-import { TripListSection, type TripListView } from '../components/TripListSection';
+import { TripCategorySelect, TripListSection, type TripListView } from '../components/TripListSection';
 import { applyCoordinateChanges } from '../components/CoordinateCorrection';
 import { effectiveStop } from '../lib/planning';
 import type { TripInfo } from '../components/TripInfoDialog';
@@ -21,6 +21,9 @@ import { TripDialogs, type TripDialog } from '../components/TripDialogs';
 import { shortDate } from '../lib/datetime';
 import { scheduleCatalogPlace, type CatalogPlace } from '../lib/placeCatalog';
 import { candidateMatches, stopMatches } from '../lib/tripSearch';
+import { categoryMatches, stopCategory } from '../lib/placeCategories';
+import { PlaceCategoryOptions } from '../components/PlaceCategoryOptions';
+import { useRouteCalculation } from '../hooks/useRouteCalculation';
 import { lastDayKey, readItem, writeItem } from '../lib/storage';
 import { formatDateRange } from '../lib/tripSummary';
 import { requestConflictPrompt } from '../lib/sync';
@@ -36,7 +39,7 @@ import type { Day, Candidate, Stop, Trip } from '../types';
 /** 휴대폰 바텀시트에서 카드로 스크롤할 때, 위에 고정된 ‘일정/후보’ 탭 줄에 가리지 않도록 띄울 높이(px) */
 const SHEET_STICKY_OFFSET = 60;
 /** 휴대폰 화면의 동그란 아이콘 버튼 공통 스타일 (상단바·시트 머리) */
-const PHONE_ICON_BUTTON = 'grid h-9 w-9 shrink-0 place-items-center rounded-full p-0 text-[15px] leading-none';
+const PHONE_ICON_BUTTON = 'grid size-11 shrink-0 place-items-center rounded-full p-0 text-sm leading-none';
 
 interface TripPageProps {
     initialTrip: Trip;
@@ -56,6 +59,8 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     const [selectedId, setSelectedId] = useState('');
     const [view, setView] = useState<TripListView>('route');
     const [search, setSearch] = useState('');
+    const [categories, setCategories] = useState<Record<TripListView, string>>({ route: '', candidates: '' });
+    const category = categories[view];
     const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
     /** 순서 편집 모드 (드래그로 장소 순서 변경) */
     const [reorder, setReorder] = useState(false);
@@ -89,20 +94,23 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     // ── 파생 값 ──
     const candidateMap = useMemo(() => new Map(trip.candidates?.map(place => [place.id, place])), [trip.candidates]);
     const visibleStops = useMemo(() => day?.stops.map(stop => effectiveStop(stop, candidateMap)), [day, candidateMap]);
+    const route = useRouteCalculation(visibleStops ?? []);
     const query = search.trim();
     const searchPins = useMemo(() => {
-        if (!query || !day || reorder) return undefined;
+        if ((!query && !category) || !day || reorder) return undefined;
         const stops = visibleStops ?? day.stops;
         if (view === 'route') {
-            return new Set(stops.filter((stop, index) => stopMatches(stop, query) || stopMatches(day.stops[index], query)).map(stop => stop.id));
+            return new Set(stops.filter((stop, index) => categoryMatches(stopCategory(stop), category)
+                && (!query || stopMatches(stop, query) || stopMatches(day.stops[index], query))).map(stop => stop.id));
         }
-        const matchingCandidates = new Set((trip.candidates ?? []).filter(candidate => candidateMatches(candidate, query)).map(candidate => candidate.id));
+        const matchingCandidates = new Set((trip.candidates ?? []).filter(candidate => categoryMatches(candidate.category, category)
+            && (!query || candidateMatches(candidate, query))).map(candidate => candidate.id));
         for (const stop of stops) {
             const candidateId = currentCandidateId(stop);
             if (candidateId && matchingCandidates.has(candidateId)) matchingCandidates.add(stop.id);
         }
         return matchingCandidates;
-    }, [day, query, reorder, trip.candidates, view, visibleStops]);
+    }, [category, day, query, reorder, trip.candidates, view, visibleStops]);
     const editDay = editDayId ? trip.days.find(item => item.id === editDayId) ?? null : null;
     const dateRange = formatDateRange(trip);
     // 휴대폰 + 날짜가 있을 때만 ‘전체화면 지도 + 바텀시트’ 구성 (날짜가 없으면 안내 화면이라 일반 구성)
@@ -364,7 +372,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     /** 날짜 탭 (날짜가 많으면 가로 스크롤). [scrollbar-width:none]: 가로 스크롤은 유지하되 스크롤 막대는 숨깁니다. */
     const dayTabs = <DayTabs days={trip.days} selectedId={day?.id} activeRef={activeChipRef} onSelect={selectDay} onAdd={() => setDialog({ type: 'editDay', id: null })} />;
 
-    const candidateList = <CandidateList trip={trip} stops={visibleStops} search={search} selectedId={selectedId}
+    const candidateList = <CandidateList trip={trip} stops={visibleStops} search={search} category={categories.candidates} selectedId={selectedId}
         onFocus={focusItem} onEdit={id => setDialog({ type: 'editCandidate', id })}
         onSchedule={id => setDialog({ type: 'scheduleCandidate', id })} />;
 
@@ -374,12 +382,24 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
             <p className="mb-4 text-muted">날짜를 정하기 전에도 장소 후보를 모아둘 수 있습니다.</p>
             <button type="button" className="btn btn-primary" onClick={() => setDialog({ type: 'editDay', id: null })}><Plus className="icon" />첫 날짜 추가</button>
             <button type="button" className="btn btn-outline ml-2" onClick={() => setDialog({ type: 'editCandidate', id: null })}><Plus className="icon" />후보 추가</button>
-            <div className="mt-5 text-left">{candidateList}</div>
+            <div className="mt-5 text-left">
+                <select aria-label="후보 카테고리" className="mb-2 rounded-lg border border-line bg-paper p-2 text-sm"
+                    value={categories.candidates} onChange={event => setCategories(current => ({ ...current, candidates: event.target.value }))}>
+                    <PlaceCategoryOptions all />
+                </select>
+                {candidateList}
+            </div>
         </div>
     );
 
     // 아래 조각들은 날짜가 있을 때만 씁니다. (day 가 null 이면 null)
-    const heading = (layout: 'desktop' | 'phone' | 'regular') => day && <PlannerHeading day={day} candidates={view === 'candidates'} tripTitle={trip.title} layout={layout} onEditDay={() => setDialog({ type: 'editDay', id: day.id })} onAdd={() => view === 'candidates' ? setDialog({ type: 'editCandidate', id: null }) : setDialog({ type: 'addStop' })} />;
+    const changeCategory = (value: string) => {
+        setCategories(current => ({ ...current, [view]: value }));
+        setFocusRequest(null);
+    };
+    const heading = (layout: 'desktop' | 'phone' | 'regular') => day && <PlannerHeading day={day} candidates={view === 'candidates'} tripTitle={trip.title} layout={layout}
+        filter={layout === 'phone' && !reorder && <TripCategorySelect compact view={view} value={category} onChange={changeCategory} />}
+        onEditDay={() => setDialog({ type: 'editDay', id: day.id })} onAdd={() => view === 'candidates' ? setDialog({ type: 'editCandidate', id: null }) : setDialog({ type: 'addStop' })} />;
 
     /** 지도 (휴대폰: 영역을 꽉 채우는 fill 모드 + 바텀시트 높이만큼 아래 여백) */
     const tripMap = day && (
@@ -394,6 +414,9 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
             onOpenSettings={onOpenSettings}
             variant={phoneLayout ? 'fill' : desktopLayout ? 'panel' : 'card'}
             bottomInset={bottomInset}
+            onRoutePanelOpen={phoneLayout ? () => setSheetSnap('peek') : undefined}
+            mapControlsHidden={phoneLayout && sheetSnap === 'full'}
+            route={route}
             searchPins={searchPins}
         />
     );
@@ -403,7 +426,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
         onTravelersChange={actions.setTravelers} onEditInfo={() => setDialog({ type: 'info' })} />;
 
     const schedule = day && <ScheduleList day={day} stops={visibleStops ?? day.stops} candidateMap={candidateMap}
-        matchingIds={searchPins} selectedId={selectedId} timeZone={trip.timeZone} onFocus={focusItem} onToggleDone={toggleDone}
+        matchingIds={searchPins} routeResults={route.currentRoute?.results} selectedId={selectedId} timeZone={trip.timeZone} onFocus={focusItem} onToggleDone={toggleDone}
         onDetail={openDetail} onChoose={(stopId, candidateId) => actions.chooseCandidate(day.id, stopId, candidateId)} />;
 
     const listSection = day && <TripListSection stops={day.stops} candidateCount={trip.candidates?.length ?? 0}
@@ -413,7 +436,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
             setFocusRequest(null);
             if (value.trim() && phoneLayout && sheetSnap === 'full') setSheetSnap('half');
         }} reorder={reorder} toggleReorder={toggleReorder} reorderStops={reorderStops}
-        onEditStop={openStopEdit} onDeleteStop={deleteStop} candidates={candidateList} schedule={schedule} />;
+        category={category} onCategoryChange={changeCategory} onEditStop={openStopEdit} onDeleteStop={deleteStop} candidates={candidateList} schedule={schedule} />;
 
     /** 모달 모음 (두 구성 공통) */
 
@@ -450,7 +473,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
                         <TriangleAlert className="icon mr-0.5" />충돌
                     </button>
                 )}
-                <button type="button" className={PHONE_ICON_BUTTON} onClick={() => setDialog({ type: 'correction' })} aria-label="전체 동선 좌표 보정" title="전체 동선 좌표 보정"><MapPin className="size-5" /></button>
+                <button type="button" className={PHONE_ICON_BUTTON} onClick={() => setDialog({ type: 'correction' })} aria-label="전체 동선 좌표 보정" title="전체 동선 좌표 보정"><span className="text-xs font-semibold">좌표</span></button>
                 <button type="button" className={PHONE_ICON_BUTTON} onClick={() => setDialog({ type: 'storage' })} aria-label="저장·백업" title={saveStatus}><Cloud className="size-5" /></button>
                 <button type="button" className={PHONE_ICON_BUTTON} onClick={onOpenSettings} aria-label="설정"><Settings className="size-5" /></button>
             </header>

@@ -85,13 +85,13 @@ function SortableRow({ stop, number, sortable, onEdit, onDelete }: {
             </button>
             <span className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full bg-light text-[11px] font-bold text-green">{number}</span>
             <div className="min-w-0 flex-1">
-                <div className="truncate text-[14px] font-[650]">{stop.title}</div>
+                <div className="wrap-anywhere text-sm font-semibold">{stop.title}</div>
             </div>
-            <button type="button" className="grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-bg"
+            <button type="button" className="grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-bg max-phone:size-11"
                 aria-label={stop.title + ' 편집'} title="장소 편집" onClick={() => onEdit(stop.id)}>
                 <Pencil className="size-4" aria-hidden="true" />
             </button>
-            <button type="button" className="grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-bg hover:text-danger"
+            <button type="button" className="ml-1 grid size-9 shrink-0 place-items-center rounded-lg text-danger hover:bg-danger/10 max-phone:size-11"
                 aria-label={stop.title + ' 삭제'} title="일정에서 삭제" onClick={() => onDelete(stop.id)}>
                 <Trash2 className="size-4" aria-hidden="true" />
             </button>

@@ -1,6 +1,10 @@
-import { getCurrentPosition } from '../lib/geolocation';
+import { currentLocation, usePlaceSearch } from '../hooks/usePlaceSearch';
+import { useMemberSession } from '../hooks/useMemberSession';
+import { useSavedPlaces } from '../hooks/useSavedPlaces';
+import { stopPosition } from '../lib/itinerary';
+import { distanceKilometers } from '../lib/coordinates';
+import { CatalogPlaceDetail } from '../components/CatalogPlaceDetail';
 import { PlaceCategoryChips } from '../components/PlaceCategoryChips';
-import { framePlacePoints } from '../lib/mapCamera';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AdvancedMarker, Map, useMap, type MapCameraChangedEvent, type MapEvent } from '@vis.gl/react-google-maps';
 import { AppHeader } from '../components/AppHeader';
@@ -12,12 +16,9 @@ import { Bookmark, ChevronRight, LocateFixed, MapPin, Search } from 'lucide-reac
 import { isMapsLoading, useMaps, useMapsReady } from '../hooks/useMaps';
 import { PHONE_QUERY, useMediaQuery } from '../hooks/useMediaQuery';
 import { errorMessage } from '../lib/errors';
-import { catalogDetailText, catalogMenu, catalogMenuPhoto, categoryPlaceFields, hasCatalogMenu } from '../lib/catalogDetails';
 import { BASE_MAP_OPTIONS, DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM, PLACE_MAP_ZOOM } from '../lib/googleMaps';
-import { gmaps } from '../lib/links';
-import { ExternalLink, SourceLink } from '../components/common';
-import { getMemberClient, memberAuthConfigured } from '../lib/memberAuth';
-import { addCatalogPlaceToTrip, catalogPlaceMarker, findCatalogPlaces, type CatalogPlace, type PlaceResult, type SearchArea } from '../lib/placeCatalog';
+import { memberAuthConfigured } from '../lib/memberAuth';
+import { addCatalogPlaceToTrip, catalogPlaceMarker, type CatalogPlace, type SearchArea } from '../lib/placeCatalog';
 import { placeCategoryLabel } from '../lib/placeCategories';
 import { readAllTrips } from '../lib/tripStore';
 import { lastDayKey, writeItem } from '../lib/storage';
@@ -32,67 +33,33 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     const mapLoading = isMapsLoading(mapsStatus);
     const [viewport, setViewport] = useState<Bounds>();
     const map = useRef<google.maps.Map>(undefined);
-    const sequence = useRef(0);
-    const [initialized, setInitialized] = useState(false);
-    const [nearbyArea, setNearbyArea] = useState<{ lat: number; lng: number; radius: number }>();
     const [locating, setLocating] = useState(false);
     const [detailMessage, setDetailMessage] = useState<{ text: string; error?: boolean }>();
     const [keyword, setKeyword] = useState('');
     const [category, setCategory] = useState('');
     const [radius, setRadius] = useState(500);
-    const [places, setPlaces] = useState<PlaceResult[]>([]);
     const [selected, setSelected] = useState<CatalogPlace>();
     const [activePlaceId, setActivePlaceId] = useState<string>();
-    const [memberId, setMemberId] = useState<string>();
-    const [bookmarkState, setBookmarks] = useState<{ owner: string; ids: string[] }>();
-    const authenticated = Boolean(memberId);
-    const saved = bookmarkState?.owner === memberId ? bookmarkState?.ids ?? [] : [];
-    const [saving, setSaving] = useState(false);
+    const { user } = useMemberSession();
+    const authenticated = Boolean(user);
+    const { saved, saving, toggle } = useSavedPlaces(user?.id);
     const [savedOnly, setSavedOnly] = useState(false);
-    const [loading, setLoading] = useState(memberAuthConfigured);
-    const [status, setStatus] = useState('');
-    const [error, setError] = useState('');
+    const { places, initialized, nearbyArea, mode, loading, status, error, setError, runSearch } = usePlaceSearch(map, viewport, setActivePlaceId);
     const [trips] = useState(() => readAllTrips().flatMap(item => item.status === 'ok' ? [item.trip] : []));
     const [tripId, setTripId] = useState(trips.find(trip => trip.id === initialTripId && trip.days.length)?.id ?? trips.find(trip => trip.days.length)?.id ?? '');
     const [dayId, setDayId] = useState(() => trips.find(trip => trip.id === initialTripId)?.days.some(day => day.id === initialDayId) ? initialDayId ?? '' : '');
     const targetTrip = trips.find(trip => trip.id === tripId);
     const days = targetTrip?.days ?? [];
     const fixedDay = initialTripId === tripId && initialDayId ? days.find(day => day.id === initialDayId) : undefined;
-    const firstPin = visibleFirstPin(places);
+    const originTrip = trips.find(trip => trip.id === initialTripId);
+    const initialStop = originTrip?.days.find(day => day.id === initialDayId)?.stops[0]
+        ?? originTrip?.days.find(day => day.stops.length)?.stops[0];
+    const initialPosition = initialStop && stopPosition(initialStop);
+    const targetStops = days.find(day => day.id === (dayId || days[0]?.id))?.stops ?? [];
+    const pickedPosition = selected?.lat != null && selected.lng != null ? { lat: selected.lat, lng: selected.lng } : undefined;
+    const nearestDistance = pickedPosition && targetStops.length
+        ? Math.min(...targetStops.map(stop => distanceKilometers(pickedPosition, stopPosition(stop)))) : undefined;
     const field = 'place-field';
-
-    useEffect(() => {
-        if (!memberAuthConfigured) return;
-        let active = true;
-        let unsubscribe: (() => void) | undefined;
-        const request = ++sequence.current;
-        void findCatalogPlaces('', '').then(results => {
-            if (active && sequence.current === request) setPlaces(results);
-        }).catch(() => {
-            if (active && sequence.current === request) setError('공개 장소를 불러오지 못했습니다.');
-        }).finally(() => {
-            if (active && sequence.current === request) {
-                setLoading(false);
-                setInitialized(true);
-            }
-        });
-        void getMemberClient().then(client => {
-            if (!active) return;
-            const { data } = client.auth.onAuthStateChange((_event, session) => setMemberId(session?.user.id));
-            unsubscribe = () => data.subscription.unsubscribe();
-        }).catch(() => {});
-        return () => { active = false; unsubscribe?.(); };
-    }, []);
-
-    useEffect(() => {
-        if (!memberId) return;
-        let active = true;
-        void getMemberClient().then(async client => {
-            const result = await client.from('saved_catalog_places').select('place_id');
-            if (active && !result.error) setBookmarks({ owner: memberId, ids: (result.data ?? []).map(item => item.place_id) });
-        }).catch(() => {});
-        return () => { active = false; };
-    }, [memberId]);
 
     const filtered = authenticated && savedOnly ? places.filter(result => saved.includes(result.place.id)) : places;
     const visible = ready
@@ -118,49 +85,17 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
         }
     }
 
-    async function search(event: FormEvent) {
+    function search(event: FormEvent) {
         event.preventDefault();
         const fromMap = (event.nativeEvent as SubmitEvent).submitter?.hasAttribute('data-viewport-search');
-        await runSearch(false, Boolean(initialTripId && keyword.trim() && !fromMap));
+        void runSearch(fromMap || !keyword.trim() ? { mode: 'viewport' } : { mode: 'keyword' }, keyword, category);
     }
 
     function selectCategory(next: string) {
         if (next === category) return;
         setCategory(next);
-        void runSearch(false, false, next, nearbyArea);
-    }
-
-    async function runSearch(nearby: boolean, catalogWide = false, categoryFilter = category, gpsArea?: typeof nearbyArea) {
-        const request = ++sequence.current;
-        setLoading(true);
-        setError('');
-        setStatus('');
-        try {
-            let area: SearchArea | undefined = catalogWide ? undefined : (map.current?.getBounds()?.toJSON() ?? viewport);
-            if (gpsArea) area = { center_lat: gpsArea.lat, center_lng: gpsArea.lng, radius_m: gpsArea.radius };
-            if (nearby) {
-                const point = await currentLocation();
-                if (request !== sequence.current) return;
-                area = { center_lat: point.lat, center_lng: point.lng, radius_m: radius };
-            }
-            const results = await findCatalogPlaces(keyword, categoryFilter, area);
-            if (request !== sequence.current) return;
-            setPlaces(results);
-            if (catalogWide && map.current) framePlacePoints(map.current, results.map(({ place }) => place));
-            setInitialized(true);
-            setActivePlaceId(undefined);
-            setNearbyArea(area && 'center_lat' in area
-                ? { lat: area.center_lat, lng: area.center_lng, radius: area.radius_m }
-                : undefined);
-            if (area && 'radius_m' in area) {
-                const distance = area.radius_m;
-                setStatus('내 위치에서 반경 ' + (distance === 1000 ? '1km' : distance + 'm') + ' · 직선거리');
-            }
-        } catch (problem) {
-            if (request === sequence.current) setError(errorMessage(problem, '장소를 검색하지 못했습니다.'));
-        } finally {
-            if (request === sequence.current) setLoading(false);
-        }
+        void runSearch(nearbyArea ? { mode: 'nearby', radius: nearbyArea.radius, center: nearbyArea }
+            : { mode: mode === 'keyword' ? 'keyword' : 'viewport' }, keyword, next);
     }
 
     function openDetails(place: CatalogPlace) {
@@ -171,24 +106,11 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
 
 
     async function toggleSaved(place: CatalogPlace) {
-        if (!memberId) return;
-        setSaving(true);
         setDetailMessage(undefined);
         try {
-            const client = await getMemberClient();
-            const exists = saved.includes(place.id);
-            const result = exists
-                ? await client.from('saved_catalog_places').delete().eq('place_id', place.id)
-                : await client.from('saved_catalog_places').insert({ place_id: place.id });
-            if (result.error) throw result.error;
-            setBookmarks(previous => {
-                const ids = previous?.owner === memberId ? previous.ids : saved;
-                return { owner: memberId, ids: exists ? ids.filter(id => id !== place.id) : [...new Set([...ids, place.id])] };
-            });
+            await toggle(place.id);
         } catch (problem) {
             setDetailMessage({ text: errorMessage(problem, '장소를 저장하지 못했습니다.'), error: true });
-        } finally {
-            setSaving(false);
         }
     }
 
@@ -228,7 +150,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                                 {distances.map(value => <option key={value} value={value}>{value === 1000 ? '1km' : value + 'm'}</option>)}
                             </select>
                         </label>
-                        <button type="button" className="btn btn-outline" disabled={!memberAuthConfigured || loading || locating} onClick={() => void runSearch(true)}>
+                        <button type="button" className="btn btn-outline" disabled={!memberAuthConfigured || loading || locating} onClick={() => void runSearch({ mode: 'nearby', radius }, keyword, category)}>
                             <LocateFixed className="size-4" aria-hidden="true" />내 주변 검색
                         </button>
                     </div>
@@ -245,8 +167,8 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                     )}
                     {ready && (initialized || !memberAuthConfigured) && (
                         <div className="relative h-[45dvh] min-h-72 overflow-hidden lg:h-[640px]">
-                            <Map mapId={config.mapId} defaultZoom={firstPin ? PLACE_MAP_ZOOM : DEFAULT_MAP_ZOOM}
-                                defaultCenter={firstPin ?? DEFAULT_MAP_CENTER} {...BASE_MAP_OPTIONS} fullscreenControl={!isPhone}
+                            <Map mapId={config.mapId} defaultZoom={initialPosition ? PLACE_MAP_ZOOM : DEFAULT_MAP_ZOOM}
+                                defaultCenter={initialPosition ?? DEFAULT_MAP_CENTER} {...BASE_MAP_OPTIONS} fullscreenControl={!isPhone}
                                 onBoundsChanged={(event: MapCameraChangedEvent) => { map.current = event.map; }}
                                 onIdle={updateViewport}>
                                 <NearbyCircle area={nearbyArea} />
@@ -263,11 +185,11 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                             </Map>
                             <div className="pointer-events-none absolute inset-x-2 bottom-9 flex flex-wrap items-center justify-center gap-2">
                                 <button form="place-search" type="submit" data-viewport-search className="btn btn-primary pointer-events-auto min-h-10 rounded-full shadow-sm" disabled={!memberAuthConfigured || loading}>
-                                    <Search className="size-4" aria-hidden="true" />지금 위치 조회
+                                    <Search className="size-4" aria-hidden="true" />이 지역에서 검색
                                 </button>
                                 <button type="button" className="btn btn-outline pointer-events-auto min-h-10 rounded-full bg-paper shadow-sm"
                                     aria-label="내 위치로 이동" title="내 위치로 이동" disabled={locating} onClick={locate}>
-                                    <LocateFixed className="size-4" aria-hidden="true" />
+                                    <LocateFixed className="size-4" aria-hidden="true" />내 위치로 이동
                                 </button>
                             </div>
                         </div>
@@ -305,7 +227,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                             <div className="grid justify-items-center gap-2 px-6 py-10 text-center text-sm text-muted">
                                 <MapPin className="size-6" aria-hidden="true" />
                                 <p className="font-medium text-ink">{ready ? '지도에 표시된 장소가 없습니다.' : '검색 결과가 없습니다.'}</p>
-                                {ready && <p>지도를 이동한 뒤 ‘지금 위치 조회’를 누르거나 검색 조건을 바꿔 보세요.</p>}
+                                {ready && <p>지도를 이동한 뒤 ‘이 지역에서 검색’를 누르거나 검색 조건을 바꿔 보세요.</p>}
                             </div>
                         )}
                     </section>
@@ -317,25 +239,8 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                         onClose={() => setSelected(undefined)}
                         subtitle={<span className="flex items-center gap-2"><PlaceCategoryIcon {...catalogPlaceMarker(selected)} />{placeCategoryLabel(selected.category)}{selected.local_name && ' · ' + selected.local_name}</span>} />
                     <div className="grid gap-5 p-5 sm:p-6">
-                        <dl className="grid gap-4 text-sm">
-                            {([
-                                ['소개', selected.description],
-                                ['주소', selected.address],
-                                ['영업 정보', selected.hours],
-                                ...categoryPlaceFields(selected.category).map(([key, label]) => [label, catalogDetailText(selected.category_details, key)] as const),
-                            ] as const).filter(([, value]) => value).map(([label, value]) => (
-                                <div key={label}>
-                                    <dt className="mb-1 font-semibold">{label}</dt>
-                                    <dd className="whitespace-pre-line break-words text-muted">{value}</dd>
-                                </div>
-                            ))}
-                        </dl>
-                        {hasCatalogMenu(selected.category) && <PlaceMenu details={selected.category_details} />}
-                        <div className="flex flex-wrap gap-2">
-                            <ExternalLink className="btn btn-outline" href={gmaps(selected.lat !== null && selected.lng !== null ? `${selected.lat},${selected.lng}` : selected.local_name || selected.name)}>지도 열기</ExternalLink>
-                            <SourceLink className="btn btn-outline" url={selected.website} label="공식 사이트" />
-                            {authenticated && <button type="button" className="btn btn-outline" disabled={saving} onClick={() => void toggleSaved(selected)}><Bookmark className="size-4" aria-hidden="true" />{saved.includes(selected.id) ? '저장 취소' : '장소 저장'}</button>}
-                        </div>
+                        <CatalogPlaceDetail place={selected} actions={authenticated && <button type="button" className="btn btn-outline"
+                            disabled={saving} onClick={() => void toggleSaved(selected)}><Bookmark className="size-4" aria-hidden="true" />{saved.includes(selected.id) ? '저장 취소' : '장소 저장'}</button>} />
                         {days.length > 0 ? <form className="grid gap-2 sm:grid-cols-2" onSubmit={addSelected}>
                             {fixedDay ? <p className="text-sm text-muted sm:col-span-2">{targetTrip?.title} · {fixedDay.title}</p> : <>
                             <label className="grid gap-1 text-sm">여행
@@ -349,6 +254,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                                 </select>
                             </label>
                             </>}
+                            {nearestDistance !== undefined && nearestDistance >= 80 && <p className="rounded-lg bg-bg p-2 text-sm text-muted sm:col-span-2">이 날짜의 일정과 직선거리로 약 {Math.round(nearestDistance)}km 떨어져 있습니다.</p>}
                             <button className="btn btn-primary sm:col-span-2" disabled={selected.lat === null}>일정에 담기</button>
                             {selected.lat === null && <p className="text-sm text-muted sm:col-span-2">좌표 등록 후 일정에 담을 수 있습니다.</p>}
                         </form> : <p className="text-sm text-muted">여행 목록에서 날짜를 만든 뒤 일정을 담을 수 있습니다.</p>}
@@ -360,40 +266,10 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     );
 }
 
-function PlaceMenu({ details }: { details: CatalogPlace['category_details'] }) {
-    const items = catalogMenu(details);
-    if (!items.length) return null;
-    return <section aria-label="메뉴" className="grid gap-3">
-        <h3 className="font-semibold">메뉴</h3>
-        <ul className="grid gap-2 sm:grid-cols-2">
-            {items.map((item, index) => {
-                const photo = catalogMenuPhoto(item.photo);
-                return <li key={index} className="flex min-w-0 items-center gap-3 rounded-lg border border-line p-2.5">
-                    {photo && <img src={photo} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-16 shrink-0 rounded-md object-cover" />}
-                    <div className="min-w-0 break-words text-sm">
-                        <p className="font-semibold">{item.name}</p>
-                        {item.price && <p className="text-muted">{item.price}</p>}
-                    </div>
-                </li>;
-            })}
-        </ul>
-    </section>;
-}
-
 function isPlaceInViewport(place: CatalogPlace, { south, north, west, east }: Bounds) {
     const { lat, lng } = place;
     if (lat === null || lng === null || lat < south || lat > north) return false;
     return west <= east ? lng >= west && lng <= east : lng >= west || lng <= east;
-}
-
-function currentLocation() {
-    return getCurrentPosition({ enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
-        '기기에서 현재 위치를 지원하지 않습니다.', '기기의 위치 권한을 확인해 주세요.');
-}
-
-function visibleFirstPin(results: PlaceResult[]) {
-    const place = results.find(item => item.place.lat !== null && item.place.lng !== null)?.place;
-    return place && place.lat !== null && place.lng !== null ? { lat: place.lat, lng: place.lng } : undefined;
 }
 
 function NearbyCircle({ area }: { area?: { lat: number; lng: number; radius: number } }) {

@@ -1,0 +1,22 @@
+import { describe, expect, it } from 'vitest';
+import { readCatalogPlaceForm } from './catalogPlaceForm';
+
+describe('catalog editor data', () => {
+    it('uses the same public category details and menu for preview and save', () => {
+        const form = new FormData();
+        for (const [key, value] of Object.entries({
+            name: ' 카페 ', category: 'cafe', lat: '0', lng: '140',
+            detail_menu: '커피', menu_name: '라테', menu_price: '500엔', menu_photo: '',
+        })) form.set(key, value);
+        expect(readCatalogPlaceForm(form, 'one')).toMatchObject({
+            id: 'one', name: '카페', lat: 0, lng: 140,
+            category_details: { menu: '커피', menuItems: [{ name: '라테', price: '500엔', photo: '' }] },
+        });
+    });
+
+    it('blocks preview and save while a location is resolving', () => {
+        const form = new FormData();
+        form.set('location_pending', '1');
+        expect(() => readCatalogPlaceForm(form, 'one')).toThrow('장소 정보를 가져온 뒤 다시 시도해 주세요.');
+    });
+});

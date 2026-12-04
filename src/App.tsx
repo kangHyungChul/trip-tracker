@@ -23,6 +23,12 @@ export default function App() {
     const [signupReturn] = useState(() => new URLSearchParams(window.location.search).has('code'));
     const [settingsOpen, setSettingsOpen] = useState(false);
     const openSettings = () => setSettingsOpen(true);
+    useEffect(() => {
+        if (route.page === 'trip') return;
+        const label = route.page === 'places' ? '장소 탐색' : route.page === 'admin' ? '장소 관리'
+            : route.page === 'account' || signupReturn ? '내 계정' : '';
+        document.title = label ? label + ' · TRIP TRACKER' : 'TRIP TRACKER';
+    }, [route.page, signupReturn]);
 
     if (route.page === 'places') return <Suspense fallback={<><AppHeader /><LoadingSkeleton label="장소 화면을 여는 중" className="mx-auto max-w-[1280px] p-6" /></>}><PlacesPage key={`${route.tripId}/${route.dayId}`} initialTripId={route.tripId} initialDayId={route.dayId} /></Suspense>;
 

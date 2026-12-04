@@ -68,11 +68,10 @@ export function StopCard({ stop, number, selected, onFocus, onToggleDone, onDeta
                 />
             </div>
             <div className="planner-card-content">
-                {stop.note && <p className="mt-2 text-[13px] leading-relaxed whitespace-pre-wrap text-muted">{stop.note}</p>}
-                {(stop.arrival || stop.fee || stop.parking) && <div className="mt-2 grid gap-0.5 rounded-lg bg-bg px-2.5 py-1.5 text-xs">
+                {stop.note && <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed whitespace-pre-wrap text-muted print:line-clamp-none">{stop.note}</p>}
+                {(stop.arrival || stop.fee) && <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
                     {stop.arrival && <Fact label="도착">{arrivalLabel(stop.arrival)}</Fact>}
                     {stop.fee && <Fact label="비용">{stop.fee}</Fact>}
-                    {stop.parking && <Fact label="주차">{stop.parking}</Fact>}
                 </div>}
                 {extras}
                 <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-2 print:hidden">

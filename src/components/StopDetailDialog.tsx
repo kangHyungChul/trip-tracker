@@ -30,12 +30,12 @@ export function StopDetailDialog({ stop, date, timeZone, checkedAt, onClose }: S
                         onClose={onClose}
                     />
                     <div className="px-[25px] py-5 text-[13px] max-phone:p-[18px]">
-                        <p className="whitespace-pre-wrap">{stop.note}</p>
+                        {stop.note && <p className="whitespace-pre-wrap">{stop.note}</p>}
                         <div className="my-[18px] grid gap-[7px]">
 
-                            <Fact label="비용">{stop.fee}</Fact>
-                            <Fact label="주차">{stop.parking}</Fact>
-                            <Fact label="검색">{stop.query}</Fact>
+                            {stop.fee && <Fact label="비용">{stop.fee}</Fact>}
+                            {stop.parking && <Fact label="주차">{stop.parking}</Fact>}
+                            {stop.query && <Fact label="검색">{stop.query}</Fact>}
                             {stop.arrival && <Fact label="도착">{arrivalLabel(stop.arrival)}</Fact>}
                         </div>
                         <div className="flex flex-wrap items-center gap-2.5">

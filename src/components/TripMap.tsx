@@ -22,7 +22,7 @@ import { MAP_ICON_BUTTON, ROUTE_COLORS, type MapVariant } from './mapPresentatio
 import { RoutePanel } from './RoutePanel';
 import { RoutePolylines } from './RoutePolylines';
 import { MapFilterDialog } from './MapFilterDialog';
-import { useRouteCalculation } from '../hooks/useRouteCalculation';
+import type { useRouteCalculation } from '../hooks/useRouteCalculation';
 import type { Candidate, Stop } from '../types';
 import { arrivalLabel, currentCandidateId, stopDestination, stopPosition } from '../lib/itinerary';
 import { type StopIcon as Category } from '../lib/stopIcons';
@@ -52,6 +52,9 @@ interface TripMapProps {
     variant?: MapVariant;
     /** 지도 아래쪽을 가리는 높이(px, 바텀시트). 위치 이동·전체 보기 때 이만큼을 피해 보이는 영역 가운데에 맞춥니다. */
     bottomInset?: number;
+    onRoutePanelOpen?: () => void;
+    mapControlsHidden?: boolean;
+    route: ReturnType<typeof useRouteCalculation>;
     searchPins?: ReadonlySet<string>;
 }
 
@@ -118,7 +121,7 @@ function MapPlaceholder({ status, onOpenSettings, fill }: { status: ReturnType<t
 }
 
 /** Google 지도 본체 (스크립트 로드 완료 후에만 렌더링) */
-function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, onStopDetail, onCandidateEdit, variant = 'card', bottomInset = 0, searchPins }: TripMapProps) {
+function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, onStopDetail, onCandidateEdit, variant = 'card', bottomInset = 0, searchPins, onRoutePanelOpen, mapControlsHidden, route }: TripMapProps) {
     const fill = variant === 'fill';
     const desktop = variant === 'panel';
     const toast = useToast();
@@ -146,7 +149,6 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
     const [routePanelOpen, setRoutePanelOpen] = useState(false);
     const [routeColor, setRouteColor] = useState<string>(ROUTE_COLORS[0].value);
     const [myPosition, setMyPosition] = useState<google.maps.LatLngLiteral | null>(null);
-    const route = useRouteCalculation(stops);
     const routeResults = searchPins ? undefined : route.routeResults;
     /** 지도 영역 요소 (목록에서 선택했을 때 지도가 화면 밖이면 스크롤하기 위해) */
     const regionRef = useRef<HTMLDivElement>(null);
@@ -247,7 +249,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
     const hiddenCandidates = candidates.filter(candidate => candidate.lat === null).length;
 
     // 지도 우측 하단. 휴대폰은 바텀시트 위로 올리되 지도 위쪽을 벗어나지 않게 제한합니다.
-    const controls = (
+    const controls = !mapControlsHidden && (
         <div role="group" aria-label="지도 조작" className="absolute right-3 z-[2] flex flex-col gap-2" style={{ bottom: fill ? `min(${bottomInset + 12}px, max(28px, calc(100% - 148px)))` : 28 }}>
             {!searchPins && <button type="button" className={MAP_ICON_BUTTON} onClick={() => setFiltersOpen(true)} aria-label="지도 카테고리 필터" title="지도 카테고리 필터">
                 <Layers className="size-[18px]" />
@@ -352,8 +354,9 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
                     )}
                 </Map>
             </div>
-            {!searchPins && <RoutePanel stops={stops} variant={variant} bottomInset={bottomInset} open={routePanelOpen}
-                setOpen={setRoutePanelOpen} routeColor={routeColor} setRouteColor={setRouteColor} route={route} />}
+            {!searchPins && <RoutePanel stops={stops} variant={variant} bottomInset={bottomInset} open={routePanelOpen && !mapControlsHidden}
+                setOpen={open => { if (open) onRoutePanelOpen?.(); setRoutePanelOpen(open); }}
+                routeColor={routeColor} setRouteColor={setRouteColor} route={route} />}
             {/* 범례: fill 모드는 바텀시트에 가려지므로 생략 */}
             {!searchPins && !fill && !desktop && (
                 <div className="px-3.5 py-2.5 text-[10px] leading-[1.6] text-muted max-phone:text-[9px]">

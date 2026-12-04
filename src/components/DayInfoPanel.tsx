@@ -28,13 +28,15 @@ export function DayInfoPanel({ day, trip, onTravelersChange, onEditInfo }: {
         setDraft(null);
     };
     const checkedLabel = trip.checkedAt?.replace(/-/g, '.');
+    const hasCosts = day.stops.some(stop => stop.amount !== 0 || stop.extraAmount !== 0)
+        || (day.stops.length > 0 && day.stops.every(stop => stop.fee.trim() === '무료'));
     return (
         <>
             <div className="mt-5 rounded-xl bg-bg p-4">
                 <div className="min-w-0">
                     <small className="text-[12px] text-muted">{trip.travelers}명 예상 비용</small>
                     {/* formatMoney: 여행 통화의 기호·자릿수로 표시 (예: ₩19,500 / ¥1,950 / $19.5) */}
-                    <strong className="mt-1 block text-[25px] font-semibold tracking-[-0.8px]">{formatMoney(dayCost(day, trip.travelers), trip.currency)}</strong>
+                    <strong className={`mt-1 block font-semibold ${hasCosts ? 'text-[25px] tracking-[-0.8px]' : 'text-base text-muted'}`}>{hasCosts ? formatMoney(dayCost(day, trip.travelers), trip.currency) : '입력된 비용 없음'}</strong>
                     <p className="mt-1 text-[11px] leading-relaxed text-muted">
                         식비·숙박·렌트·유류·쇼핑 등 입력하지 않은 비용 제외{day.costNote ? ` / ${day.costNote}` : ''}
                     </p>
@@ -44,7 +46,7 @@ export function DayInfoPanel({ day, trip, onTravelersChange, onEditInfo }: {
             {(day.pace || day.warning) && (
                 <div
                     className={`mt-[15px] rounded-[10px] border px-[17px] py-[15px] text-[11px] max-tab:mt-2.5 ${
-                        day.tight ? 'border-[#e8d1c4] bg-[#f7ede5] text-[#935e43]' : 'border-[#e7dfcb] bg-[#f5f0e3] text-[#78613b]'
+                        day.tight ? 'border-[#e8d1c4] bg-[#f7ede5] text-[#935e43]' : 'border-line bg-bg text-muted'
                     }`}
                 >
                     {[day.pace, day.warning].filter(Boolean).join(' · ')}

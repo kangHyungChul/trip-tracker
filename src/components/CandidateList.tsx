@@ -1,20 +1,22 @@
 import type { Stop, Trip } from '../types';
 import { currentCandidateId, isScheduledFrom } from '../lib/itinerary';
 import { candidateMatches } from '../lib/tripSearch';
+import { categoryMatches } from '../lib/placeCategories';
 import { EmptyList } from './common';
 import { CandidateCard } from './CandidateCard';
 
-export function CandidateList({ trip, stops = [], search, selectedId, onFocus, onEdit, onSchedule }: {
+export function CandidateList({ trip, stops = [], search, category = '', selectedId, onFocus, onEdit, onSchedule }: {
     trip: Trip;
     stops?: Stop[];
     search: string;
+    category?: string;
     selectedId: string;
     onFocus: (id: string) => void;
     onEdit: (id: string) => void;
     onSchedule: (id: string) => void;
 }) {
     const candidates = trip.candidates ?? [];
-    const filtered = candidates.filter(candidate => candidateMatches(candidate, search));
+    const filtered = candidates.filter(candidate => categoryMatches(candidate.category, category) && candidateMatches(candidate, search));
     const destinations = new Map<string, string>();
     for (const stop of stops) {
         const id = currentCandidateId(stop);

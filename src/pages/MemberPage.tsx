@@ -1,3 +1,4 @@
+import { useMemberSession } from '../hooks/useMemberSession';
 import { useEffect, useState, type FormEvent } from 'react';
 import { CatalogAdmin } from '../components/CatalogAdmin';
 import type { User } from '@supabase/supabase-js';
@@ -6,31 +7,13 @@ import { AppHeader } from '../components/AppHeader';
 import { getMemberClient, memberAuthConfigured } from '../lib/memberAuth';
 
 export function MemberPage({ admin }: { admin: boolean }) {
-    const [user, setUser] = useState<User | null>();
-    const [error, setError] = useState('');
+    const { user, sessionError } = useMemberSession();
+    const [actionError, setError] = useState('');
+    const error = actionError || sessionError;
     const [busy, setBusy] = useState(false);
     const [join, setJoin] = useState(false);
     const [notice, setNotice] = useState('');
     const signup = join && !admin;
-
-    useEffect(() => {
-        if (!memberAuthConfigured) return;
-        let active = true;
-        let unsubscribe: (() => void) | undefined;
-        void getMemberClient().then(client => {
-            if (!active) return;
-            const { data } = client.auth.onAuthStateChange((_event, session) => {
-                setUser(session?.user ?? null);
-            });
-            unsubscribe = () => data.subscription.unsubscribe();
-        }).catch(() => {
-            if (active) setError('인증 서비스에 연결하지 못했습니다. 다시 시도해 주세요.');
-        });
-        return () => {
-            active = false;
-            unsubscribe?.();
-        };
-    }, []);
 
     async function submitAccount(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();

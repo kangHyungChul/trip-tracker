@@ -1,0 +1,31 @@
+import type { PlaceDraft } from './placeCatalog';
+import { isStopIcon } from './stopIcons';
+import { categoryPlaceFields, hasCatalogMenu, readCatalogMenuForm, type CatalogDetails } from './catalogDetails';
+import { parseCoordinateFields } from './coordinates';
+
+export function readCatalogPlaceForm(data: FormData, id: string): PlaceDraft {
+    const value = (key: string) => String(data.get(key) ?? '').trim();
+    if (data.has('location_pending')) throw new Error('장소 정보를 가져온 뒤 다시 시도해 주세요.');
+    const position = parseCoordinateFields(value('lat'), value('lng'));
+    if (!position && (value('lat') || value('lng'))) throw new Error('올바른 위도와 경도를 입력해 주세요.');
+    const category = value('category');
+    if (!isStopIcon(category)) throw new Error('카테고리를 선택해 주세요.');
+    const categoryDetails: CatalogDetails = Object.fromEntries(categoryPlaceFields(category).flatMap(([key]) => {
+        const detail = value('detail_' + key);
+        return detail ? [[key, detail]] : [];
+    }));
+    if (hasCatalogMenu(category)) {
+        const menu = readCatalogMenuForm(data);
+        if (menu.length) categoryDetails.menuItems = menu;
+    }
+    const icon = value('icon');
+    const iconColor = value('icon_color');
+    return {
+        icon: isStopIcon(icon) ? icon : null, icon_color: iconColor || null, category_details: categoryDetails,
+        id, name: value('name'), local_name: value('local_name'),
+        aliases: value('aliases'), category, address: value('address'),
+        lat: position?.lat ?? null, lng: position?.lng ?? null,
+        description: value('description'), hours: value('hours'), website: value('website'),
+        review_note: value('review_note'),
+    };
+}

@@ -12,7 +12,7 @@ export type SheetSnap = 'peek' | 'half' | 'full';
 export type SheetHeights = Record<SheetSnap, number>;
 
 /** full 일 때도 위쪽에 남겨 둘 지도 높이(px). 지도가 아래에 있다는 걸 알 수 있게 합니다. */
-const FULL_GAP = 40;
+const FULL_GAP = 58;
 /** 이 속도(px/ms)보다 빠르게 튕기면 가까운 단계 대신 움직인 방향의 다음 단계로 갑니다. */
 const FLICK_SPEED = 0.4;
 /** 손가락이 이만큼(px) 움직여야 시트 끌기인지 목록 스크롤인지 판단합니다. (단순 탭과 구분) */

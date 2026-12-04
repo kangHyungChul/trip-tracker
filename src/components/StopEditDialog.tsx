@@ -70,7 +70,7 @@ export function StopEditDialog(props: StopEditDialogProps) {
     );
 }
 
-function EditForm({ stop, bias, currency, candidates, onClose, onSave }: StopEditDialogProps) {
+function EditForm({ stop, bias, currency, candidates, hasPrevious, onClose, onSave }: StopEditDialogProps) {
     // useState 초기화 함수: 처음 열렸을 때 한 번만 장소 데이터를 폼 상태로 복사합니다.
     const [draft, setDraft] = useState<Draft>(() => toDraft(stop));
     const [error, setError] = useState('');
@@ -87,9 +87,8 @@ function EditForm({ stop, bias, currency, candidates, onClose, onSave }: StopEdi
 
     const submit = (event: FormEvent) => {
         event.preventDefault(); // 브라우저 기본 폼 제출(페이지 이동) 방지
-        const lat = toCoord(draft.lat);
-        const lng = toCoord(draft.lng);
-        if (lat === null || lng === null) {
+        const position = parseCoordinateFields(draft.lat, draft.lng);
+        if (!position) {
             setError('지도 위치가 없습니다. 위의 "위치 가져오기"로 구글지도 URL이나 장소 이름을 입력하세요.');
             return;
         }
@@ -105,7 +104,7 @@ function EditForm({ stop, bias, currency, candidates, onClose, onSave }: StopEdi
             timeNote: draft.timeNote.trim(), title: draft.title.trim(), query: draft.query.trim() || draft.title.trim(), duration: draft.duration.trim(),
             kind: draft.kind.trim(), fee: draft.fee.trim(), parking: draft.parking.trim(), parkingQuery: draft.parkingQuery.trim(),
             note: draft.note.trim(), source: draft.source.trim(),
-            lat, lng, amount: Number(draft.amount), extraAmount: Number(draft.extraAmount),
+            ...position, amount: Number(draft.amount), extraAmount: Number(draft.extraAmount),
         });
     };
 
@@ -151,11 +150,11 @@ function EditForm({ stop, bias, currency, candidates, onClose, onSave }: StopEdi
                         <PlaceCategoryOptions />
                     </select>
                 </Field>
-                <Field label="이전 장소에서 오는 이동수단">
+                {hasPrevious && <Field label="이전 장소에서 오는 이동수단">
                     <select value={draft.mode} onChange={event => set('mode', event.target.value as TravelMode)}>
                         <option value="walking">도보</option><option value="transit">대중교통</option><option value="driving">자동차</option>
                     </select>
-                </Field>
+                </Field>}
                 <Field label="방문 메모">
                     <textarea rows={2} value={draft.note} onChange={event => set('note', event.target.value)} />
                 </Field>
@@ -182,13 +181,13 @@ function EditForm({ stop, bias, currency, candidates, onClose, onSave }: StopEdi
                         </fieldset>
                         <PlaceIconPicker value={stopIconName(draft)} onChange={value => set('icon', value)} color={draft.iconColor} onColorChange={value => set('iconColor', value)} hint="아이콘과 방문 순서가 지도에 함께 표시됩니다." />
 
-                        <details className="mb-4">
+                        {hasPrevious && <details className="mb-4">
                             <summary className="mb-2 cursor-pointer text-sm font-semibold">이전 장소에서 오는 교통 정보</summary>
                             {Object.entries(transportFields).map(([key, label]) => {
                                 const field = key as keyof typeof transportFields;
                                 return <Field key={key} label={label}><input maxLength={3000} value={draft.transport?.[field] ?? ''} onChange={event => set('transport', { ...draft.transport, [field]: event.target.value })} /></Field>;
                             })}
-                        </details>
+                        </details>}
                         <details className="mb-4">
                             <summary className="mb-2 cursor-pointer text-sm font-semibold">연결할 장소 후보 · {draft.candidateIds?.length ?? 0}개</summary>
                             <div className="max-h-44 overflow-auto rounded-lg border border-line p-2">
