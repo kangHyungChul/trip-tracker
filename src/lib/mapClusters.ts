@@ -1,6 +1,6 @@
 import type { LatLng } from './coordinates';
 
-export const MAP_DETAIL_ZOOM = 15;
+export const MAP_DETAIL_ZOOM = 13;
 const CELL_SIZE = 72;
 
 export function clusterMapPoints<T>(items: readonly T[], zoom: number, locate: (item: T) => LatLng | null) {

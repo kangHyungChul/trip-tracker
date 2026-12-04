@@ -9,15 +9,17 @@ import { CatalogMapPin } from './CatalogMapPin';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { PlaceCategoryIcon } from './PlaceCategoryIcon';
 import { MapClusters } from './MapClusters';
+import { MAP_DETAIL_ZOOM } from '../lib/mapClusters';
 
 type MapPlace = Pick<CatalogPlace, 'id' | 'name' | 'lat' | 'lng' | 'category' | 'icon' | 'icon_color'>;
 
-export function CatalogPlacesMap({ places, selectedId, onSelect, label, className }: {
+export function CatalogPlacesMap({ places, selectedId, onSelect, label, className, focusVersion }: {
     places: MapPlace[];
     selectedId: string;
     onSelect: (id: string) => void;
     label: string;
     className: string;
+    focusVersion?: number;
 }) {
     const { config, status } = useMaps();
     const id = useId();
@@ -34,7 +36,7 @@ export function CatalogPlacesMap({ places, selectedId, onSelect, label, classNam
     return (
         <div className={className + ' relative'} aria-label={label}>
             <GoogleMap id={id} mapId={config.mapId} defaultCenter={DEFAULT_MAP_CENTER} defaultZoom={DEFAULT_MAP_ZOOM} {...BASE_MAP_OPTIONS} fullscreenControl={false}>
-                <CatalogMapCamera places={places} latitude={selected?.lat} longitude={selected?.lng} />
+                <CatalogMapCamera places={places} latitude={selected?.lat} longitude={selected?.lng} focusVersion={focusVersion} />
                 <MapClusters items={[...groups]} positionOf={([, [place]]) => place.lat === null || place.lng === null ? null : { lat: place.lat, lng: place.lng }}
                     countOf={([, group]) => group.length} render={([key, group]) => {
                     const activePlace = group.find(place => place.id === selectedId);
@@ -68,21 +70,22 @@ export function CatalogPlacesMap({ places, selectedId, onSelect, label, classNam
     );
 }
 
-function CatalogMapCamera({ places, latitude, longitude }: {
+function CatalogMapCamera({ places, latitude, longitude, focusVersion }: {
     places: MapPlace[];
     latitude?: number | null;
     longitude?: number | null;
+    focusVersion?: number;
 }) {
     const map = useMap();
 
     useEffect(() => {
         if (!map) return;
         if (latitude != null && longitude != null) {
-            focusMapPoint(map, { lat: latitude, lng: longitude }, 15);
+            focusMapPoint(map, { lat: latitude, lng: longitude }, MAP_DETAIL_ZOOM);
             return;
         }
         framePlacePoints(map, places);
-    }, [map, places, latitude, longitude]);
+    }, [map, places, latitude, longitude, focusVersion]);
 
     return null;
 }

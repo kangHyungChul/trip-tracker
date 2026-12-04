@@ -15,6 +15,8 @@ import { useToast } from '../hooks/useToast';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { PlaceCategoryIcon } from './PlaceCategoryIcon';
 import { CatalogPlacesMap } from './CatalogPlacesMap';
+import { CatalogRegionFilters } from './CatalogRegionFilters';
+import { ALL_CATALOG_REGIONS, groupCatalogPlaces, matchesCatalogRegion } from '../lib/catalogRegions';
 import { CatalogPlaceFields } from './CatalogPlaceFields';
 
 const blank = { name: '', local_name: '', aliases: '', category: 'sightseeing', lat: null, lng: null,
@@ -32,6 +34,8 @@ export function CatalogAdmin() {
     const [drafts, setDrafts] = useState<PlaceDraft[]>([]);
     const [published, setPublished] = useState<CatalogPlace[]>([]);
     const [selection, setSelection] = useState('');
+    const [focusVersion, setFocusVersion] = useState(0);
+    const [region, setRegion] = useState(ALL_CATALOG_REGIONS);
     const [filter, setFilter] = useState('');
     const [category, setCategory] = useState('');
     const [publication, setPublication] = useState<'all' | CatalogPublication>('all');
@@ -140,12 +144,19 @@ export function CatalogAdmin() {
     const query = placeSearchKeyword(filter);
     const visibleDrafts = useMemo(() => drafts.filter(item => {
         return categoryMatches(item.category, category)
+            && matchesCatalogRegion(item, region)
             && (publication === 'all' || publications.get(item.id) === publication)
             && matchesPlaceSearch(query, [item.name, item.local_name, item.aliases, item.address]);
-    }), [drafts, publications, category, publication, query]);
+    }), [drafts, publications, category, publication, query, region]);
+    const groupedDrafts = useMemo(() => groupCatalogPlaces(visibleDrafts), [visibleDrafts]);
     const counts = { all: drafts.length, draft: 0, published: 0, pending: 0 };
     for (const state of publications.values()) counts[state] += 1;
-    const filtered = Boolean(query || category || publication !== 'all');
+    const filtered = Boolean(query || category || region.region || publication !== 'all');
+
+    function focusPlace(id: string) {
+        setSelection(id);
+        setFocusVersion(version => version + 1);
+    }
 
     function openEditor(id: string) {
         setEditor(id);
@@ -195,7 +206,7 @@ export function CatalogAdmin() {
             {feedback && editor === null && <div className="mb-4">{feedback}</div>}
 
             <div className="grid overflow-hidden rounded-xl border border-line bg-paper lg:grid-cols-[minmax(0,2fr)_minmax(19rem,1fr)]">
-                {loading ? <LoadingSkeleton label="관리 지도 불러오는 중" shape="map" className="h-[42dvh] bg-bg p-3 lg:h-[min(70dvh,720px)]" /> : <CatalogPlacesMap places={visibleDrafts} selectedId={selection} onSelect={setSelection} label="관리 장소 지도" className="h-[42dvh] lg:h-[min(70dvh,720px)]" />}
+                {loading ? <LoadingSkeleton label="관리 지도 불러오는 중" shape="map" className="h-[42dvh] bg-bg p-3 lg:h-[min(70dvh,720px)]" /> : <CatalogPlacesMap places={visibleDrafts} selectedId={selection} onSelect={setSelection} focusVersion={focusVersion} label="관리 장소 지도" className="h-[42dvh] lg:h-[min(70dvh,720px)]" />}
                 <section aria-label="관리할 장소 목록" className="flex min-w-0 flex-col border-t border-line lg:h-[min(70dvh,720px)] lg:border-t-0 lg:border-l">
                     <header className="grid gap-3 border-b border-line p-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -222,16 +233,22 @@ export function CatalogAdmin() {
                                 <input type="search" aria-label="장소 검색" placeholder="이름·현지어·주소 검색"
                                     className={field + ' pl-8'} value={filter} onChange={event => setFilter(event.target.value)} />
                             </label>
+                            <CatalogRegionFilters value={region} onChange={value => { setRegion(value); setSelection(''); }} />
                             <PlaceCategoryChips value={category} onChange={setCategory} />
                         </div>
                     </header>
 
                     {loading ? <LoadingSkeleton label="관리자 장소 목록 불러오는 중" count={6} className="p-2" /> : (
                         <ul className="max-h-[55dvh] min-h-0 flex-1 divide-y divide-line overflow-y-auto lg:max-h-none">
-                            {visibleDrafts.map(item => <li key={item.id} className="flex items-center gap-1 pr-2">
+                            {groupedDrafts.map(group => <li key={group.label}>
+                                <h3 className="sticky top-0 z-10 border-b border-line bg-bg px-3 py-2 text-xs font-semibold text-muted">
+                                    {group.label} <span className="tabular-nums">· {group.places.length}</span>
+                                </h3>
+                                <ul className="divide-y divide-line">
+                            {group.places.map(item => <li key={item.id} className="flex items-center gap-1 pr-2">
                                 <button type="button" aria-pressed={selection === item.id} disabled={busy}
                                     className={`flex min-w-0 flex-1 items-center gap-3 border-l-2 px-3 py-3 text-left hover:bg-bg ${selection === item.id ? 'border-green bg-light' : 'border-transparent'}`}
-                                    onClick={() => setSelection(item.id)}>
+                                    onClick={() => focusPlace(item.id)}>
                                     <PlaceCategoryIcon {...catalogPlaceMarker(item)} />
                                     <span className="min-w-0 flex-1">
                                         <span className="block truncate text-sm font-semibold">{item.name}</span>
@@ -241,13 +258,15 @@ export function CatalogAdmin() {
                                 </button>
                                 <button type="button" className="grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-bg"
                                     aria-label={item.name + ' 편집'} title="장소 편집" disabled={busy}
-                                    onClick={() => { setSelection(item.id); openEditor(item.id); }}><Pencil className="size-4" aria-hidden="true" /></button>
+                                    onClick={() => { focusPlace(item.id); openEditor(item.id); }}><Pencil className="size-4" aria-hidden="true" /></button>
+                            </li>)}
+                                </ul>
                             </li>)}
                         </ul>
                     )}
                     {!loading && !visibleDrafts.length && <div className="grid justify-items-start gap-2 p-4 text-sm text-muted">
                         <p>{filtered ? '조건에 맞는 장소가 없습니다.' : '등록된 장소가 없습니다.'}</p>
-                        {filtered && <button type="button" className="btn btn-outline btn-mini" onClick={() => { setFilter(''); setCategory(''); setPublication('all'); }}>필터 초기화</button>}
+                        {filtered && <button type="button" className="btn btn-outline btn-mini" onClick={() => { setFilter(''); setCategory(''); setRegion(ALL_CATALOG_REGIONS); setSelection(''); setPublication('all'); }}>필터 초기화</button>}
                     </div>}
                 </section>
             </div>

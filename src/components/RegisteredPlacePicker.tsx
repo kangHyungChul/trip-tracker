@@ -9,6 +9,8 @@ import { memberAuthConfigured } from '../lib/memberAuth';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { PlaceCategoryIcon } from './PlaceCategoryIcon';
 import { CatalogPlacesMap } from './CatalogPlacesMap';
+import { CatalogRegionFilters } from './CatalogRegionFilters';
+import { ALL_CATALOG_REGIONS, catalogRegionBounds, matchesCatalogRegion } from '../lib/catalogRegions';
 
 export function RegisteredPlacePicker({ candidates, onCatalog, onCandidate }: {
     candidates: Candidate[];
@@ -17,13 +19,15 @@ export function RegisteredPlacePicker({ candidates, onCatalog, onCandidate }: {
 }) {
     const [query, setQuery] = useState('');
     const [category, setCategory] = useState('');
+    const [region, setRegion] = useState(ALL_CATALOG_REGIONS);
     const [results, setResults] = useState<CatalogPlace[]>([]);
     const [pending, setPending] = useState(memberAuthConfigured);
     const [error, setError] = useState('');
     const [selectedId, setSelectedId] = useState('');
+    const [focusVersion, setFocusVersion] = useState(0);
     const keyword = placeSearchKeyword(query);
     const local = useMemo(() => candidates.filter(place => !place.id.startsWith('catalog-') && categoryMatches(place.category, category) &&
-        matchesPlaceSearch(keyword, [place.name, place.query, place.localQuery ?? ''])), [candidates, category, keyword]);
+        matchesCatalogRegion(place, region) && matchesPlaceSearch(keyword, [place.name, place.query, place.localQuery ?? ''])), [candidates, category, keyword, region]);
     const mapPlaces = useMemo(() => [
         ...local.map(place => ({
             id: 'candidate:' + place.id, name: place.name, category: place.category, lat: place.lat, lng: place.lng, icon_color: place.iconColor,
@@ -34,16 +38,24 @@ export function RegisteredPlacePicker({ candidates, onCatalog, onCandidate }: {
         if (!memberAuthConfigured) return;
         let active = true;
         const timer = window.setTimeout(() => {
-            void findCatalogPlaces(keyword, category).then(rows => {
+            void findCatalogPlaces(keyword, category, catalogRegionBounds(region)).then(rows => {
                 if (!active) return;
-                setResults(rows.map(row => row.place));
+                setResults(rows.map(row => row.place).filter(place => matchesCatalogRegion(place, region)));
                 setError('');
             }).catch(problem => {
-                if (active) setError(errorMessage(problem, '장소를 불러오지 못했습니다.'));
+                if (active) {
+                    setResults([]);
+                    setError(errorMessage(problem, '장소를 불러오지 못했습니다.'));
+                }
             }).finally(() => { if (active) setPending(false); });
         }, 250);
         return () => { active = false; window.clearTimeout(timer); };
-    }, [keyword, category]);
+    }, [keyword, category, region]);
+
+    function focusPlace(id: string) {
+        setSelectedId(id);
+        setFocusVersion(version => version + 1);
+    }
 
     return <div className="grid gap-3 p-5">
         <input type="search" aria-label="등록된 장소 검색" placeholder="장소 이름·현지어로 검색" value={query} onChange={event => {
@@ -60,20 +72,26 @@ export function RegisteredPlacePicker({ candidates, onCatalog, onCandidate }: {
         }}>
             <PlaceCategoryOptions all />
         </select>
+        <CatalogRegionFilters value={region} onChange={value => {
+            setPending(memberAuthConfigured);
+            setError('');
+            setSelectedId('');
+            setRegion(value);
+        }} />
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         <div className="grid overflow-hidden rounded-xl border border-line sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-        <CatalogPlacesMap places={mapPlaces} selectedId={selectedId} onSelect={setSelectedId}
+        <CatalogPlacesMap places={mapPlaces} selectedId={selectedId} onSelect={setSelectedId} focusVersion={focusVersion}
             label="등록된 장소 지도" className="h-56 sm:h-[min(53dvh,460px)]" />
         <div aria-label="등록된 장소 목록" className="max-h-[40dvh] overflow-y-auto border-t border-line p-2 sm:max-h-[min(53dvh,460px)] sm:border-t-0 sm:border-l">
             {local.length > 0 && <PickerSection title="이 여행의 장소 후보">
                 {local.map(place => <PickerRow key={place.id} name={place.name} category={place.category} color={place.iconColor}
-                    active={selectedId === 'candidate:' + place.id} onSelect={() => setSelectedId('candidate:' + place.id)} onAdd={() => onCandidate(place.id)} />)}
+                    active={selectedId === 'candidate:' + place.id} onSelect={() => focusPlace('candidate:' + place.id)} onAdd={() => onCandidate(place.id)} />)}
             </PickerSection>}
             {pending ? <LoadingSkeleton label="등록된 장소 불러오는 중" count={3} /> : memberAuthConfigured && (
                 <PickerSection title="공개 장소">
                     {results.length ? results.map(place => (
                         <PickerRow key={place.id} name={place.name} {...catalogPlaceMarker(place)}
-                            active={selectedId === 'catalog:' + place.id} onSelect={() => setSelectedId('catalog:' + place.id)}
+                            active={selectedId === 'catalog:' + place.id} onSelect={() => focusPlace('catalog:' + place.id)}
                             unavailable={place.lat === null || place.lng === null} onAdd={() => onCatalog(place)} />
                     )) : !error && <li className="py-2 text-sm text-muted">검색 결과가 없습니다.</li>}
                 </PickerSection>
