@@ -39,8 +39,8 @@ export function AppUpdateNotice() {
     }, [available]);
 
     if (!available) return null;
-    return <aside role="status" className="fixed inset-x-2 top-2 z-50 mx-auto flex max-w-md flex-wrap items-center justify-between gap-2 rounded-xl border border-green/30 bg-paper p-3 text-sm shadow-card">
+    return <aside role="status" className="fixed inset-x-2 top-2 z-50 mx-auto flex max-w-md flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-paper p-3 text-sm shadow-pop">
         <p>새 버전이 있습니다. 입력 중인 내용을 저장한 뒤 새로고침해 주세요.</p>
-        <button type="button" className="btn btn-primary min-h-11" onClick={() => window.location.reload()}>새로고침</button>
+        <button type="button" className="btn btn-primary min-h-10" onClick={() => window.location.reload()}>새로고침</button>
     </aside>;
 }

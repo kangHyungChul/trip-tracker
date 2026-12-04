@@ -1,4 +1,4 @@
-import { ArrowDown, BusFront, CarFront, Footprints } from 'lucide-react';
+import { BusFront, CarFront, Footprints } from 'lucide-react';
 import { mapsDirections } from '../lib/links';
 import { stopCoordinates } from '../lib/itinerary';
 import { businessStatus, modeLabels } from '../lib/planning';
@@ -11,22 +11,18 @@ export function VehicleLeg({ origin, destination, durationMillis }: { origin: St
     const route = destination.transport;
     const ModeIcon = destination.mode === 'walking' ? Footprints : destination.mode === 'transit' ? BusFront : CarFront;
     const duration = route?.duration || (durationMillis != null ? formatRouteDuration(durationMillis) : '');
-    return <aside aria-label="구간 이동" className="itinerary-leg grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 rounded-lg border bg-light/70 px-2.5 py-1.5 text-xs text-accent-ink">
-        <span aria-hidden="true" className="grid size-8 place-items-center rounded-lg bg-paper text-accent-ink">
-            <ModeIcon className="size-4" />
-        </span>
+    const label = [route?.service || modeLabels[destination.mode], duration].filter(Boolean).join(' ');
+    return <aside aria-label="구간 이동" className="itinerary-leg">
+        <span aria-hidden="true" className="itinerary-leg-mode"><ModeIcon className="size-4" /></span>
         <div className="min-w-0 wrap-anywhere">
-            <p className="flex items-center gap-1 text-xs leading-tight text-muted">
-                <ArrowDown aria-hidden="true" className="size-3" />구간 이동
-            </p>
-            <p className="mt-0.5 text-[13px] leading-snug font-bold text-accent-ink">{[route?.service || modeLabels[destination.mode], duration].filter(Boolean).join(' · ')}</p>
+            <p className="font-semibold text-ink">{label}</p>
+            {(route?.line || route?.fare || route?.board || route?.alight || route?.alternative) && <div className="mt-0.5 grid gap-0.5 text-xs">
+                {(route.line || route.fare) && <p>{[route.line, route.fare].filter(Boolean).join(', ')}</p>}
+                {(route.board || route.alight) && <p>{route.board || '승차 지점 미정'}에서 {route.alight || '하차 지점 미정'}까지</p>}
+                {route.alternative && <p>{route.alternative}</p>}
+            </div>}
         </div>
-        <ExternalLink href={mapsDirections(stopCoordinates(destination), destination.mode, stopCoordinates(origin))} className="inline-flex min-h-8 items-center gap-0.5 whitespace-nowrap rounded-lg border border-green/25 bg-paper px-2 text-xs font-semibold text-accent-ink hover:bg-accent-hover max-phone:min-h-11">구간 길찾기</ExternalLink>
-        {(route?.line || route?.fare || route?.board || route?.alight || route?.alternative) && <div className="col-start-2 col-end-4 mt-1 grid gap-0.5 wrap-anywhere">
-            {(route.line || route.fare) && <p>{[route.line, route.fare].filter(Boolean).join(' · ')}</p>}
-            {(route.board || route.alight) && <p>{route.board || '승차 지점 미정'} → {route.alight || '하차 지점 미정'}</p>}
-            {route.alternative && <p>{route.alternative}</p>}
-        </div>}
+        <ExternalLink href={mapsDirections(stopCoordinates(destination), destination.mode, stopCoordinates(origin))} className="btn btn-ghost btn-sm text-primary-ink">구간 길찾기</ExternalLink>
     </aside>;
 }
 

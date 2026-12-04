@@ -31,7 +31,7 @@ export function StopCard({ stop, number, selected, onFocus, onToggleDone, onDeta
                 if (!isInteractiveTarget(event.target)) onDetail(stop.id);
             }}
             className={[
-                'planner-card min-w-0 cursor-pointer scroll-mt-[15px] wrap-anywhere print:break-inside-avoid print:shadow-none',
+                'planner-card min-w-0 cursor-pointer scroll-mt-4 wrap-anywhere print:break-inside-avoid print:shadow-none',
                 selected ? 'planner-card-selected' : '',
                 stop.done && !selected ? 'opacity-[0.66]' : '',
             ].join(' ')}
@@ -42,41 +42,34 @@ export function StopCard({ stop, number, selected, onFocus, onToggleDone, onDeta
                     onClick={() => onFocus(stop.id)}
                     aria-label={`${number}번 지도 보기`}
                     aria-current={selected ? 'location' : undefined}
-                    className={`grid h-[30px] flex-[0_0_30px] place-items-center rounded-full text-[12px] font-bold ${selected ? 'bg-accent-selected text-white' : 'bg-light text-accent-ink'}`}
+                    className="stop-no"
                 >
                     {number}
                 </button>
                 <div className="min-w-0 flex-1">
-                    <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted">
-                        {/* 시작~종료 + 메모를 한 줄로 (예: "18:50~20:20", "17:45 예상") */}
-
-                        <span className="rounded-md border border-line bg-bg px-1.5 py-px text-[10px] text-muted">{stop.kind}</span>
-                    </div>
-                    <h3 className="m-0 flex items-start gap-2 text-[17px] leading-snug font-semibold tracking-[-0.3px]">
-                        <span className="grid size-5 shrink-0 place-items-center rounded-md" style={iconMarkerStyle(stop.iconColor ?? DEFAULT_CANDIDATE_COLOR)}>
+                    {stop.kind && <p className="mb-0.5 text-xs font-medium text-muted">{stop.kind}</p>}
+                    <h3 className="m-0 flex items-start gap-2 text-base leading-snug font-semibold">
+                        <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-[5px]" style={iconMarkerStyle(stop.iconColor ?? DEFAULT_CANDIDATE_COLOR)}>
                             <StopIcon name={stopIconName(stop)} className="size-3.5" />
                         </span>
                         <span className={`min-w-0 wrap-anywhere ${stop.done ? 'line-through' : ''}`}>{stop.title}</span>
                     </h3>
                 </div>
-                {onToggleDone && <input
-                    type="checkbox"
-                    checked={stop.done}
-                    onChange={event => onToggleDone(stop.id, event.target.checked)}
-                    aria-label={`${stop.title} 방문 완료`}
-                    className="mt-1 h-[19px] w-[19px] shrink-0 cursor-pointer p-0 accent-green print:hidden"
-                />}
+                {onToggleDone && <label className="-m-1.5 grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg hover:bg-sunken print:hidden" title="방문 완료">
+                    <input type="checkbox" checked={stop.done} onChange={event => onToggleDone(stop.id, event.target.checked)}
+                        aria-label={`${stop.title} 방문 완료`} className="size-[18px] cursor-pointer" />
+                </label>}
             </div>
             <div className="planner-card-content">
-                {stop.note && <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed whitespace-pre-wrap text-muted print:line-clamp-none">{stop.note}</p>}
+                {stop.note && <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed whitespace-pre-wrap text-muted print:line-clamp-none">{stop.note}</p>}
                 {(stop.arrival || stop.fee) && <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
                     {stop.arrival && <Fact label="도착">{arrivalLabel(stop.arrival)}</Fact>}
                     {stop.fee && <Fact label="비용">{stop.fee}</Fact>}
                 </div>}
                 {extras}
-                <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-2 print:hidden">
+                <div className="mt-3 flex flex-wrap items-center gap-2 print:hidden">
                     <ExternalLink href={gmaps(stopDestination(stop), true, stop.mode)} className="navlink">길찾기</ExternalLink>
-                    <button type="button" onClick={() => onDetail(stop.id)} className="min-h-8 rounded-lg border border-line max-phone:min-h-11 bg-paper px-2.5 text-xs font-semibold text-ink hover:bg-bg">자세히</button>
+                    <button type="button" onClick={() => onDetail(stop.id)} className="btn btn-ghost btn-sm text-muted">자세히</button>
                 </div>
             </div>
         </article>

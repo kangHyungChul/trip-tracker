@@ -27,20 +27,20 @@ export function SourceLink({ url, label = '공식·참고 원문', className }: 
 /** "비용 / 주차" 처럼 이름표와 값을 한 줄로 보여주는 항목 */
 export function Fact({ label, children }: { label: string; children: ReactNode }) {
     return (
-        <div className="flex gap-[9px]">
-            <span className="min-w-[30px] shrink-0 text-[11px] text-muted">{label}</span>
+        <div className="flex gap-2">
+            <span className="min-w-8 shrink-0 text-xs text-muted">{label}</span>
             <span className="min-w-0 wrap-anywhere text-muted">{children}</span>
         </div>
     );
 }
 
 export function EmptyList({ children }: { children: ReactNode }) {
-    return <div className="p-[35px] text-center text-muted">{children}</div>;
+    return <div className="p-8 text-center text-muted">{children}</div>;
 }
 
 /** 회색 작은 안내 문구 */
 export function Hint({ children, className = '' }: { children: ReactNode; className?: string }) {
-    return <p className={`text-[11px] text-muted ${className}`}>{children}</p>;
+    return <p className={`text-xs text-muted ${className}`}>{children}</p>;
 }
 
 export function Disclosure({ title, children }: { title: string; children: ReactNode }) {

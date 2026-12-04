@@ -26,7 +26,7 @@ export function CandidateList({ trip, stops = [], search, category = '', selecte
     const selectedCandidateId = (selectedStop && currentCandidateId(selectedStop)) ?? selectedId;
 
     return <>
-        <p className="mb-3 text-[11px] text-muted">여행 전체에서 공유하는 장소 후보입니다. 방문을 정하면 ‘일정에 추가’에서 날짜와 순서를 선택하세요.</p>
+        <p className="mb-3 text-xs text-muted">여행 전체에서 공유하는 장소 후보입니다. 방문을 정하면 ‘일정에 추가’에서 날짜와 순서를 선택하세요.</p>
         {filtered.length ? filtered.map(candidate => (
             <CandidateCard key={candidate.id} candidate={candidate} selected={candidate.id === selectedCandidateId}
                 onFocus={id => onFocus(destinations.get(id) ?? id)} onDetail={onDetail} onSchedule={onSchedule}

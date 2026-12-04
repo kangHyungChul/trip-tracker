@@ -37,7 +37,7 @@ export function MapClusters<T>({ items, positionOf, countOf, render }: {
         return <AdvancedMarker key={cluster.key} position={cluster.position} title={`장소 ${count}곳 · 확대`}
             anchorLeft="-50%" anchorTop="-50%" zIndex={600}
             onClick={() => { map?.setZoom(Math.min(MAP_DETAIL_ZOOM, zoom + 2)); map?.panTo(cluster.position); }}>
-            <span className="grid size-11 place-items-center rounded-full border-2 border-paper bg-ink px-1 text-xs font-bold text-white shadow-md">{count}</span>
+            <span className="grid size-10 place-items-center rounded-full border-2 border-paper bg-ink px-1 text-xs font-bold text-white shadow-md">{count}</span>
         </AdvancedMarker>;
     })}</>;
 }

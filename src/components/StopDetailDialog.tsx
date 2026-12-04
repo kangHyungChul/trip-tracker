@@ -30,9 +30,9 @@ export function StopDetailDialog({ stop, date, timeZone, checkedAt, onClose, onE
                         title={stop.title}
                         onClose={onClose}
                     />
-                    <div className="px-[25px] py-5 text-[13px] max-phone:p-[18px]">
+                    <div className="px-6 py-5 text-sm max-phone:p-4">
                         {stop.note && <p className="whitespace-pre-wrap">{stop.note}</p>}
-                        <div className="my-[18px] grid gap-[7px]">
+                        <div className="my-4 grid gap-2">
 
                             {stop.fee && <Fact label="비용">{stop.fee}</Fact>}
                             {stop.parking && <Fact label="주차">{stop.parking}</Fact>}
@@ -49,11 +49,11 @@ export function StopDetailDialog({ stop, date, timeZone, checkedAt, onClose, onE
                         </div>
                         <HoursSummary stop={stop} date={date} />
                         <StopWeather stop={stop} date={date} timeZone={timeZone} />
-                        <p className="mt-3 text-[11px] text-muted">
+                        <p className="mt-3 text-xs text-muted">
                             <SourceLink url={stop.source} /> · {checkedAt ? `${checkedAt.replace(/-/g, '.')} 확인` : '확인일 미기재'} / 비용·운영은 현장 공지 우선
                         </p>
                     </div>
-                    {onEdit && <div className="flex justify-end border-t border-line p-4"><button type="button" className="btn btn-outline min-h-11" onClick={onEdit}>편집</button></div>}
+                    {onEdit && <div className="flex justify-end border-t border-line p-4"><button type="button" className="btn btn-outline min-h-10" onClick={onEdit}>편집</button></div>}
                 </>
             )}
         </Modal>

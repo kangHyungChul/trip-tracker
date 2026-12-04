@@ -104,14 +104,14 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             <Modal open={pending !== null} onClose={() => finish(null)} labelledBy="confirm-heading" size="small">
                 {pending && (
                     <div>
-                        <div className="px-[25px] pt-[24px] pb-[18px] max-phone:px-[18px]">
-                            <h2 id="confirm-heading" className="m-0 text-[18px] leading-[1.45] font-semibold tracking-[-0.5px]">
+                        <div className="px-6 pt-[24px] pb-[18px] max-phone:px-4">
+                            <h2 id="confirm-heading" className="m-0 text-lg leading-[1.45] font-semibold tracking-tight">
                                 {pending.title}
                             </h2>
-                            {pending.message && <p className="mt-2.5 mb-0 text-[13px] leading-[1.7] break-keep whitespace-pre-line text-muted">{pending.message}</p>}
+                            {pending.message && <p className="mt-2.5 mb-0 text-sm leading-relaxed break-keep whitespace-pre-line text-muted">{pending.message}</p>}
                         </div>
                         {/* 버튼: 취소가 왼쪽, 선택 버튼들은 오른쪽. 모바일에서 줄이 넘치면 줄바꿈 */}
-                        <div className="flex flex-wrap justify-end gap-2 border-t border-line bg-[#f6f6ef] px-[25px] py-[15px] max-phone:px-[18px]">
+                        <div className="flex flex-wrap justify-end gap-2 border-t border-line bg-bg px-6 py-4 max-phone:px-4">
                             {/* autoFocus: 실수로 Enter 를 눌러도 삭제되지 않도록 기본 포커스는 취소 버튼 */}
                             <button type="button" autoFocus className="btn btn-outline" onClick={() => finish(null)}>
                                 {pending.cancelLabel ?? '취소'}

@@ -39,7 +39,7 @@ function PlaceMenu({ details }: { details: CatalogPlace['category_details'] }) {
                 return <li key={index} className="flex min-w-0 items-center gap-3 rounded-lg border border-line p-2.5">
                     {photo && <img src={photo} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-16 shrink-0 rounded-md object-cover" />}
                     <div className="min-w-0 break-words text-sm">
-                        <p className="font-semibold">{item.name}{item.featured === true && <span className="ml-2 rounded bg-light px-1.5 py-0.5 text-xs text-accent-ink">대표 메뉴</span>}</p>
+                        <p className="font-semibold">{item.name}{item.featured === true && <span className="ml-2 rounded bg-primary-soft px-1.5 py-0.5 text-xs text-primary-ink">대표 메뉴</span>}</p>
                         {item.price && <p className="text-muted">{item.price}</p>}
                     </div>
                 </li>;

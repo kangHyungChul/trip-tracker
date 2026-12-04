@@ -79,11 +79,11 @@ export function TripCollaboratorsDialog({ id, onClose }: { id: string; onClose: 
                         <input type="email" autoComplete="email" required maxLength={320} disabled={!!pending} value={email}
                             onChange={event => { setEmail(event.target.value); setVerified(''); setNotice(''); }} />
                     </label>
-                    {!verified && <button type="submit" className="btn btn-outline min-h-11" disabled={!!pending || !email.trim()}>회원 확인</button>}
+                    {!verified && <button type="submit" className="btn btn-outline min-h-10" disabled={!!pending || !email.trim()}>회원 확인</button>}
                 </div>
                 {verified && <div className="flex flex-wrap items-end gap-2">
                     <PermissionSelect label="공유 권한" value={role} disabled={!!pending} onChange={setRole} />
-                    <button type="submit" className="btn btn-primary min-h-11" disabled={!!pending}>공동 작업자 추가</button>
+                    <button type="submit" className="btn btn-primary min-h-10" disabled={!!pending}>공동 작업자 추가</button>
                 </div>}
             </form>
             {notice && <p role="status" className="text-sm">{notice}</p>}
@@ -97,7 +97,7 @@ export function TripCollaboratorsDialog({ id, onClose }: { id: string; onClose: 
                         <span className="min-w-0 flex-1 self-center wrap-anywhere text-sm">{member.email}</span>
                         <PermissionSelect label={member.email + ' 권한'} value={member.role} disabled={!!pending}
                             onChange={next => { if (next !== member.role) void updateRole(member, next); }} />
-                        <button type="button" className="btn btn-outline min-h-11 shrink-0" disabled={!!pending} onClick={() => void remove(member)}>공유 해제</button>
+                        <button type="button" className="btn btn-outline min-h-10 shrink-0" disabled={!!pending} onClick={() => void remove(member)}>공유 해제</button>
                     </li>)}</ul>}
         </div>
     </Modal>;
@@ -106,7 +106,7 @@ export function TripCollaboratorsDialog({ id, onClose }: { id: string; onClose: 
 function PermissionSelect({ label, value, disabled, onChange }: {
     label: string; value: CollaboratorRole; disabled: boolean; onChange: (role: CollaboratorRole) => void;
 }) {
-    return <select aria-label={label} value={value} disabled={disabled} className="place-field min-h-11 w-auto text-sm"
+    return <select aria-label={label} value={value} disabled={disabled} className="place-field min-h-10 w-auto text-sm"
         onChange={event => onChange(event.target.value === 'editor' ? 'editor' : 'viewer')}>
         <option value="viewer">{roleLabels.viewer}</option>
         <option value="editor">{roleLabels.editor}</option>

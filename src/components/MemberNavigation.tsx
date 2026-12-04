@@ -14,7 +14,7 @@ export function MemberNavigationLinks({ onNavigate }: { onNavigate: () => void }
     return <nav aria-label="주 메뉴" className="grid gap-0.5">
         {links.map(({ href, label, page, Icon }) => <a key={href} href={href} onClick={onNavigate}
             aria-current={route.page === page ? 'page' : undefined}
-            className="flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-medium no-underline hover:bg-bg aria-[current=page]:bg-light aria-[current=page]:text-accent-ink">
+            className="flex min-h-10 items-center gap-2 rounded-md px-3 text-sm font-medium no-underline hover:bg-bg aria-[current=page]:bg-primary-soft aria-[current=page]:text-primary-ink">
             <Icon className="size-4 shrink-0" aria-hidden="true" />{label}
         </a>)}
     </nav>;

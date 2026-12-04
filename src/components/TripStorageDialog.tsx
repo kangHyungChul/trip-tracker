@@ -31,7 +31,7 @@ export function TripStorageDialog(props: TripStorageDialogProps) {
 }
 
 const block = 'mb-[22px] border-b border-line pb-[22px] last:mb-0 last:border-0 last:pb-0';
-const desc = 'text-[12px] text-muted';
+const desc = 'text-xs text-muted';
 
 function StorageBody({ onClose, getTrip, replace, saveStatus }: TripStorageDialogProps) {
     const toast = useToast();
@@ -68,9 +68,9 @@ function StorageBody({ onClose, getTrip, replace, saveStatus }: TripStorageDialo
     return (
         <>
             <ModalHead id="storage-heading" title="이 여행 저장과 백업" onClose={onClose} />
-            <div className="px-[25px] py-[22px] max-phone:p-[18px]">
+            <div className="px-6 py-5 max-phone:p-4">
                 <section className={block}>
-                    <h3 className="mb-2 text-[16px] font-bold">자동 저장</h3>
+                    <h3 className="mb-2 text-base font-bold">자동 저장</h3>
                     <p className={desc}>
                         현재 상태: <b>{saveStatus}</b>
                     </p>
@@ -82,7 +82,7 @@ function StorageBody({ onClose, getTrip, replace, saveStatus }: TripStorageDialo
                 </section>
 
                 <section className={block}>
-                    <h3 className="mb-2 text-[16px] font-bold">여행 백업</h3>
+                    <h3 className="mb-2 text-base font-bold">여행 백업</h3>
                     <p className={desc}>이 여행을 파일로 내려받아 보관하거나, 받아 둔 파일로 이 여행을 덮어씁니다.</p>
                     <div className="mt-3 flex flex-wrap items-center gap-2.5">
                         <button type="button" className="btn btn-primary" onClick={() => exportTrip(getTrip())}><Download className="icon" />백업 파일 내려받기</button>

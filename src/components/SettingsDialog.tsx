@@ -75,13 +75,13 @@ function SettingsForm({ onClose }: SettingsDialogProps) {
     return (
         <form onSubmit={save}>
             <ModalHead id="settings-heading" title="설정" onClose={onClose} />
-            <h3 className="mx-[25px] mt-[22px] mb-0 text-[15px] font-bold max-phone:mx-[18px]">Google 지도</h3>
-            <div className="px-[25px] py-[22px] text-[12px] max-phone:p-[18px]">
-                <div className="mb-4 grid gap-1 rounded-[10px] bg-bg p-3">
+            <h3 className="mx-6 mt-5 mb-0 text-base font-bold max-phone:mx-4">Google 지도</h3>
+            <div className="px-6 py-5 text-xs max-phone:p-4">
+                <div className="mb-4 grid gap-1 rounded-lg bg-bg p-3">
                     <span>
                         <b>{STATUS_TEXT[status] ?? '지도 연결 확인 중'}</b>
                         {/* 정상 동작이면 초록 체크 SVG 아이콘 */}
-                        {status === 'LOADED' && <Check className="icon ml-1 text-green" />}
+                        {status === 'LOADED' && <Check className="icon ml-1 text-primary-ink" />}
                     </span>
                 </div>
                 <details>
@@ -119,7 +119,7 @@ function SupabaseSection() {
         ? '여행 저장 연결을 확인해 주세요.'
         : '로그인한 계정으로 여행을 저장하고, 다른 기기에서도 이어서 볼 수 있습니다.';
     return <section className="mt-6 border-t border-line pt-5">
-        <h3 className="mt-0 mb-2 text-[15px] font-bold">여행 저장</h3>
-        <p className="rounded-[10px] bg-bg p-3">{status}</p>
+        <h3 className="mt-0 mb-2 text-base font-bold">여행 저장</h3>
+        <p className="rounded-lg bg-bg p-3">{status}</p>
     </section>;
 }

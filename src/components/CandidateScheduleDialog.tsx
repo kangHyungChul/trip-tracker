@@ -30,7 +30,7 @@ export function CandidateScheduleDialog({ candidate, days, initialDayId, onClose
     return <Modal open onClose={onClose} labelledBy="candidate-schedule-title">
         <form onSubmit={submit}>
             <ModalHead id="candidate-schedule-title" title="후보를 일정에 추가" onClose={onClose} />
-            <div className="px-[25px] py-5 max-phone:px-[18px]">
+            <div className="px-6 py-5 max-phone:px-4">
                 <p className="mb-4 flex items-center gap-2 font-semibold"><PlaceMarker icon={candidate.category} color={candidate.iconColor} />{candidate.name}</p>
                 <label className="field">방문 날짜
                     <select required value={dayId} onChange={event => { const next = days.find(item => item.id === event.target.value); setDayId(event.target.value); setAfterStopId(next?.stops.at(-1)?.id ?? ''); setError(''); }}>
@@ -48,8 +48,8 @@ export function CandidateScheduleDialog({ candidate, days, initialDayId, onClose
                     <select value={mode} onChange={event => setMode(event.target.value as TravelMode)}><option value="driving">자동차</option><option value="walking">도보</option><option value="transit">대중교통</option></select>
                 </label>
                 {!position && <PlaceLocator lat={null} lng={null} query={candidate.query} localQuery={candidate.localQuery} onFound={setPosition} label="후보의 지도 위치 지정" />}
-                <p className="text-[11px] text-muted">같은 장소를 같은 날짜에 여러 번 담을 수 있습니다.</p>
-                {error && <p role="alert" className="mt-2 text-[12px] text-danger">{error}</p>}
+                <p className="text-xs text-muted">같은 장소를 같은 날짜에 여러 번 담을 수 있습니다.</p>
+                {error && <p role="alert" className="mt-2 text-xs text-danger">{error}</p>}
             </div>
             <ModalFooter><button type="button" className="btn btn-outline" onClick={onClose}>취소</button><button type="submit" className="btn btn-primary" disabled={!day}>일정에 추가</button></ModalFooter>
         </form>

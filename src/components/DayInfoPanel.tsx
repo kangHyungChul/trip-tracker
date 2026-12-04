@@ -34,10 +34,10 @@ export function DayInfoPanel({ day, trip, onTravelersChange, onEditInfo }: {
             {(day.subtitle || day.hotel) && <p className="mt-3 hidden text-sm text-muted max-phone:block">{[day.subtitle, day.hotel].filter(Boolean).join(' · ')}</p>}
             <div className="mt-5 rounded-xl bg-bg p-4">
                 <div className="min-w-0">
-                    <small className="text-[12px] text-muted">{trip.travelers}명 예상 비용</small>
+                    <small className="text-xs text-muted">{trip.travelers}명 예상 비용</small>
                     {/* formatMoney: 여행 통화의 기호·자릿수로 표시 (예: ₩19,500 / ¥1,950 / $19.5) */}
-                    <strong className={`mt-1 block font-semibold ${hasCosts ? 'text-[25px] tracking-[-0.8px]' : 'text-base text-muted'}`}>{hasCosts ? formatMoney(dayCost(day, trip.travelers), trip.currency) : '입력된 비용 없음'}</strong>
-                    <p className="mt-1 text-[11px] leading-relaxed text-muted">
+                    <strong className={`mt-1 block font-semibold ${hasCosts ? 'text-2xl tracking-tight' : 'text-base text-muted'}`}>{hasCosts ? formatMoney(dayCost(day, trip.travelers), trip.currency) : '입력된 비용 없음'}</strong>
+                    <p className="mt-1 text-xs leading-relaxed text-muted">
                         식비·숙박·렌트·유류·쇼핑 등 입력하지 않은 비용 제외{day.costNote ? ` / ${day.costNote}` : ''}
                     </p>
                 </div>
@@ -45,7 +45,7 @@ export function DayInfoPanel({ day, trip, onTravelersChange, onEditInfo }: {
 
             {(day.pace || day.warning) && (
                 <div
-                    className={`mt-[15px] rounded-[10px] border px-[17px] py-[15px] text-[11px] max-tab:mt-2.5 ${
+                    className={`mt-4 rounded-lg border px-4 py-4 text-xs max-tab:mt-2.5 ${
                         day.tight ? 'border-danger/25 bg-danger/5 text-danger' : 'border-line bg-bg text-muted'
                     }`}
                 >
@@ -53,7 +53,7 @@ export function DayInfoPanel({ day, trip, onTravelersChange, onEditInfo }: {
                 </div>
             )}
 
-            <div className="my-3.5 flex items-center justify-between text-[11px] max-tab:my-2.5 max-phone:gap-2">
+            <div className="my-3.5 flex items-center justify-between text-xs max-tab:my-2.5 max-phone:gap-2">
                 <label>
                     여행 인원
                     <input
@@ -73,7 +73,7 @@ export function DayInfoPanel({ day, trip, onTravelersChange, onEditInfo }: {
                 </button>}
             </div>
 
-            <details className="border-t border-line pt-3 text-[11px] text-muted">
+            <details className="border-t border-line pt-3 text-xs text-muted">
                 <summary className="cursor-pointer text-ink">일정·비용 안내 / 출처</summary>
                 {trip.notes && <p className="my-3 whitespace-pre-wrap">{trip.notes}</p>}
                 <p className="my-3">

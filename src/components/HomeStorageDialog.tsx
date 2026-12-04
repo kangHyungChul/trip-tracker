@@ -31,7 +31,7 @@ export function HomeStorageDialog(props: HomeStorageDialogProps) {
 }
 
 const block = 'mb-[22px] border-b border-line pb-[22px] last:mb-0 last:border-0 last:pb-0';
-const desc = 'text-[12px] text-muted';
+const desc = 'text-xs text-muted';
 
 function Body({ onClose, onChanged }: HomeStorageDialogProps) {
     const toast = useToast();
@@ -84,9 +84,9 @@ function Body({ onClose, onChanged }: HomeStorageDialogProps) {
     return (
         <>
             <ModalHead id="home-storage-heading" title="저장과 백업" onClose={onClose} />
-            <div className="px-[25px] py-[22px] max-phone:p-[18px]">
+            <div className="px-6 py-5 max-phone:p-4">
                 <section className={block}>
-                    <h3 className="mb-2 text-[16px] font-bold">자동 저장</h3>
+                    <h3 className="mb-2 text-base font-bold">자동 저장</h3>
                     <p className={desc}>
                         {cloud
                             ? '여행을 수정하면 자동으로 저장됩니다. 인터넷에 연결되어 있으면 다른 기기에서도 이어서 볼 수 있습니다.'
@@ -95,7 +95,7 @@ function Body({ onClose, onChanged }: HomeStorageDialogProps) {
                 </section>
 
                 <section className={block}>
-                    <h3 className="mb-2 text-[16px] font-bold">백업 파일로 여행 추가</h3>
+                    <h3 className="mb-2 text-base font-bold">백업 파일로 여행 추가</h3>
                     <p className={desc}>백업 파일을 내 계정에 새 여행으로 추가합니다.</p>
                     <label className="btn btn-outline mt-2">
                         <Upload className="icon" />백업 파일 불러오기
@@ -105,7 +105,7 @@ function Body({ onClose, onChanged }: HomeStorageDialogProps) {
 
                 {cloud && (
                     <section className={block}>
-                        <h3 className="mb-2 text-[16px] font-bold">휴지통</h3>
+                        <h3 className="mb-2 text-base font-bold">휴지통</h3>
                         <p className={desc}>최근 삭제한 내 여행 50개까지 복구하거나 영구 삭제할 수 있습니다.</p>
                         <button
                             type="button"
@@ -126,10 +126,10 @@ function Body({ onClose, onChanged }: HomeStorageDialogProps) {
                             <ul className="my-3 list-none p-0">
                                 {deleted.length === 0 && <li className={desc}>휴지통이 비어 있습니다.</li>}
                                 {deleted.map(row => (
-                                    <li key={row.id} className="mb-2 flex flex-wrap items-center gap-3 rounded-[10px] border border-line px-3 py-2.5">
+                                    <li key={row.id} className="mb-2 flex flex-wrap items-center gap-3 rounded-lg border border-line px-3 py-2.5">
                                         <div className="min-w-0 flex-1">
-                                            <strong className="block truncate text-[13px]">{row.trip?.title ?? row.id}</strong>
-                                            <small className="text-[11px] text-muted">
+                                            <strong className="block truncate text-sm">{row.trip?.title ?? row.id}</strong>
+                                            <small className="text-xs text-muted">
                                                 {row.trip ? `${formatDateRange(row.trip) || '날짜 미정'} · ${row.trip.days.length}일 · ` : '읽을 수 없음 · '}
                                                 {row.deletedAt ? `${new Date(row.deletedAt).toLocaleString('ko-KR')} 삭제` : ''}
                                             </small>

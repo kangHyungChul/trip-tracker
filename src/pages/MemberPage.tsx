@@ -78,31 +78,32 @@ export function MemberPage({ admin }: { admin: boolean }) {
         <>
             <AppHeader />
             {admin && user ? <AccountDetails key={user.id} user={user} admin busy={busy} onSignOut={signOut} error={error} /> : (
-            <main className="mx-auto w-full max-w-xl px-5 py-12 max-phone:py-7">
-                <section className="rounded-2xl border border-line bg-paper p-7 max-phone:p-5">
-                    <h1 className="mb-6 text-2xl font-semibold">{admin ? '장소 관리' : signup ? '회원가입' : '내 계정'}</h1>
+            <main className="mx-auto w-full max-w-md px-5 py-12 max-phone:py-6">
+                <section className="rounded-2xl border border-line bg-paper p-8 max-phone:border-0 max-phone:bg-transparent max-phone:p-0">
+                    <h1 className="mb-1 text-2xl font-bold">{admin ? '장소 관리' : signup ? '회원가입' : user ? '내 계정' : '로그인'}</h1>
+                    {user === null && <p className="mb-6 text-sm text-muted">{admin ? '관리자 계정으로 로그인하세요.' : signup ? '이메일 인증을 마치면 여행을 저장하고 다른 사람과 함께 편집할 수 있습니다.' : '여행은 계정에 저장되어 휴대폰과 PC에서 이어서 볼 수 있습니다.'}</p>}
                     {!memberAuthConfigured && <p role="alert">회원 인증 설정이 필요합니다.</p>}
                     {error && <p role="alert" className="mb-4 text-sm text-danger">{error}</p>}
                     {notice && !user && <p role="status" className="mb-4 text-sm">{notice}</p>}
                     {memberAuthConfigured && user === undefined && !error && <LoadingSkeleton label="로그인 상태 확인 중" shape="form" count={2} />}
                     {user === null && (
                         <form key={signup ? 'signup' : 'login'} onSubmit={submitAccount} className="grid gap-4">
-                            <label className="grid gap-1 text-sm">이메일
-                                <input className="w-full rounded-lg border border-line px-3 py-2" name="email" type="email" autoComplete="username" required />
+                            <label className="grid gap-1.5 text-sm font-medium">이메일
+                                <input className="w-full" name="email" type="email" autoComplete="username" required />
                             </label>
-                            <label className="grid gap-1 text-sm">비밀번호
-                                <input className="w-full rounded-lg border border-line px-3 py-2" name="password" type="password" autoComplete={signup ? 'new-password' : 'current-password'} minLength={signup ? 6 : undefined} required />
+                            <label className="grid gap-1.5 text-sm font-medium">비밀번호
+                                <input className="w-full" name="password" type="password" autoComplete={signup ? 'new-password' : 'current-password'} minLength={signup ? 6 : undefined} required />
                             </label>
-                            {signup && <label className="grid gap-1 text-sm">비밀번호 확인
-                                <input className="w-full rounded-lg border border-line px-3 py-2" name="passwordConfirm" type="password" autoComplete="new-password" required />
+                            {signup && <label className="grid gap-1.5 text-sm font-medium">비밀번호 확인
+                                <input className="w-full" name="passwordConfirm" type="password" autoComplete="new-password" required />
                             </label>}
-                            <button type="submit" className="btn btn-primary mt-2" disabled={busy}>{busy ? '처리 중…' : signup ? '가입하기' : '로그인'}</button>
+                            <button type="submit" className="btn btn-primary btn-lg mt-2" disabled={busy}>{busy ? '처리 중…' : signup ? '가입하기' : '로그인'}</button>
                             {admin ? <a href="#/account" className="btn btn-outline">사용자 계정으로 이동</a> :
-                                <button type="button" className="btn btn-outline" disabled={busy} onClick={() => {
+                                <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => {
                                     setJoin(!signup);
                                     setNotice('');
                                     setError('');
-                                }}>{signup ? '로그인으로 돌아가기' : '회원가입'}</button>}
+                                }}>{signup ? '이미 계정이 있어요' : '처음이라면 회원가입'}</button>}
                         </form>
                     )}
                     {user && (
@@ -129,12 +130,11 @@ function AccountDetails({ user, admin, busy, onSignOut, error }: {
             <main className="mx-auto w-full max-w-[1680px] px-4 py-6 sm:px-7 lg:px-9">
                 <header className="mb-5 flex flex-wrap items-end justify-between gap-4">
                     <div>
-                        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">장소 관리</h1>
+                        <h1 className="text-2xl font-bold sm:text-3xl">장소 관리</h1>
                         {user.email && <p className="mt-1 break-all text-sm text-muted">{user.email}</p>}
                     </div>
                     <div className="flex flex-wrap gap-2">
-                        <a className="btn btn-outline" href="#/places">사용자 화면 ↗</a>
-                        <button type="button" className="btn btn-outline" disabled={busy} onClick={onSignOut}>로그아웃</button>
+                        <a className="btn btn-outline" href="#/places">사용자 화면에서 보기</a>
                     </div>
                 </header>
                 {error && <p role="alert" className="mb-4 text-sm text-danger">{error}</p>}

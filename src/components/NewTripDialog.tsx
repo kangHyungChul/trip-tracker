@@ -29,7 +29,7 @@ function NewTripForm({ onClose, onCreate }: NewTripDialogProps) {
     return (
         <form onSubmit={submit}>
             <ModalHead id="new-trip-heading" title="새 여행 만들기" onClose={onClose} />
-            <div className="px-[25px] py-[22px] max-phone:p-[18px]">
+            <div className="px-6 py-5 max-phone:p-4">
                 <label className="field">
                     여행 이름
                     {/* autoFocus: 모달이 열리면 바로 입력할 수 있게 */}

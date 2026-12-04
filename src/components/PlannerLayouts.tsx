@@ -77,7 +77,7 @@ export function RegularPlannerLayout({ header, intro, dayTabs, empty, heading, m
         <>
             {header}
 
-            <main className="mx-auto max-w-[1500px] px-[5%] max-tab:px-[22px] max-phone:px-[15px] wide:px-[50px]">
+            <main className="mx-auto max-w-[1500px] px-[5%] max-tab:px-[22px] max-phone:px-4 wide:px-[50px]">
                 {intro}
                 {dayTabs}
 
@@ -99,7 +99,7 @@ export function RegularPlannerLayout({ header, intro, dayTabs, empty, heading, m
                 )}
             </main>
 
-            <footer className="mx-[5%] mt-10 mb-5 border-t border-line pt-5 text-[10px] text-muted max-phone:text-[9px] print:hidden">
+            <footer className="mx-[5%] mt-10 mb-5 border-t border-line pt-5 text-xs text-muted max-phone:text-xs print:hidden">
                 TRIP TRACKER
             </footer>
 

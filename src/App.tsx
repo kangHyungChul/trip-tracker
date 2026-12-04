@@ -6,6 +6,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { LoadingSkeleton } from './components/LoadingSkeleton';
 import { AppUpdateNotice } from './components/AppUpdateNotice';
 import { AppHeader } from './components/AppHeader';
+import { BrandMark } from './components/BrandMark';
 import { SettingsDialog } from './components/SettingsDialog';
 import { SyncCoordinator } from './components/SyncCoordinator';
 import { downloadText } from './lib/backup';
@@ -55,11 +56,15 @@ function AppRoutes() {
         return <MemberPage key={route.page} admin={route.page === 'admin'} />;
     }
 
-    if (!memberReady) return <><AppHeader /><main className="mx-auto max-w-[700px] px-5 py-12 text-center">
+    if (!memberReady) return <><AppHeader /><main className="mx-auto max-w-[700px] px-5 py-16 text-center">
         {user === undefined && memberAuthConfigured && !sessionError ? <LoadingSkeleton label="회원 정보를 확인하는 중" /> : <>
-            <h1 className="mb-3 text-xl font-semibold">로그인하여 여행을 열어 주세요</h1>
-            <p className="mb-4 text-muted">{sessionError || '내 여행과 초대받은 여행을 보고 편집할 수 있습니다.'}</p>
-            <a href="#/account" className="btn btn-primary">로그인 · 회원가입</a>
+            <BrandMark className="mx-auto mb-5 size-14" />
+            <h1 className="mb-2 text-2xl font-bold">여행 일정을 지도 위에서 짜 보세요</h1>
+            <p className="mx-auto mb-6 max-w-[30em] text-sm text-muted">{sessionError || '날짜별로 갈 곳을 모으고 이동 순서를 정리합니다. 로그인하면 내 여행과 초대받은 여행을 어느 기기에서든 이어서 편집할 수 있습니다.'}</p>
+            <div className="flex flex-wrap justify-center gap-2">
+                <a href="#/account" className="btn btn-primary btn-lg">로그인 · 회원가입</a>
+                <a href="#/places" className="btn btn-outline btn-lg">장소 먼저 둘러보기</a>
+            </div>
         </>}
     </main></>;
 
@@ -115,8 +120,8 @@ function TripRoute({ id, onOpenSettings }: { id: string; onOpenSettings: () => v
                     <LoadingSkeleton label="클라우드에서 여행을 불러오는 중" className="rounded-xl border border-line bg-paper p-4" />
                 ) : (
                     <>
-                        <h1 className="text-[24px] font-semibold">{stored.status === 'missing' ? '여행을 찾을 수 없습니다' : '여행 데이터를 읽지 못했습니다'}</h1>
-                        <p className="my-4 text-[13px] text-muted">
+                        <h1 className="text-2xl font-semibold">{stored.status === 'missing' ? '여행을 찾을 수 없습니다' : '여행 데이터를 읽지 못했습니다'}</h1>
+                        <p className="my-4 text-sm text-muted">
                             {stored.status === 'broken'
                                 ? `기존 데이터는 지우지 않고 보존했습니다. 원본을 내려받아 확인하세요. (${stored.error})`
                                 : loadError

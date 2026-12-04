@@ -88,14 +88,14 @@ export function ManageCatalogRegions({ onClose }: { onClose: () => void }) {
                 {rows.map(row => <li key={row.id} className="flex items-center gap-1 py-1">
                     {selected
                         ? <span className="min-w-0 flex-1 py-2 text-sm font-medium wrap-anywhere">{row.name}</span>
-                        : <button type="button" disabled={busy} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left text-sm font-semibold" onClick={() => openParent(row.id)}>
+                        : <button type="button" disabled={busy} className="flex min-h-10 min-w-0 flex-1 items-center gap-2 text-left text-sm font-semibold" onClick={() => openParent(row.id)}>
                             <span className="min-w-0 wrap-anywhere">{row.name}</span>
                             {row.count !== undefined && <span className="shrink-0 text-xs text-muted">{row.count}개</span>}
                             <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
                         </button>}
-                    <button type="button" className="grid size-11 shrink-0 place-items-center hover:text-accent-ink" disabled={busy} aria-label={row.name + ' 이름 수정'}
+                    <button type="button" className="grid size-10 shrink-0 place-items-center hover:text-primary-ink" disabled={busy} aria-label={row.name + ' 이름 수정'}
                         onClick={() => { resetForm(); setEditing(row.id); setLabel(row.name); setFeedback(''); }}><Pencil className="size-4" aria-hidden="true" /></button>
-                    <button type="button" className="grid size-11 shrink-0 place-items-center text-danger" disabled={busy} aria-label={row.name + ' 삭제'}
+                    <button type="button" className="grid size-10 shrink-0 place-items-center text-danger" disabled={busy} aria-label={row.name + ' 삭제'}
                         onClick={() => void remove(row.id, row.name)}><Trash2 className="size-4" aria-hidden="true" /></button>
                 </li>)}
             </ul>
@@ -109,7 +109,7 @@ export function ManageCatalogRegions({ onClose }: { onClose: () => void }) {
                 </div>
             </form>
             {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-            {feedback && <p role="status" className="text-sm text-accent-ink">{feedback}</p>}
+            {feedback && <p role="status" className="text-sm text-primary-ink">{feedback}</p>}
         </div>
         <ModalFooter><button type="button" className="btn btn-outline" disabled={busy} onClick={close}>닫기</button></ModalFooter>
     </Modal>;

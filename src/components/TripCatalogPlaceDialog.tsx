@@ -9,6 +9,8 @@ import { PlaceIconPicker } from './PlaceIconPicker';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import type { StopIcon } from '../lib/stopIcons';
 import { stopIconName } from './StopIcon';
+import { ExternalLink, SourceLink } from './common';
+import { gmaps } from '../lib/links';
 
 export type TripPlaceSettings = Pick<CatalogPlaceOverrides, 'catalogIcon' | 'catalogIconColor'> & { note: string; mode?: TravelMode; selectedCandidateId?: string };
 
@@ -41,13 +43,18 @@ export function TripCatalogPlaceDialog({ item, place, loading, linked, edit, has
                         : !('title' in item) && <div className="grid gap-2 text-sm text-muted">
                             {item.kind && <p>{item.kind}</p>}{item.hours && <p>{item.hours}</p>}
                             {item.menu && <p>{item.menu}</p>}{item.budget && <p>{item.budget}</p>}{item.parking && <p>{item.parking}</p>}
+                            <div className="mt-1 flex flex-wrap gap-2">
+                                <ExternalLink href={gmaps(item.query, true, 'walking')} className="navlink">도보 길찾기</ExternalLink>
+                                {item.localQuery && <ExternalLink href={gmaps(item.localQuery)} className="navlink">현지어로 검색</ExternalLink>}
+                                <SourceLink url={item.source} label="정보 원문" className="navlink" />
+                            </div>
                         </div>}
                     {scheduleDetails}
                     {item.note && <section className="rounded-lg bg-bg p-3 text-sm">
                         <h3 className="mb-1 font-semibold">여행 메모</h3><p className="whitespace-pre-wrap wrap-anywhere">{item.note}</p>
                     </section>}
                 </div>
-                {onEdit && !loading && <ModalFooter><button type="button" className="btn btn-outline min-h-11" onClick={onEdit}>편집</button></ModalFooter>}
+                {onEdit && !loading && <ModalFooter><button type="button" className="btn btn-outline min-h-10" onClick={onEdit}>편집</button></ModalFooter>}
             </>}
     </Modal>;
 }

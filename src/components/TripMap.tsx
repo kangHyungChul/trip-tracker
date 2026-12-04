@@ -74,14 +74,14 @@ export function TripMap(props: TripMapProps) {
     const { status } = useMaps();
     return (
         // fill: 부모 높이를 꽉 채우고 테두리·둥근 모서리 없이 / 기본: 카드 모양
-        <div className={props.variant === 'fill' ? 'relative h-full bg-paper' : props.variant === 'panel' ? 'relative flex h-full min-h-0 flex-col overflow-hidden bg-paper' : 'overflow-hidden rounded-[14px] border border-line bg-paper shadow-card'}>
+        <div className={props.variant === 'fill' ? 'relative h-full bg-paper' : props.variant === 'panel' ? 'relative flex h-full min-h-0 flex-col overflow-hidden bg-paper' : 'overflow-hidden rounded-xl border border-line bg-paper shadow-pop'}>
             {status === APILoadingStatus.LOADED ? (
                 <GoogleTripMap {...props} />
             ) : (
                 <>
                     {(props.variant ?? 'card') === 'card' && (
                         <div className="px-4 py-[13px] max-phone:p-[11px]">
-                            <strong className="text-[12px] max-phone:text-[11px]">오늘의 이동 포인트</strong>
+                            <strong className="text-xs max-phone:text-xs">오늘의 이동 포인트</strong>
                         </div>
                     )}
                     <MapPlaceholder status={status} onOpenSettings={props.onOpenSettings} fill={props.variant === 'fill' || props.variant === 'panel'} />
@@ -97,8 +97,8 @@ function MapPlaceholder({ status, onOpenSettings, fill }: { status: ReturnType<t
     if (status === 'no-key') {
         body = (
             <>
-                <strong className="text-[14px]">지도를 연결해 주세요</strong>
-                <p className="my-2 text-[12px] text-muted">
+                <strong className="text-sm">지도를 연결해 주세요</strong>
+                <p className="my-2 text-xs text-muted">
                     설정에서 지도 연결을 확인해 주세요. 구글지도 길찾기는 계속 이용할 수 있습니다.
                 </p>
                 <button type="button" className="btn btn-primary" onClick={onOpenSettings}><Settings className="icon" />지도 설정</button>
@@ -107,8 +107,8 @@ function MapPlaceholder({ status, onOpenSettings, fill }: { status: ReturnType<t
     } else if (status === APILoadingStatus.FAILED || status === APILoadingStatus.AUTH_FAILURE) {
         body = (
             <>
-                <strong className="text-[14px] text-danger">지도를 불러오지 못했습니다</strong>
-                <p className="my-2 text-[12px] text-muted">
+                <strong className="text-sm text-danger">지도를 불러오지 못했습니다</strong>
+                <p className="my-2 text-xs text-muted">
                     인터넷 연결을 확인하고 잠시 후 다시 시도해 주세요. 문제가 계속되면 지도 설정을 확인해 주세요.
                 </p>
                 <button type="button" className="btn btn-outline" onClick={onOpenSettings}><Settings className="icon" />지도 설정</button>
@@ -119,7 +119,7 @@ function MapPlaceholder({ status, onOpenSettings, fill }: { status: ReturnType<t
     }
     // fill 모드: 아래쪽은 바텀시트가 가리므로 안내를 위쪽(items-start)에 둡니다.
     const layout = fill ? 'h-full place-items-start pt-10' : `${MAP_HEIGHT} place-items-center`;
-    return <div className={`${layout} grid bg-light p-6 text-center`}><div>{body}</div></div>;
+    return <div className={`${layout} grid bg-sunken p-6 text-center`}><div>{body}</div></div>;
 }
 
 /** Google 지도 본체 (스크립트 로드 완료 후에만 렌더링) */
@@ -268,13 +268,13 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
         <>
             {!fill && !desktop && (
                 <div className="flex items-center justify-between px-4 py-[13px] max-phone:p-[11px]">
-                    <strong className="text-[12px] max-phone:text-[11px]">오늘의 이동 포인트</strong>
+                    <strong className="text-xs max-phone:text-xs">오늘의 이동 포인트</strong>
                 </div>
             )}
             {/* scroll-mt: 좁은 화면에서 위에 고정된 날짜 탭(약 85px)에 지도가 가려지지 않도록 스크롤 위치를 띄웁니다. */}
             <div ref={regionRef} role="region" aria-label="방문 순서와 후보가 표시된 지도" className={fill ? 'relative h-full' : desktop ? 'relative min-h-0 flex-1' : 'relative scroll-mt-[100px]'}>
                 {controls}
-                {searchPins && <p role="status" className="pointer-events-none absolute top-3 left-3 z-[2] rounded-lg border border-line bg-paper px-3 py-2 text-xs font-medium shadow-card">
+                {searchPins && <p role="status" className="pointer-events-none absolute top-3 left-3 z-[2] rounded-lg border border-line bg-paper px-3 py-2 text-xs font-medium shadow-pop">
                     {items.length ? `지도 검색 결과 ${items.length}곳` : '지도에 표시할 검색 결과가 없습니다.'}
                 </p>}
                 <MapFilterDialog open={filtersOpen} onClose={() => setFiltersOpen(false)} categories={categories}
@@ -350,7 +350,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
                         >
                             {infoGroup && infoGroup.length > 1 && <div className="mb-2 grid max-h-36 gap-1 overflow-y-auto border-b border-line pb-2" role="group" aria-label="같은 위치의 일정과 후보">
                                 {infoGroup.map(item => <button key={item.id} type="button" aria-pressed={item.id === infoItem.id}
-                                    onClick={() => openItem(item)} className="rounded-md px-2 py-1 text-left text-xs hover:bg-light aria-pressed:bg-light aria-pressed:font-bold aria-pressed:text-accent-ink">
+                                    onClick={() => openItem(item)} className="rounded-md px-2 py-1 text-left text-xs hover:bg-primary-soft aria-pressed:bg-primary-soft aria-pressed:font-bold aria-pressed:text-primary-ink">
                                     {item.type === 'stop' ? `${item.number}. ${item.stop.title}` : `후보 · ${item.candidate.name}`}
                                 </button>)}
                             </div>}
@@ -364,7 +364,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
                 routeColor={routeColor} setRouteColor={setRouteColor} route={route} />}
             {/* 범례: fill 모드는 바텀시트에 가려지므로 생략 */}
             {!searchPins && !fill && !desktop && (
-                <div className="px-3.5 py-2.5 text-[10px] leading-[1.6] text-muted max-phone:text-[9px]">
+                <div className="px-3.5 py-2.5 text-xs leading-relaxed text-muted max-phone:text-xs">
                     숫자는 방문 순서 · 같은 위치는 하나의 핀 · 핀 안의 아이콘은 장소 종류 · <StopIcon name="restaurant" className="icon" /> 식당 후보 · <StopIcon name="cafe" className="icon" /> 카페 후보 · 실제 경로는 버튼을 눌러 표시합니다.
                     {hiddenCandidates > 0 && ` 위치 없는 후보 ${hiddenCandidates}곳은 지도에 표시되지 않습니다.`}
                 </div>

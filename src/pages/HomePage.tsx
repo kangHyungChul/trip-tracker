@@ -121,18 +121,18 @@ export function HomePage({ onOpenSettings }: HomePageProps) {
     return (
         <>
             <AppHeader>
-                <button type="button" className={headerButton} onClick={() => setStorageOpen(true)}><Cloud className="size-5 shrink-0" />저장·백업</button>
+                <button type="button" className={headerButton + ' max-phone:hidden'} onClick={() => setStorageOpen(true)}><Cloud className="size-4 shrink-0" />저장·백업</button>
+                <button type="button" className={headerIconButton + ' phone:hidden'} onClick={() => setStorageOpen(true)} aria-label="저장·백업"><Cloud className="size-5 shrink-0" /></button>
                 <button type="button" className={headerIconButton} onClick={onOpenSettings} aria-label="설정" title="설정"><Settings className="size-5 shrink-0" /></button>
             </AppHeader>
 
-            <main className="mx-auto max-w-[1240px] px-8 pb-12 max-phone:px-4">
-                <section className="flex flex-wrap items-end justify-between gap-5 pt-12 pb-9 max-phone:pt-8">
+            <main className="px-6 pb-16 max-phone:px-4">
+                <section className="flex flex-wrap items-end justify-between gap-4 pt-10 pb-6 max-phone:pt-6">
                     <div className="min-w-0">
-                        <a href="#/places" className="btn btn-outline mb-4 lg:hidden">장소 탐색</a>
-                        <h1 className="m-0 text-[clamp(28px,3vw,40px)] leading-[1.3] font-semibold tracking-[-1.5px]">나의 여행<span className="ml-3 align-middle text-[16px] font-normal tracking-normal text-muted">{entries.length}</span></h1>
-                        <p className="mt-3 max-w-[36em] text-[14px] text-muted">가보고 싶은 장소를 모으고, 하루의 동선을 계획해 보세요.</p>
+                        <h1 className="m-0 flex items-baseline gap-2 text-3xl font-bold">나의 여행<span className="text-base font-semibold tabular-nums text-faint">{entries.length}</span></h1>
+                        <p className="mt-2 max-w-[36em] text-sm text-muted">가고 싶은 곳을 모으고, 날짜별 동선을 짜 보세요.</p>
                         {/* 클라우드 동기화 상태 한 줄 */}
-                        <p role="status" className="mt-1 text-[11px] text-muted">
+                        <p role="status" className="mt-2 flex items-center gap-1 text-xs text-muted">
                             {!cloud
                                 ? '여행은 이 기기에 저장됩니다.'
                                 : cloudSync.state === 'syncing'
@@ -142,21 +142,23 @@ export function HomePage({ onOpenSettings }: HomePageProps) {
                                     : (
                                         // 정상 연결: 문구 뒤에 초록 체크 SVG 아이콘
                                         <>
-                                            여행이 저장되었습니다 <Check className="icon text-green" />
+                                            <Check className="size-3.5 text-success" />모든 기기에 저장됨
                                         </>
                                     )}
                         </p>
                     </div>
-                    <button type="button" className="btn btn-primary shrink-0" onClick={() => setNewOpen(true)}><Plus className="icon" />여행 만들기</button>
+                    <div className="flex shrink-0 gap-2"><a href="#/places" className="btn btn-outline lg:hidden">장소 탐색</a><button type="button" className="btn btn-primary" onClick={() => setNewOpen(true)}><Plus className="icon" />여행 만들기</button></div>
                 </section>
 
                 {entries.length === 0 ? (
                     cloudSync.state === 'syncing' ? <LoadingSkeleton label="여행 목록 불러오는 중" shape="cards" /> :
-                        <div className="rounded-xl border border-dashed border-line p-10 text-center text-muted">
-                            아직 여행이 없습니다. ‘여행 만들기’로 첫 일정을 계획해 보세요.
+                        <div className="grid justify-items-center gap-3 rounded-xl border border-dashed border-line-strong px-6 py-12 text-center">
+                            <p className="text-base font-semibold">아직 만든 여행이 없습니다</p>
+                            <p className="text-sm text-muted">여행 이름과 지역을 정하면 날짜별로 장소를 채울 수 있습니다.</p>
+                            <button type="button" className="btn btn-primary mt-1" onClick={() => setNewOpen(true)}><Plus className="icon" />첫 여행 만들기</button>
                         </div>
                 ) : (
-                    <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-5 p-0 max-phone:grid-cols-1">
+                    <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4 p-0 max-phone:grid-cols-1">
                         {entries.map(entry => (
                             <li key={entry.id}>
                                 <TripCard entry={entry} onDelete={remove} />
@@ -167,9 +169,7 @@ export function HomePage({ onOpenSettings }: HomePageProps) {
 
             </main>
 
-            <footer className="mx-[5%] mt-4 mb-5 border-t border-line pt-5 text-[10px] text-muted print:hidden">
-                TRIP TRACKER
-            </footer>
+            
 
             <NewTripDialog open={newOpen} onClose={() => setNewOpen(false)} onCreate={create} />
             <HomeStorageDialog open={storageOpen} onClose={() => setStorageOpen(false)} onChanged={refresh} />
@@ -182,8 +182,8 @@ function TripCard({ entry, onDelete }: { entry: StoredTrip; onDelete: (id: strin
     // 저장값을 읽지 못한 여행: 원문 내려받기·삭제만 제공
     if (entry.status !== 'ok') {
         return (
-            <article className="h-full rounded-[14px] border border-[#e8d1c4] bg-[#f7ede5] p-5 text-[12px] text-[#935e43]">
-                <strong className="block text-[15px]">읽을 수 없는 여행</strong>
+            <article className="h-full rounded-xl border border-warning-line bg-warning-soft p-5 text-xs text-warning">
+                <strong className="block text-base">읽을 수 없는 여행</strong>
                 <p className="my-2">여행 내용을 불러오지 못했습니다.</p>
                 <p className="my-2">원본 파일을 내려받아 보관한 뒤 다시 불러와 주세요.</p>
                 <div className="flex gap-2">
@@ -204,27 +204,27 @@ function TripCard({ entry, onDelete }: { entry: StoredTrip; onDelete: (id: strin
     return (
         <article className="journey-card group relative h-full transition-colors">
             {/* 카드 전체를 여행 화면 링크로 (삭제 버튼은 링크 위에 따로 배치) */}
-            <a href={`#/trip/${trip.id}`} className="flex h-full min-w-0 flex-col px-6 pt-6 pb-4 no-underline">
-                <p className="mb-3 pr-6 text-[12px] text-muted">{range || '날짜 미정'}{!isTripOwner(trip.id) && <span className="ml-2 inline-block rounded-full bg-light px-2 py-0.5 font-medium text-accent-ink">공유받은 여행</span>}</p>
+            <a href={`#/trip/${trip.id}`} className="flex h-full min-w-0 flex-col p-5 no-underline">
+                <p className="mb-2 flex flex-wrap items-center gap-2 pr-10 text-sm font-medium text-muted"><span className="tabular-nums">{range || '날짜 미정'}</span>{!isTripOwner(trip.id) && <span className="rounded bg-primary-soft px-1.5 text-xs font-semibold text-primary-ink">공유받음</span>}</p>
                 {accessBlocked && <p className="mb-1 text-xs font-semibold text-danger">기기에 보관된 미동기화 여행</p>}
-                <h2 className="m-0 pr-9 text-[23px] leading-[1.4] font-semibold tracking-[-0.7px] wrap-anywhere">{trip.title}</h2>
-                {trip.companion && <p className="mt-1 text-[12px] text-muted">{trip.companion}</p>}
-                {trip.tagline && <p className="mt-3 mb-0 line-clamp-2 text-[13px] text-muted">{trip.tagline}</p>}
-                <div className="mt-auto pt-6">
-                    <div className="flex flex-wrap gap-x-4 gap-y-2 border-t border-line pt-4 text-[12px] text-muted">
-                        <span className="flex items-center gap-1.5"><CalendarDays className="size-3.5" />{trip.days.length}일</span>
-                        <span className="flex items-center gap-1.5"><MapPin className="size-3.5" />일정 {counts.stops}</span>
-                        <span className="flex items-center gap-1.5"><Bookmark className="size-3.5" />후보 {counts.candidates}</span>
+                <h2 className="m-0 pr-8 text-xl leading-snug font-bold wrap-anywhere">{trip.title}</h2>
+                {trip.companion && <p className="mt-1 text-sm text-muted">{trip.companion}</p>}
+                {trip.tagline && <p className="mt-3 mb-0 line-clamp-2 text-sm text-muted">{trip.tagline}</p>}
+                <div className="mt-auto pt-5">
+                    <div className="flex flex-wrap gap-x-4 gap-y-2 border-t border-line pt-3 text-sm text-muted">
+                        <span className="flex items-center gap-1.5"><CalendarDays className="size-4 text-faint" />{trip.days.length}일</span>
+                        <span className="flex items-center gap-1.5"><MapPin className="size-4 text-faint" />일정 {counts.stops}</span>
+                        <span className="flex items-center gap-1.5"><Bookmark className="size-4 text-faint" />후보 {counts.candidates}</span>
+                        {trip.updatedAt && <span className="ml-auto text-xs text-faint">{new Date(trip.updatedAt).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' })} 수정</span>}
                     </div>
-                    {trip.updatedAt && <small className="mt-3 block text-[11px] text-muted">{new Date(trip.updatedAt).toLocaleDateString('ko-KR')} 수정</small>}
                 </div>
             </a>
-            {accessBlocked && <div className="px-6 pb-4"><button type="button" className="btn btn-outline min-h-11" onClick={() => exportTrip(trip)}>미동기화 여행 백업</button></div>}
+            {accessBlocked && <div className="px-5 pb-5"><button type="button" className="btn btn-outline btn-sm" onClick={() => exportTrip(trip)}>미동기화 여행 백업</button></div>}
             {(isTripOwner(trip.id) || accessBlocked) && <Dropdown label={trip.title + ' 더보기'} className="absolute top-3 right-3 z-20"
-                triggerClassName="grid size-11 place-items-center rounded-lg text-muted hover:bg-bg"
-                panelClassName="w-40 rounded-lg border border-line bg-paper p-1 shadow-card"
+                triggerClassName="icon-btn"
+                panelClassName="mt-1 w-44 rounded-xl border border-line bg-paper p-1.5 shadow-pop"
                 trigger={<Ellipsis className="size-5" aria-hidden="true" />}>
-                {close => <button type="button" className="btn btn-text min-h-11 w-full justify-start text-danger" onClick={() => {
+                {close => <button type="button" className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium text-danger hover:bg-danger-soft" onClick={() => {
                     close();
                     void onDelete(trip.id, trip.title);
                 }}><Trash2 className="size-4" aria-hidden="true" />{accessBlocked ? '기기 사본 삭제' : '휴지통으로'}</button>}

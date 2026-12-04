@@ -201,7 +201,7 @@ export function CatalogAdmin() {
             <div role="group" aria-label="공개 상태 필터" className="mb-3 grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">
                 {(['all', 'draft', 'published', 'pending'] as const).map(value => (
                     <button key={value} type="button" aria-pressed={publication === value} disabled={loading}
-                        className={`flex min-w-0 items-center justify-between gap-2 rounded-xl border px-2.5 py-2.5 text-left hover:bg-bg sm:px-4 ${publication === value ? 'border-green bg-light' : 'border-line bg-paper'}`}
+                        className={`flex min-w-0 items-center justify-between gap-2 rounded-xl border px-2.5 py-2.5 text-left hover:bg-bg sm:px-4 ${publication === value ? 'border-primary bg-primary-soft' : 'border-line bg-paper'}`}
                         onClick={() => setPublication(value)}>
                         <span className="min-w-0 text-xs font-semibold wrap-anywhere sm:text-sm">{value === 'all' ? '전체 장소' : publicationLabels[value]}</span>
                         <span className="shrink-0 text-base font-semibold tabular-nums sm:text-lg">{loading ? '–' : counts[value]}</span>
@@ -217,14 +217,14 @@ export function CatalogAdmin() {
                     <header className="grid shrink-0 gap-3 border-b border-line p-3 sm:p-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <h2 className="font-semibold">장소 목록 <span className="text-sm font-normal text-muted">{loading ? '' : visibleDrafts.length}</span></h2>
-                            <button type="button" className="btn btn-primary min-h-11 shrink-0 px-3" disabled={busy || loading} onClick={() => openEditor('')}>
+                            <button type="button" className="btn btn-primary min-h-10 shrink-0 px-3" disabled={busy || loading} onClick={() => openEditor('')}>
                                 <Plus className="size-4" aria-hidden="true" />새 장소
                             </button>
                         </div>
                         <div className="flex flex-wrap gap-2">
-                            <button type="button" className="btn btn-text min-h-11" onClick={() => setManageRegions(true)}>지역 관리</button>
-                            <label className="relative inline-flex rounded-lg focus-within:ring-2 focus-within:ring-green">
-                                <span className="btn btn-text min-h-11 pointer-events-none">JSON 가져오기</span>
+                            <button type="button" className="btn btn-text min-h-10" onClick={() => setManageRegions(true)}>지역 관리</button>
+                            <label className="relative inline-flex rounded-lg focus-within:ring-2 focus-within:ring-primary">
+                                <span className="btn btn-text min-h-10 pointer-events-none">JSON 가져오기</span>
                                 <input className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed" aria-label="여행 JSON에서 장소 가져오기"
                                     type="file" accept=".json,application/json" disabled={busy || loading}
                                     onChange={event => {
@@ -289,7 +289,7 @@ export function CatalogAdmin() {
                         <h3 className="font-semibold">{preview.name} · 공개 미리보기</h3>
                         <CatalogPlaceDetail place={preview} />
                     </section>}
-                    <footer className="sticky bottom-0 z-10 flex flex-wrap justify-end gap-2 rounded-b-xl border-t border-line bg-paper p-3 sm:p-4 [&>button]:min-h-11">
+                    <footer className="sticky bottom-0 z-10 flex flex-wrap justify-end gap-2 rounded-b-xl border-t border-line bg-paper p-3 sm:p-4 [&>button]:min-h-10">
                         {feedback && <div className="w-full">{feedback}</div>}
                         {preview ? <button type="button" className="btn btn-outline" onClick={() => setPreview(undefined)}>편집으로 돌아가기</button> : <>
                         <button className="btn btn-outline" value="draft" disabled={busy}>초안 저장</button>

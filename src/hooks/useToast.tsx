@@ -33,7 +33,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 // role="status": 화면 낭독기가 메시지를 읽어 주도록 합니다.
                 <div
                     role="status"
-                    className="fixed bottom-[25px] left-1/2 z-[10000] max-w-[90vw] -translate-x-1/2 rounded-[10px] bg-ink px-5 py-3 text-[12px] text-white shadow-card"
+                    className="fixed bottom-[25px] left-1/2 z-[10000] max-w-[90vw] -translate-x-1/2 rounded-lg bg-ink px-5 py-3 text-xs text-white shadow-pop"
                 >
                     {message}
                 </div>

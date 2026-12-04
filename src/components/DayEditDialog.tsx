@@ -61,7 +61,7 @@ function DayForm({ day, defaultDate, onClose, onSave, onDelete }: DayEditDialogP
     return (
         <form onSubmit={submit}>
             <ModalHead id="day-heading" title={day ? '날짜 편집' : '새 날짜 추가'} onClose={onClose} />
-            <div className="px-[25px] py-[22px] max-phone:p-[18px]">
+            <div className="px-6 py-5 max-phone:p-4">
                 <Row2>
                     <Field label={`날짜${weekday ? ` · ${weekday}요일` : ' (비우면 미정)'}`}>
                         <DateInput value={draft.date} onChange={value => set('date', value)} placeholder="날짜 미정" />
@@ -79,8 +79,8 @@ function DayForm({ day, defaultDate, onClose, onSave, onDelete }: DayEditDialogP
                 </Field>
                 <Field label="비용 합계 추가 안내 (선택)"><input maxLength={1000} {...text('costNote')} /></Field>
                 {/* 체크박스는 value 가 아니라 checked 로 상태를 다룹니다. */}
-                <label className="mb-3.5 flex items-center gap-2 text-[12px]">
-                    <input type="checkbox" className="h-4 w-4 p-0 accent-green" checked={draft.tight} onChange={event => set('tight', event.target.checked)} />
+                <label className="mb-3.5 flex items-center gap-2 text-xs">
+                    <input type="checkbox" className="h-4 w-4 p-0 accent-primary" checked={draft.tight} onChange={event => set('tight', event.target.checked)} />
                     빠듯한 날로 강조 표시
                 </label>
             </div>

@@ -123,7 +123,7 @@ function EditForm({ stop, bias, currency, candidates, hasPrevious, onClose, onSa
     return (
         <form onSubmit={submit}>
             <ModalHead id="edit-heading" title={stop ? '일정 편집' : '일정 추가'} onClose={onClose} />
-            <div className="px-[25px] py-[22px] max-phone:p-[18px]">
+            <div className="px-6 py-5 max-phone:p-4">
                 <PlaceLocator
                     lat={toCoord(draft.lat)}
                     lng={toCoord(draft.lng)}
@@ -164,7 +164,7 @@ function EditForm({ stop, bias, currency, candidates, hasPrevious, onClose, onSa
                         <Field label="구글지도 검색어 (우선 검색어)"><input {...text('query')} /></Field>
                         <Field label="현지어 검색어 (우선 검색 결과가 없을 때)"><input value={draft.localQuery ?? ''} onChange={event => set('localQuery', event.target.value)} /></Field>
                         <fieldset className="mb-4 rounded-lg border border-line p-3">
-                            <legend className="px-1 text-[12px] font-bold">실제 도착 지점</legend>
+                            <legend className="px-1 text-xs font-bold">실제 도착 지점</legend>
                             <Field label="경로·길찾기 목적지">
                                 <select value={arrivalType} onChange={event => setArrivalType(event.target.value as typeof arrivalType)}>
                                     <option value="">장소 원래 위치</option><option value="parking">주차장</option><option value="entrance">출입구</option>
@@ -173,11 +173,11 @@ function EditForm({ stop, bias, currency, candidates, hasPrevious, onClose, onSa
                             {arrivalType && <>
                                 <PlaceLocator key={arrivalType} lat={toCoord(arrivalLat)} lng={toCoord(arrivalLng)} bias={latLngBias(draft)} label={`${arrivalType === 'parking' ? '주차장' : '출입구'} URL 또는 이름`} onFound={place => { setArrivalLat(String(place.lat)); setArrivalLng(String(place.lng)); setArrivalName(place.name || place.address); }} />
                                 <Field label="도착 지점 이름 (선택)"><input value={arrivalName} onChange={event => setArrivalName(event.target.value)} /></Field>
-                                <details className="text-[12px]"><summary className="mb-2 cursor-pointer text-muted">도착 좌표 직접 입력</summary>
+                                <details className="text-xs"><summary className="mb-2 cursor-pointer text-muted">도착 좌표 직접 입력</summary>
                                     <Row2><Field label="도착 위도"><input type="number" step="any" min="-90" max="90" value={arrivalLat} onChange={event => setArrivalLat(event.target.value)} /></Field><Field label="도착 경도"><input type="number" step="any" min="-180" max="180" value={arrivalLng} onChange={event => setArrivalLng(event.target.value)} /></Field></Row2>
                                 </details>
                             </>}
-                            <p className="mt-1 text-[11px] text-muted">지도 핀과 이동 경로·길찾기는 선택한 도착 지점을 사용합니다. 장소의 원래 위치는 유지됩니다.</p>
+                            <p className="mt-1 text-xs text-muted">지도 핀과 이동 경로·길찾기는 선택한 도착 지점을 사용합니다. 장소의 원래 위치는 유지됩니다.</p>
                         </fieldset>
                         <PlaceIconPicker value={stopIconName(draft)} onChange={value => set('icon', value)} color={draft.iconColor} onColorChange={value => set('iconColor', value)} hint="아이콘과 방문 순서가 지도에 함께 표시됩니다." />
 
@@ -234,7 +234,7 @@ function EditForm({ stop, bias, currency, candidates, hasPrevious, onClose, onSa
 
                         <Field label="공식·참고 URL"><input type="url" {...text('source')} /></Field>
                         {/* 위치 가져오기로 해결되지 않는 경우를 위한 직접 입력 (평소에는 접어 둠) */}
-                        <details className="mt-1 text-[12px]">
+                        <details className="mt-1 text-xs">
                             <summary className="mb-3 cursor-pointer text-muted">좌표 직접 수정</summary>
                             <Row2>
                                 <Field label="위도"><input {...number('lat')} /></Field>
@@ -245,7 +245,7 @@ function EditForm({ stop, bias, currency, candidates, hasPrevious, onClose, onSa
                 </details>
             </div>
             <ModalFooter>
-                {error && <p className="m-0 mr-auto self-center text-[11px] text-danger">{error}</p>}
+                {error && <p className="m-0 mr-auto self-center text-xs text-danger">{error}</p>}
                 <button type="button" className="btn btn-outline" onClick={onClose}>취소</button>
                 <button type="submit" className="btn btn-primary">{stop ? '변경 내용 저장' : '일정 추가'}</button>
             </ModalFooter>

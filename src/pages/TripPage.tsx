@@ -45,7 +45,7 @@ import type { Day, Candidate, Stop, Trip } from '../types';
 /** 휴대폰 바텀시트에서 카드로 스크롤할 때, 위에 고정된 ‘일정/후보’ 탭 줄에 가리지 않도록 띄울 높이(px) */
 const SHEET_STICKY_OFFSET = 60;
 /** 휴대폰 화면의 동그란 아이콘 버튼 공통 스타일 (상단바·시트 머리) */
-const PHONE_ICON_BUTTON = 'grid size-11 shrink-0 place-items-center rounded-full p-0 text-sm leading-none';
+const PHONE_ICON_BUTTON = 'icon-btn text-ink';
 
 interface TripPageProps {
     initialTrip: Trip;
@@ -348,45 +348,51 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     const openSharing = () => setSharingOpen(true);
     const header = (
         <AppHeader>
-            {!editable ? <span className="rounded-full bg-light px-2 py-1 text-xs text-accent-ink">보기 전용</span> : syncState === 'conflict' ? (
+            {!editable ? <span className="rounded-md bg-sunken px-2 py-1 text-xs font-semibold text-muted">보기 전용</span> : syncState === 'conflict' ? (
                 // 충돌을 '나중에'로 미뤘다면 여기를 눌러 선택창을 다시 엽니다.
-                <button type="button" role="status" className="text-[11px] font-semibold text-danger underline max-tab:text-[10px]" onClick={() => requestConflictPrompt(trip.id)}>
+                <button type="button" role="status" className="text-xs font-semibold text-danger underline max-tab:text-xs" onClick={() => requestConflictPrompt(trip.id)}>
                     {saveStatus}
                 </button>
             ) : (
                 // 실패 사유는 마우스를 올리면 보이게 합니다. (휴대폰에서는 공간이 좁아 숨김)
-                <span role="status" title={syncMessage || undefined} className={`text-[11px] max-tab:text-[10px] max-phone:hidden ${syncState === 'error' ? 'text-danger' : 'text-muted'}`}>
+                <span role="status" title={syncMessage || undefined} className={`text-xs max-tab:text-xs max-phone:hidden ${syncState === 'error' ? 'text-danger' : 'text-muted'}`}>
                     {saveStatus}
                     {/* 클라우드 저장 완료면 초록 체크 SVG 아이콘 */}
-                    {syncState === 'saved' && <Check className="icon ml-0.5 text-green" />}
+                    {syncState === 'saved' && <Check className="icon ml-0.5 text-success" />}
                 </span>
             )}
-            {owner && <button type="button" className={headerButton} onClick={openSharing}><Users className="size-5 shrink-0" />여행 공유</button>}
-            {editable && <button type="button" className={headerButton} onClick={() => setDialog({ type: 'correction' })}><MapPin className="size-5 shrink-0" />좌표 보정</button>}
-            <button type="button" className={headerButton} onClick={() => editable ? setDialog({ type: 'storage' }) : exportTrip(getTrip())}><Cloud className="size-5 shrink-0" />{editable ? '저장·백업' : '백업'}</button>
-            <button type="button" className={headerIconButton} onClick={onOpenSettings} aria-label="설정" title="설정"><Settings className="size-5 shrink-0" /></button>
+            {owner && <button type="button" className={headerButton} onClick={openSharing}><Users className="size-4 shrink-0" />여행 공유</button>}
+            <Dropdown label="여행 도구" className="relative z-30 shrink-0" triggerClassName={headerIconButton}
+                panelClassName="mt-2 grid w-52 rounded-xl border border-line bg-paper p-1.5 shadow-pop" trigger={<Ellipsis className="size-5" />}>
+                {close => ([
+                    ...(editable ? [['전체 동선 좌표 보정', MapPin, () => setDialog({ type: 'correction' })] as const] : []),
+                    [editable ? '저장·백업' : '백업 내려받기', Cloud, () => editable ? setDialog({ type: 'storage' }) : exportTrip(getTrip())] as const,
+                    ['설정', Settings, onOpenSettings] as const,
+                ]).map(([label, Icon, action]) => <button key={label} type="button" className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium hover:bg-sunken"
+                    onClick={() => { close(); action(); }}><Icon className="size-4 text-muted" />{label}</button>)}
+            </Dropdown>
         </AppHeader>
     );
 
     /** 여행 소개: 여행 목록 링크, 제목, 여행 정보 편집 (휴대폰에서는 바텀시트 맨 아래) */
     const introSection = (
-        <section className="flex items-center justify-between gap-5 pt-10 pb-9 max-tab:py-[26px] print:py-[15px]">
+        <section className="flex items-end justify-between gap-6 pt-8 pb-6 max-tab:py-6 print:py-4">
             <div className="min-w-0">
-                <a href="#/" className="mb-3 inline-block text-[11px] text-muted no-underline print:hidden"><ArrowLeft className="icon mr-0.5" />여행 목록</a>
+                <a href="#/" className="btn btn-ghost btn-sm mb-2 -ml-3 text-muted print:hidden"><ArrowLeft className="size-4" />여행 목록</a>
 
-                <p className="eyebrow max-phone:text-[9px]">{[dateRange || '날짜 미정', trip.companion].filter(Boolean).join(' · ')}</p>
-                <h1 className="m-0 text-[clamp(25px,3vw,38px)] leading-[1.3] font-[550] tracking-[-1.8px] max-phone:text-[27px]">
+                <p className="eyebrow flex flex-wrap gap-x-3"><span className="tabular-nums">{dateRange || '날짜 미정'}</span>{trip.companion && <span>{trip.companion}</span>}</p>
+                <h1 className="m-0 text-3xl font-bold">
                     {trip.title}
-                    {editable && <button type="button" className="btn btn-text ml-3 align-middle text-[11px] font-semibold print:hidden" onClick={() => setDialog({ type: 'info' })}>
+                    {editable && <button type="button" className="btn btn-outline btn-sm ml-3 align-middle print:hidden" onClick={() => setDialog({ type: 'info' })}>
                         여행 정보 편집
                     </button>}
                 </h1>
-                {trip.tagline && <p className="mt-[13px] text-[13px] text-muted max-tab:text-[12px]">{trip.tagline}</p>}
+                {trip.tagline && <p className="mt-2 text-sm text-muted">{trip.tagline}</p>}
             </div>
-            <div className="flex shrink-0 flex-col gap-[3px] border-l border-line pl-7 max-tab:hidden">
-                <span className="text-[12px] text-muted">{trip.days.length}일 여행</span>
-                {trip.highlight && <strong className="text-[15px]">{trip.highlight}</strong>}
-                {trip.highlightSub && <small className="text-[11px] text-muted">{trip.highlightSub}</small>}
+            <div className="flex shrink-0 flex-col gap-1 border-l border-line pl-6 max-tab:hidden">
+                <span className="text-xs text-muted">{trip.days.length}일 여행</span>
+                {trip.highlight && <strong className="text-base">{trip.highlight}</strong>}
+                {trip.highlightSub && <small className="text-xs text-muted">{trip.highlightSub}</small>}
             </div>
         </section>
     );
@@ -403,9 +409,9 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
         <div className="my-10 rounded-xl border border-dashed border-line p-10 text-center">
             <p className="mb-4 text-muted">날짜를 정하기 전에도 장소 후보를 모아둘 수 있습니다.</p>
             {editable && <><button type="button" className="btn btn-primary" onClick={() => setDialog({ type: 'editDay', id: null })}><Plus className="icon" />첫 날짜 추가</button>
-            <button type="button" className="btn btn-outline ml-2" onClick={() => setDialog({ type: 'addCandidate' })}><Plus className="icon" />후보 추가</button></>}
+            <button type="button" className="btn btn-outline ml-2" onClick={() => setDialog({ type: 'pickCandidate' })}><Plus className="icon" />후보 추가</button></>}
             <div className="mt-5 text-left">
-                <PlaceCategoryChips ariaLabel="후보 카테고리" value={categories.candidates}
+                <PlaceCategoryChips scroll className="mb-3" ariaLabel="후보 카테고리" value={categories.candidates}
                     onChange={value => setCategories(current => ({ ...current, candidates: value }))} />
                 {candidateList}
             </div>
@@ -419,7 +425,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     };
     const heading = (layout: 'desktop' | 'phone' | 'regular') => day && <PlannerHeading day={day} candidates={view === 'candidates'} tripTitle={trip.title} layout={layout}
         onEditDay={editable ? () => setDialog({ type: 'editDay', id: day.id }) : undefined}
-        onAdd={editable ? () => view === 'candidates' ? setDialog({ type: 'addCandidate' }) : setDialog({ type: 'addStop' }) : undefined} />;
+        onAdd={editable ? () => view === 'candidates' ? setDialog({ type: 'pickCandidate' }) : setDialog({ type: 'pickStop' }) : undefined} />;
 
     /** 지도 (휴대폰: 영역을 꽉 채우는 fill 모드 + 바텀시트 높이만큼 아래 여백) */
     const tripMap = day && (
@@ -470,8 +476,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
         closeDialog('correction');
         toast(`${result.applied}개 좌표를 저장했습니다.${result.applied < changes.length ? ' 조회 후 수정된 위치는 다시 조회해 주세요.' : ''}`);
     };
-    const dialogs = <>{sharingOpen && owner && <TripCollaboratorsDialog id={trip.id} onClose={() => setSharingOpen(false)} />}<TripDialogs onPickRegistered={() => setDialog({ type: 'pickStop' })} onBackToAddMode={() => setDialog({ type: 'addStop' })} onPickCandidate={id => setDialog({ type: 'scheduleCandidate', id })} onAddRegistered={addRegisteredStop} onAddRegisteredCandidate={addRegisteredCandidate}
-        openCandidatePicker={() => setDialog({ type: 'pickCandidate' })} openCandidateMode={() => setDialog({ type: 'addCandidate' })} openNewCandidate={() => setDialog({ type: 'editCandidate', id: null })} dialog={editable || dialog?.type === 'detail' || dialog?.type === 'candidateDetail' ? dialog : null} closeDialog={closeDialog} trip={trip} day={day}
+    const dialogs = <>{sharingOpen && owner && <TripCollaboratorsDialog id={trip.id} onClose={() => setSharingOpen(false)} />}<TripDialogs onPickCandidate={id => setDialog({ type: 'scheduleCandidate', id })} onAddRegistered={addRegisteredStop} onAddRegisteredCandidate={addRegisteredCandidate} openNewCandidate={() => setDialog({ type: 'editCandidate', id: null })} dialog={editable || dialog?.type === 'detail' || dialog?.type === 'candidateDetail' ? dialog : null} closeDialog={closeDialog} trip={trip} day={day}
         visibleStops={visibleStops} catalog={catalog} catalogLoading={catalogLoading} editable={editable}
         openCandidateEdit={id => setDialog({ type: 'editCandidate', id })}
         onApplyCoordinates={onApplyCoordinates} addCandidateToSchedule={addCandidateToSchedule}
@@ -493,24 +498,24 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
                 <a href="#/" aria-label="여행 목록으로" className={`${PHONE_ICON_BUTTON} text-ink no-underline`}><ArrowLeft className="size-5" /></a>
                 {/* min-w-0 + truncate: 남는 폭만큼만 차지하고 넘치면 … 으로 줄입니다. */}
                 <strong title={trip.title} className="line-clamp-2 min-w-0 flex-1 wrap-anywhere text-sm leading-tight font-semibold tracking-tight">{trip.title}</strong>
-                {!editable && <span className="shrink-0 rounded-full bg-light px-2 py-1 text-xs text-accent-ink">보기 전용</span>}
+                {!editable && <span className="shrink-0 rounded-md bg-sunken px-2 py-1 text-xs font-semibold text-muted">보기 전용</span>}
                 {editable && syncState === 'conflict' && (
                     // 충돌을 '나중에'로 미뤘을 때만 보이는 알림 (눌러서 선택창 다시 열기)
-                    <button type="button" className="shrink-0 rounded-full px-2.5 py-1.5 text-[11px] font-semibold text-danger underline" onClick={() => requestConflictPrompt(trip.id)}>
+                    <button type="button" className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-semibold text-danger underline" onClick={() => requestConflictPrompt(trip.id)}>
                         <TriangleAlert className="icon mr-0.5" />충돌
                     </button>
                 )}
                 <Dropdown label="여행 도구 및 회원 메뉴" className="relative z-30 shrink-0" triggerClassName={PHONE_ICON_BUTTON}
-                    panelClassName="grid min-w-44 rounded-lg border border-line bg-paper p-1 shadow-card" trigger={<Ellipsis className="size-5" />}>
+                    panelClassName="mt-1 grid min-w-52 rounded-xl border border-line bg-paper p-1.5 shadow-pop" trigger={<Ellipsis className="size-5" />}>
                     {close => <>
-                        {owner && <button type="button" className="flex min-h-11 items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-bg"
+                        {owner && <button type="button" className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium hover:bg-sunken"
                             onClick={() => { close(); openSharing(); }}><Users className="size-4" />여행 공유</button>}
                         {([
                             ...(editable ? [['전체 동선 좌표 보정', MapPin, () => setDialog({ type: 'correction' })] as const] : []),
                             [editable ? '저장·백업' : '백업', Cloud, () => editable ? setDialog({ type: 'storage' }) : exportTrip(getTrip())],
                             ['설정', Settings, onOpenSettings],
                         ] as const).map(([label, Icon, action]) => <button key={label} type="button"
-                            className="flex min-h-11 items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-bg"
+                            className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium hover:bg-sunken"
                             onClick={() => { close(); action(); }}><Icon className="size-4" />{label}</button>)}
                         <div className="mt-1 border-t border-line pt-1"><MemberNavigationLinks onNavigate={close} /></div>
                     </>}

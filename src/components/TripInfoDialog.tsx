@@ -69,7 +69,7 @@ function InfoForm({ info, onClose, onSave }: TripInfoDialogProps) {
     return (
         <form onSubmit={submit}>
             <ModalHead id="trip-info-heading" title="여행 정보" onClose={onClose} />
-            <div className="px-[25px] py-[22px] max-phone:p-[18px]">
+            <div className="px-6 py-5 max-phone:p-4">
                 <label className="field">
                     여행 제목
                     <input required maxLength={100} {...bind('title')} />
@@ -139,13 +139,13 @@ function InfoForm({ info, onClose, onSave }: TripInfoDialogProps) {
                                 }}
                             />
                             {/* 올바른 코드를 입력하면 통화 이름·기호를 미리 보여줍니다. */}
-                            <small className={`mt-1 block text-[11px] ${currency && !currencyValid ? 'text-danger' : 'text-muted'}`}>
+                            <small className={`mt-1 block text-xs ${currency && !currencyValid ? 'text-danger' : 'text-muted'}`}>
                                 {currencyValid ? `${currencyName(currency)} (${currencySymbol(currency)})` : currency.length === 3 ? '알 수 없는 통화 코드입니다.' : 'ISO 4217 통화 코드'}
                             </small>
                         </label>
                     )}
                 </div>
-                <p className="-mt-1 mb-3 text-[11px] text-muted">통화를 바꿔도 입력해 둔 금액 숫자는 그대로이며 환율 환산은 하지 않습니다.</p>
+                <p className="-mt-1 mb-3 text-xs text-muted">통화를 바꿔도 입력해 둔 금액 숫자는 그대로이며 환율 환산은 하지 않습니다.</p>
                 <label className="field">
                     여행지 시간대
                     <input maxLength={100} placeholder="Asia/Tokyo (비우면 기기 시간대)" value={draft.timeZone ?? ''} onChange={event => setDraft(previous => ({ ...previous, timeZone: event.target.value }))} />
@@ -156,7 +156,7 @@ function InfoForm({ info, onClose, onSave }: TripInfoDialogProps) {
                 </label>
             </div>
             <ModalFooter>
-                {error && <span className="mr-auto self-center text-[12px] text-danger">{error}</span>}
+                {error && <span className="mr-auto self-center text-xs text-danger">{error}</span>}
                 <button type="button" className="btn btn-outline" onClick={onClose}>취소</button>
                 <button className="btn btn-primary" type="submit">저장</button>
             </ModalFooter>

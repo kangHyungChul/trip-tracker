@@ -74,16 +74,16 @@ export function PlaceLocator({ lat, lng, onFound, bias, query, localQuery, label
                     </button>
                 </div>
             </div>
-            <p className="m-0 text-[11px] text-muted">
+            <p className="m-0 text-xs text-muted">
                 구글지도 앱·웹에서 장소를 연 뒤 <b>공유 → 링크 복사</b> 또는 주소창 URL을 붙여넣으세요.
             </p>
-            {message && <p className={`mt-1.5 mb-0 text-[11px] ${message.ok ? 'text-green' : 'text-danger'}`}>{message.text}</p>}
-            <p className="mt-1.5 mb-0 text-[11px]">
+            {message && <p className={`mt-1.5 mb-0 text-xs ${message.ok ? 'text-primary-ink' : 'text-danger'}`}>{message.text}</p>}
+            <p className="mt-1.5 mb-0 text-xs">
                 {hasCoords ? (
                     <>
-                        <MapPin className="icon mr-1 text-green" />현재 위치 {lat.toFixed(5)}, {lng.toFixed(5)} ·{' '}
+                        <MapPin className="icon mr-1 text-primary-ink" />현재 위치 {lat.toFixed(5)}, {lng.toFixed(5)} ·{' '}
                         {/* 좌표를 구글지도에서 열어 맞는 위치인지 확인할 수 있게 합니다. (↗ 아이콘은 ExternalLink 가 붙임) */}
-                        <ExternalLink href={gmaps(`${lat},${lng}`)} className="text-green">
+                        <ExternalLink href={gmaps(`${lat},${lng}`)} className="text-primary-ink">
                             지도에서 확인
                         </ExternalLink>
                     </>

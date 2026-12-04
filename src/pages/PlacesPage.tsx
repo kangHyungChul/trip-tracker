@@ -164,23 +164,23 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
 
     return (
         <>
-            <AppHeader>{initialTripId && <a href={`#/trip/${initialTripId}`} className="btn btn-soft">일정으로</a>}</AppHeader>
+            <AppHeader>{initialTripId && <a href={`#/trip/${initialTripId}`} className="btn btn-outline">일정으로</a>}</AppHeader>
             <main className="mx-auto max-w-[1520px] px-4 py-5 sm:px-6 lg:px-8">
-                <h1 className="mb-3 text-xl font-semibold tracking-tight sm:text-2xl">장소 탐색</h1>
+                <h1 className="mb-4 text-2xl font-bold">장소 탐색</h1>
                 {!memberAuthConfigured && <p role="alert">장소 데이터 연결 설정이 필요합니다.</p>}
-                <div className="mb-3 grid min-w-0 gap-2 rounded-xl border border-line bg-paper p-3 sm:p-4">
+                <div className="mb-4 grid min-w-0 gap-3">
                     <form id="place-search" onSubmit={search} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
                         <label className="relative min-w-0">
-                            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+                            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint" aria-hidden="true" />
                             <input className={field + ' pl-9'} aria-label="장소 검색" placeholder={initialTripId ? '등록된 장소 이름 검색' : '장소 이름·현지어·주소'} value={keyword} onChange={event => setKeyword(event.target.value)} />
                         </label>
 
-                        <button className="btn btn-primary min-h-11 shrink-0" disabled={!memberAuthConfigured || loading}>검색</button>
+                        <button className="btn btn-primary shrink-0" disabled={!memberAuthConfigured || loading}>검색</button>
                     </form>
-                    <PlaceCategoryChips value={category} onChange={selectCategory} disabled={!memberAuthConfigured || !initialized} scroll />
+                    <PlaceCategoryChips value={category} onChange={selectCategory} disabled={!memberAuthConfigured || !initialized} scroll className="-mx-4 px-4 sm:mx-0 sm:px-0" />
                     <div className="flex min-w-0 flex-wrap items-start gap-2">
                         <details className="group min-w-0 max-w-full open:basis-full">
-                            <summary className="btn btn-outline min-h-11 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                            <summary className="btn btn-outline btn-sm cursor-pointer list-none [&::-webkit-details-marker]:hidden">
                                 <span className="truncate">{regionLabel}</span><ChevronDown className="size-4 shrink-0" aria-hidden="true" />
                             </summary>
                             <fieldset aria-label="지역" disabled={!memberAuthConfigured || !initialized || loading} className="mt-2 min-w-0 w-full max-w-md">
@@ -188,13 +188,13 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                             </fieldset>
                         </details>
                         <details className="group min-w-0 max-w-full open:basis-full">
-                            <summary className="btn btn-outline min-h-11 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                            <summary className="btn btn-outline btn-sm cursor-pointer list-none [&::-webkit-details-marker]:hidden">
                                 <LocateFixed className="size-4 shrink-0" aria-hidden="true" />{nearbyArea ? `내 주변 · ${nearbyArea.radius === 1000 ? '1km' : nearbyArea.radius + 'm'}` : '내 주변'}<ChevronDown className="size-4 shrink-0" aria-hidden="true" />
                             </summary>
                             <div className="mt-2 flex flex-wrap items-center gap-2">
                                 <label className="inline-flex items-center gap-2 text-sm font-medium">
                                     내 위치 반경
-                                    <select className="rounded-lg border border-line bg-paper px-2 py-1 text-sm" value={radius} onChange={event => setRadius(Number(event.target.value))}>
+                                    <select className="text-sm" value={radius} onChange={event => setRadius(Number(event.target.value))}>
                                         {distances.map(value => <option key={value} value={value}>{value === 1000 ? '1km' : value + 'm'}</option>)}
                                     </select>
                                 </label>
@@ -232,15 +232,15 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                                     );
                                 }} />
                             </Map>
-                            <div className="pointer-events-none absolute inset-x-2 bottom-9 flex flex-wrap items-center justify-center gap-2">
-                                <button form="place-search" type="submit" data-viewport-search className="btn btn-primary pointer-events-auto min-h-10 rounded-full shadow-sm" disabled={!memberAuthConfigured || loading}>
+                            <div className="pointer-events-none absolute inset-x-2 top-3 flex items-start justify-center">
+                                <button form="place-search" type="submit" data-viewport-search className="btn btn-sm pointer-events-auto rounded-full border-line bg-paper text-ink shadow-pop hover:bg-bg" disabled={!memberAuthConfigured || loading}>
                                     <Search className="size-4" aria-hidden="true" />이 지역에서 검색
                                 </button>
-                                <button type="button" className="btn btn-outline pointer-events-auto min-h-10 rounded-full bg-paper shadow-sm"
-                                    aria-label="내 위치로 이동" title="내 위치로 이동" disabled={locating} onClick={locate}>
-                                    <LocateFixed className="size-4" aria-hidden="true" />내 위치로 이동
-                                </button>
                             </div>
+                            <button type="button" className="icon-btn absolute right-3 bottom-8 border border-line bg-paper text-ink shadow-pop"
+                                aria-label="내 위치로 이동" title="내 위치로 이동" disabled={locating} onClick={locate}>
+                                <LocateFixed className="size-5" aria-hidden="true" />
+                            </button>
                         </div>
                     )}
                     <section className="flex min-h-0 min-w-0 flex-col border-t border-line lg:col-end-3 lg:border-t-0 lg:border-l" aria-label="장소 목록">
@@ -249,17 +249,17 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                                 <h2 className="font-semibold">{ready ? '지도에 보이는 장소' : '검색 결과'} {!loading && <span className="text-sm font-normal tabular-nums text-muted">{visible.length}</span>}</h2>
                                 {status && !loading && <p role="status" className="mt-1 text-xs text-muted">{status}</p>}
                             </div>
-                            {ready && <button type="button" aria-expanded={listExpanded} aria-controls="explorer-results" className="btn btn-text min-h-11 lg:hidden" onClick={() => setListExpanded(value => !value)}>{listExpanded ? '목록 줄이기' : '목록 펼치기'}</button>}
+                            {ready && <button type="button" aria-expanded={listExpanded} aria-controls="explorer-results" className="btn btn-text min-h-10 lg:hidden" onClick={() => setListExpanded(value => !value)}>{listExpanded ? '목록 줄이기' : '목록 펼치기'}</button>}
                             {authenticated && <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={savedOnly} onChange={event => setSavedOnly(event.target.checked)} />저장한 장소만</label>}
                         </div>
                         {authenticated && savedError && <p role="alert" className="px-4 py-2 text-sm text-danger">저장한 장소를 불러오지 못했습니다. <button type="button" className="underline" onClick={retry}>다시 불러오기</button></p>}
-                        {!loading && places.length >= CATALOG_SEARCH_LIMIT && <p role="status" className="shrink-0 border-b border-line bg-light px-4 py-2 text-xs text-accent-ink">
+                        {!loading && places.length >= CATALOG_SEARCH_LIMIT && <p role="status" className="shrink-0 border-b border-line bg-primary-soft px-4 py-2 text-xs text-primary-ink">
                             검색 한도인 {CATALOG_SEARCH_LIMIT}곳까지 불러왔습니다. 검색 조건을 좁히거나 지도를 확대하고 ‘이 지역에서 검색’을 눌러 더 좁은 범위를 확인하세요.
                         </p>}
                         <div id="explorer-results" className={`min-h-0 min-w-0 lg:flex-1 lg:overflow-y-auto ${ready && !listExpanded ? 'max-h-56 overflow-y-auto lg:max-h-none' : ''}`}>
                             {loading ? <LoadingSkeleton label="장소 검색 중" count={5} className="p-2" /> : (
                             <CatalogRegionList groups={groups} className="min-w-0"
-                                renderPlace={place => <li key={place.id} className={`flex items-center border-l-2 ${activePlaceId === place.id ? 'border-green bg-light' : 'border-transparent'}`}>
+                                renderPlace={place => <li key={place.id} className={`flex items-center border-l-2 ${activePlaceId === place.id ? 'border-primary bg-primary-soft' : 'border-transparent'}`}>
                                     <button type="button" aria-pressed={activePlaceId === place.id}
                                         className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-3 py-3 text-left hover:bg-bg"
                                         onClick={() => {
@@ -316,10 +316,10 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                             </label>
                             </>}
                             {nearestDistance !== undefined && nearestDistance >= 80 && <p className="rounded-lg bg-bg p-2 text-sm text-muted sm:col-span-2">이 날짜의 일정과 직선거리로 약 {Math.round(nearestDistance)}km 떨어져 있습니다.</p>}
-                            <button className="btn btn-primary min-h-11 sm:col-span-2" disabled={selected.lat === null}>일정에 담기</button>
+                            <button className="btn btn-primary min-h-10 sm:col-span-2" disabled={selected.lat === null}>일정에 담기</button>
                             {selected.lat === null && <p className="text-sm text-muted sm:col-span-2">좌표 등록 후 일정에 담을 수 있습니다.</p>}
                         </form> : <p className="text-sm text-muted">여행 목록에서 날짜를 만든 뒤 일정을 담을 수 있습니다.</p>}
-                        {detailMessage && <p role={detailMessage.error ? 'alert' : 'status'} className={detailMessage.error ? 'text-danger' : 'text-accent-ink'}>{detailMessage.text}</p>}
+                        {detailMessage && <p role={detailMessage.error ? 'alert' : 'status'} className={detailMessage.error ? 'text-danger' : 'text-primary-ink'}>{detailMessage.text}</p>}
                     </div>
                 </>}
             </Modal>
@@ -343,7 +343,7 @@ function NearbyCircle({ area }: { area?: { lat: number; lng: number; radius: num
         if (!map || !area) return;
         const circle = new google.maps.Circle({
             map, center: { lat: area.lat, lng: area.lng }, radius: area.radius,
-            fillColor: '#07808b', fillOpacity: 0.12, strokeColor: '#07808b', strokeOpacity: 0.7, strokeWeight: 1, clickable: false,
+            fillColor: '#5b5bd6', fillOpacity: 0.1, strokeColor: '#5b5bd6', strokeOpacity: 0.7, strokeWeight: 1, clickable: false,
         });
         const bounds = circle.getBounds();
         if (bounds) map.fitBounds(bounds, 32);

@@ -17,15 +17,15 @@ export function DayTabs({ days, selectedId, activeRef, onSelect, onAdd }: Props)
     useEffect(() => {
         if (scrollRef.current) return attachDragScroll(scrollRef.current);
     }, []);
-    return <nav ref={scrollRef} aria-label="여행 날짜" className="drag-scroll flex min-w-0 max-w-full shrink-0 scroll-px-2.5 gap-1.5 overflow-x-auto border-b border-line bg-paper px-2.5 py-2 [scrollbar-width:none]">
+    return <nav ref={scrollRef} aria-label="여행 날짜" className="drag-scroll scroll-row min-w-0 max-w-full shrink-0 scroll-px-3 gap-1.5 border-b border-line bg-paper px-3 py-2 pr-8">
         {days.map((day, index) => {
             const active = day.id === selectedId;
             const weekday = weekdayOf(day.date);
             const label = day.date ? `${shortDate(day.date)}${weekday ? `(${weekday})` : ''}` : '미정';
-            return <button key={day.id} ref={active ? activeRef : undefined} type="button" onClick={() => onSelect(day.id)} aria-current={active ? 'date' : undefined} title={[day.title, day.dateNote].filter(Boolean).join(' · ')} className={`shrink-0 rounded-full border px-3 py-[7px] text-[12px] whitespace-nowrap ${active ? 'border-green bg-green text-white' : 'border-line bg-paper text-ink'}`}>
-                <b className="font-semibold">{index + 1}일차</b><span className={active ? 'text-white/80' : 'text-muted'}> {label}</span>
+            return <button key={day.id} ref={active ? activeRef : undefined} type="button" onClick={() => onSelect(day.id)} aria-current={active ? 'date' : undefined} title={[day.title, day.dateNote].filter(Boolean).join(' · ')} className={`chip gap-1.5 ${active ? '' : 'text-ink'}`}>
+                <b className="font-semibold tabular-nums">{index + 1}일차</b><span className={active ? 'font-normal text-white/80' : 'font-normal text-muted'}>{label}</span>
             </button>;
         })}
-        {onAdd && <button type="button" onClick={onAdd} className="shrink-0 rounded-full border border-dashed border-line px-3 py-[7px] text-[12px] font-semibold whitespace-nowrap text-green" aria-label="날짜 추가"><Plus className="icon mr-0.5" />날짜</button>}
+        {onAdd && <button type="button" onClick={onAdd} className="chip border-dashed font-semibold text-primary-ink" aria-label="날짜 추가"><Plus className="icon mr-0.5" />날짜</button>}
     </nav>;
 }

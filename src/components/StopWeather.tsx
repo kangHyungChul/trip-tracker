@@ -35,7 +35,7 @@ function forecast(lat: number, lng: number, date: string) {
 export function StopWeather({ stop, date, timeZone }: { stop: Stop; date: string; timeZone?: string }) {
     const [open, setOpen] = useState(false);
     return <details className="group/weather text-xs" onToggle={event => setOpen(event.currentTarget.open)}>
-        <summary className="inline-flex min-h-7 cursor-pointer list-none items-center gap-1.5 rounded-md px-1 text-[#315e64] hover:bg-light [&::-webkit-details-marker]:hidden">
+        <summary className="inline-flex min-h-8 cursor-pointer list-none items-center gap-1.5 rounded-md px-1 text-primary-ink hover:bg-primary-soft [&::-webkit-details-marker]:hidden">
             <CloudSun aria-hidden="true" className="size-3.5" />장소별 날씨
             <ChevronDown aria-hidden="true" className="size-3 group-open/weather:rotate-180" />
         </summary>

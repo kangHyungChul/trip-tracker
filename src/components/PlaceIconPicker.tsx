@@ -18,15 +18,15 @@ interface Props {
 export function PlaceIconPicker({ value, onChange, hint, color, onColorChange, onColorReset, categories }: Props) {
     const groupName = useId();
     return <div className="mb-5"><fieldset>
-        <legend className="mb-2 text-[13px] font-semibold">지도 아이콘</legend>
+        <legend className="mb-2 text-sm font-semibold">지도 아이콘</legend>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(44px,1fr))] gap-2">
             {STOP_ICON_OPTIONS.filter(([name]) => !categories || categories.includes(name)).map(([name, label]) => (
-                <label key={name} title={label} className={`grid min-h-11 cursor-pointer place-items-center rounded-[10px] border p-1 ${value === name ? 'border-ink bg-bg' : 'border-line bg-paper'}`}>
+                <label key={name} title={label} className={`grid min-h-10 cursor-pointer place-items-center rounded-lg border p-1 ${value === name ? 'border-ink bg-bg' : 'border-line bg-paper'}`}>
                     <input type="radio" name={groupName} aria-label={label} value={name} checked={value === name} onChange={() => onChange(name)} className="sr-only peer" />
-                    <span className="grid h-8 w-8 place-items-center rounded-lg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-green" style={iconMarkerStyle(color)}><StopIcon name={name} className="size-5" /></span>
+                    <span className="grid h-8 w-8 place-items-center rounded-lg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-primary" style={iconMarkerStyle(color)}><StopIcon name={name} className="size-5" /></span>
                 </label>
             ))}
         </div>
-        {hint && <p className="mt-2 text-[11px] text-muted">{hint}</p>}
+        {hint && <p className="mt-2 text-xs text-muted">{hint}</p>}
     </fieldset><ColorPicker value={color} onChange={onColorChange} onReset={onColorReset} /></div>;
 }

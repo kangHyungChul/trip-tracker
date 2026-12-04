@@ -66,7 +66,7 @@ function SortableRow({ stop, number, sortable, onEdit, onDelete }: {
             ref={setNodeRef}
             // 끄는 동안 위치 이동은 CSS transform 으로 처리합니다. (실제 순서는 놓을 때 바뀜)
             style={{ transform: CSS.Transform.toString(transform), transition }}
-            className={`mb-2 flex items-center gap-3 rounded-xl border bg-paper px-3 py-2.5 ${isDragging ? 'relative z-10 border-gold shadow-card' : 'border-line'}`}
+            className={`mb-2 flex items-center gap-2 rounded-xl border bg-paper py-1.5 pr-1.5 pl-1 ${isDragging ? 'relative z-10 border-primary shadow-pop' : 'border-line'}`}
         >
             <button
                 type="button"
@@ -78,20 +78,20 @@ function SortableRow({ stop, number, sortable, onEdit, onDelete }: {
                 data-sheet-nodrag=""
                 aria-label={`${stop.title} 순서 옮기기`}
                 // touch-none: 손잡이를 끌 때 페이지가 스크롤되지 않게 합니다.
-                className="cursor-grab touch-none rounded-md px-2 py-1 text-[18px] leading-none text-muted active:cursor-grabbing"
+                className="icon-btn cursor-grab touch-none text-faint active:cursor-grabbing"
             >
                 {/* 손잡이 모양: 세로 점 6개 SVG 아이콘 */}
                 <GripVertical className="icon" />
             </button>
-            <span className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full bg-light text-[11px] font-bold text-green">{number}</span>
+            <span className="stop-no">{number}</span>
             <div className="min-w-0 flex-1">
                 <div className="wrap-anywhere text-sm font-semibold">{stop.title}</div>
             </div>
-            <button type="button" className="grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-bg max-phone:size-11"
+            <button type="button" className="icon-btn"
                 aria-label={stop.title + ' 편집'} title="장소 편집" onClick={() => onEdit(stop.id)}>
                 <Pencil className="size-4" aria-hidden="true" />
             </button>
-            <button type="button" className="ml-1 grid size-9 shrink-0 place-items-center rounded-lg text-danger hover:bg-danger/10 max-phone:size-11"
+            <button type="button" className="icon-btn ml-1 text-danger hover:bg-danger-soft hover:text-danger"
                 aria-label={stop.title + ' 삭제'} title="일정에서 삭제" onClick={() => onDelete(stop.id)}>
                 <Trash2 className="size-4" aria-hidden="true" />
             </button>

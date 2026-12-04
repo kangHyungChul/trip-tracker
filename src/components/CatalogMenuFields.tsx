@@ -19,7 +19,7 @@ export function CatalogMenuFields({ initial, onChange }: { initial: CatalogMenuI
                             setItems(current => current.map(row => row.key === item.key ? { ...row, photo } : row));
                         }} />
                 </label>
-                <label className="flex min-h-9 items-center gap-2 text-sm">
+                <label className="flex min-h-10 items-center gap-2 text-sm">
                     <input type="checkbox" name="menu_featured" value={index} defaultChecked={item.featured === true} onChange={onChange} />대표 메뉴
                 </label>
                 {catalogMenuPhoto(item.photo) && <img src={catalogMenuPhoto(item.photo)} alt="" className="h-24 w-32 rounded-lg object-cover" referrerPolicy="no-referrer" />}

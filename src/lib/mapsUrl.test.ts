@@ -82,6 +82,6 @@ describe('날짜·시간', () => {
         trip.days = [`${year}-03-01`, `${year}-03-04`].map((date, i) => ({
             id: `d${i}`, date, dateNote: '', title: '', subtitle: '', hotel: '', pace: '', warning: '', tight: false, costNote: '', stops: [], foods: [],
         }));
-        expect(formatDateRange(trip)).toBe('03.01 — 03.04');
+        expect(formatDateRange(trip)).toBe('03.01 ~ 03.04');
     });
 });

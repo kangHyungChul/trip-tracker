@@ -62,7 +62,7 @@ export function RegisteredPlacePicker({ candidates, initialRegion, onCatalog, on
     }
 
     if (selectedPlace && !pending) return <section className="grid gap-4 p-5" aria-label="선택한 공개 장소 정보">
-        <button type="button" className="btn btn-text justify-self-start" onClick={() => setSelectedId('')}>← 장소 목록</button>
+        <button type="button" className="btn btn-ghost btn-sm -ml-3 justify-self-start" onClick={() => setSelectedId('')}>목록으로 돌아가기</button>
         <h3 className="text-lg font-semibold">{selectedPlace.name}</h3>
         <CatalogPlaceDetail place={selectedPlace} />
         <button type="button" className="btn btn-primary justify-self-end" disabled={target === 'schedule' && (selectedPlace.lat === null || selectedPlace.lng === null)}
@@ -81,7 +81,7 @@ export function RegisteredPlacePicker({ candidates, initialRegion, onCatalog, on
             setPending(memberAuthConfigured);
             setError('');
             setCategory(value);
-        }} className="max-phone:flex-nowrap max-phone:overflow-x-auto" />
+        }} scroll />
         <CatalogRegionFilters value={region} onChange={value => {
             setPending(memberAuthConfigured);
             setError('');
@@ -127,7 +127,7 @@ function PickerRow({ name, category, color, unavailable, active, onSelect, onAdd
     onSelect: () => void;
     onAdd: () => void;
 }) {
-    return <li className={`flex items-center gap-1 rounded-lg pr-2 ${active ? 'bg-light' : ''}`}>
+    return <li className={`flex items-center gap-1 rounded-lg pr-2 ${active ? 'bg-primary-soft' : ''}`}>
         <button type="button" aria-pressed={active} className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-bg" onClick={onSelect}>
             <PlaceCategoryIcon category={category} color={color} />
             <span className="min-w-0 break-words text-sm font-medium">{name}</span>

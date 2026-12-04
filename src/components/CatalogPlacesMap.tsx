@@ -61,7 +61,7 @@ export function CatalogPlacesMap({ places, selectedId, onSelect, label, classNam
                 }} />
             </GoogleMap>
             {openedGroup && openedGroup.length > 1 && (
-                <section aria-label="같은 위치의 장소" className="absolute right-2 bottom-7 left-2 max-h-36 overflow-auto rounded-lg border border-line bg-paper p-2 shadow-card">
+                <section aria-label="같은 위치의 장소" className="absolute right-2 bottom-7 left-2 max-h-36 overflow-auto rounded-lg border border-line bg-paper p-2 shadow-pop">
                     <div className="flex items-center justify-between gap-2 px-2">
                         <h3 className="text-sm font-semibold">같은 위치의 장소</h3>
                         <button type="button" className="btn btn-text" onClick={() => setGroupId(undefined)}>닫기</button>

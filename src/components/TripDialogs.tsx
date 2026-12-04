@@ -1,9 +1,9 @@
 import { LoadingSkeleton } from './LoadingSkeleton';
-import { BookOpen, MapPinPlus } from 'lucide-react';
+import { MapPinPlus } from 'lucide-react';
 import { RegisteredPlacePicker } from './RegisteredPlacePicker';
 import { catalogRegionOf } from '../lib/catalogRegions';
 import type { CatalogPlace } from '../lib/placeCatalog';
-import { Modal, ModalHead } from './Modal';
+import { Modal, ModalFooter, ModalHead } from './Modal';
 import { lazy, Suspense, type ComponentProps } from 'react';
 import type { Day, Stop, Trip } from '../types';
 import { addDays } from '../lib/datetime';
@@ -29,13 +29,9 @@ export type TripDialog =
 
 interface Props extends Pick<ComponentProps<typeof TripStorageDialog>, 'getTrip' | 'replace' | 'saveStatus'> {
     dialog: TripDialog | null;
-    onPickRegistered: () => void;
-    onBackToAddMode: () => void;
     onPickCandidate: (id: string) => void;
     onAddRegistered: (place: CatalogPlace) => void;
     onAddRegisteredCandidate: (place: CatalogPlace) => void;
-    openCandidatePicker: () => void;
-    openCandidateMode: () => void;
     openNewCandidate: () => void;
     closeDialog: (type: TripDialog['type']) => void;
     trip: Trip;
@@ -56,7 +52,7 @@ interface Props extends Pick<ComponentProps<typeof TripStorageDialog>, 'getTrip'
     saveInfo: ComponentProps<typeof TripInfoDialog>['onSave'];
 }
 
-export function TripDialogs({ dialog, onPickRegistered, onBackToAddMode, onPickCandidate, onAddRegistered, onAddRegisteredCandidate, openCandidatePicker, openCandidateMode, openNewCandidate, closeDialog, trip, day, visibleStops, catalog, catalogLoading, editable, openCandidateEdit,
+export function TripDialogs({ dialog, onPickCandidate, onAddRegistered, onAddRegisteredCandidate, openNewCandidate, closeDialog, trip, day, visibleStops, catalog, catalogLoading, editable, openCandidateEdit,
     onApplyCoordinates, addCandidateToSchedule, openStopEdit, saveStop, saveDay, deleteDay,
     saveCandidate, deleteCandidate, saveInfo, getTrip, replace, saveStatus }: Props) {
     const detailId = dialog?.type === 'detail' ? dialog.id : null;
@@ -90,40 +86,27 @@ export function TripDialogs({ dialog, onPickRegistered, onBackToAddMode, onPickC
     return (
         <>
             {(dialog?.type === 'addStop' || dialog?.type === 'pickStop') && day && (
-                <Modal open onClose={() => closeDialog(dialog.type)} labelledBy="add-stop-title" size={dialog.type === 'pickStop' ? 'wide' : 'small'}>
-                    <ModalHead id="add-stop-title" title={dialog.type === 'pickStop' ? '등록된 장소 선택' : '일정에 장소 추가'} onClose={() => closeDialog(dialog.type)} />
-                    {dialog.type === 'pickStop' ? (
-                        <>
-                            <button type="button" className="btn btn-text mx-5 mt-3" onClick={onBackToAddMode}>← 추가 방식 선택</button>
-                            <RegisteredPlacePicker candidates={trip.candidates ?? []} initialRegion={baseRegion} onCatalog={onAddRegistered} onCandidate={onPickCandidate} />
-                        </>
-                    ) : (
-                    <div className="grid gap-2 p-5">
-                        <button type="button" onClick={onPickRegistered} className="flex items-start gap-3 rounded-xl border border-line p-3 text-left hover:bg-bg">
-                            <BookOpen className="mt-0.5 size-5 text-green" aria-hidden="true" />
-                            <span><span className="block font-semibold">등록된 장소 선택</span><span className="text-sm text-muted">장소 목록에서 찾아 이 날짜에 추가</span></span>
-                        </button>
-                        <button type="button" className="flex items-start gap-3 rounded-xl border border-line p-3 text-left hover:bg-bg" onClick={() => openStopEdit(null)}>
-                            <MapPinPlus className="mt-0.5 size-5 text-green" aria-hidden="true" />
-                            <span><span className="block font-semibold">장소 직접 등록</span><span className="text-sm text-muted">지도에서 위치를 고르거나 Google 지도 링크로 추가</span></span>
-                        </button>
-                    </div>)}
+                <Modal open onClose={() => closeDialog(dialog.type)} labelledBy="add-stop-title" size="wide">
+                    <ModalHead id="add-stop-title" title="일정에 장소 추가" subtitle={day.title} onClose={() => closeDialog(dialog.type)} />
+                    <RegisteredPlacePicker candidates={trip.candidates ?? []} initialRegion={baseRegion} onCatalog={onAddRegistered} onCandidate={onPickCandidate} />
+                    <ModalFooter>
+                        <p className="mr-auto text-sm text-muted">찾는 장소가 목록에 없나요?</p>
+                        <button type="button" className="btn btn-outline" onClick={() => openStopEdit(null)}><MapPinPlus className="size-4" />직접 등록</button>
+                    </ModalFooter>
                 </Modal>
             )}
             {(dialog?.type === 'addCandidate' || dialog?.type === 'pickCandidate') && (
-                <Modal open onClose={() => closeDialog(dialog.type)} labelledBy="add-candidate-title" size={dialog.type === 'pickCandidate' ? 'wide' : 'small'}>
-                    <ModalHead id="add-candidate-title" title={dialog.type === 'pickCandidate' ? '등록된 장소 선택' : '장소 후보 추가'} onClose={() => closeDialog(dialog.type)} />
-                    {dialog.type === 'pickCandidate' ? <>
-                        <button type="button" className="btn btn-text mx-5 mt-3" onClick={openCandidateMode}>← 추가 방식 선택</button>
-                        <RegisteredPlacePicker candidates={[]} initialRegion={baseRegion} target="candidate" onCatalog={onAddRegisteredCandidate} onCandidate={() => {}} />
-                    </> : <div className="grid gap-2 p-5">
-                        <button type="button" className="btn btn-outline min-h-11" onClick={openCandidatePicker}><BookOpen className="size-4" />등록된 장소 선택</button>
-                        <button type="button" className="btn btn-outline min-h-11" onClick={openNewCandidate}><MapPinPlus className="size-4" />장소 직접 등록</button>
-                    </div>}
+                <Modal open onClose={() => closeDialog(dialog.type)} labelledBy="add-candidate-title" size="wide">
+                    <ModalHead id="add-candidate-title" title="장소 후보 추가" subtitle="여행 전체에서 함께 쓰는 후보" onClose={() => closeDialog(dialog.type)} />
+                    <RegisteredPlacePicker candidates={[]} initialRegion={baseRegion} target="candidate" onCatalog={onAddRegisteredCandidate} onCandidate={() => {}} />
+                    <ModalFooter>
+                        <p className="mr-auto text-sm text-muted">찾는 장소가 목록에 없나요?</p>
+                        <button type="button" className="btn btn-outline" onClick={openNewCandidate}><MapPinPlus className="size-4" />직접 등록</button>
+                    </ModalFooter>
                 </Modal>
             )}
             {dialog?.type === 'correction' && <CoordinateCorrection trip={trip} linkedPlaces={catalog} onClose={() => closeDialog('correction')} onApply={onApplyCoordinates} />}
-            <Suspense fallback={<LoadingSkeleton label="편집 화면 불러오는 중" count={2} className="fixed top-4 right-4 z-50 w-56 rounded-lg border border-line bg-paper p-2 shadow-card" />}>
+            <Suspense fallback={<LoadingSkeleton label="편집 화면 불러오는 중" count={2} className="fixed top-4 right-4 z-50 w-56 rounded-lg border border-line bg-paper p-2 shadow-pop" />}>
                 {schedulingCandidate && <CandidateScheduleDialog key={schedulingCandidate.id} candidate={schedulingCandidate} days={trip.days} initialDayId={day?.id ?? ''} onClose={() => closeDialog('scheduleCandidate')} onSave={addCandidateToSchedule} />}
                 {editStopId !== undefined && (!editStop || (!catalogLoading && !editStopPlace && !linkedStop(editStop))) && <StopEditDialog open stop={editStop} hasPrevious={editStopId === null ? Boolean(day?.stops.length) : (day?.stops.findIndex(stop => stop.id === editStopId) ?? -1) > 0} bias={bias} currency={trip.currency} candidates={trip.candidates ?? []} onClose={() => closeDialog('editStop')} onSave={saveStop} />}
                 {editDayId !== undefined && <DayEditDialog

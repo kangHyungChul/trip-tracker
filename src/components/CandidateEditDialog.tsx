@@ -58,7 +58,7 @@ function CandidateForm({ candidate, bias, onClose, onSave, onDelete }: Candidate
     return (
         <form onSubmit={submit}>
             <ModalHead id="candidate-heading" title={candidate ? '후보 편집' : '후보 추가'} onClose={onClose} />
-            <div className="px-[25px] py-[22px] max-phone:p-[18px]">
+            <div className="px-6 py-5 max-phone:p-4">
                 <PlaceLocator
                     lat={draft.lat}
                     lng={draft.lng}
