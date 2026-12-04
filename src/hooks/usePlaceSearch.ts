@@ -15,20 +15,26 @@ export function currentLocation() {
 }
 
 export function usePlaceSearch(map: RefObject<google.maps.Map | undefined>, viewport: Bounds | undefined,
-    onSelectionChange: (id: string | undefined) => void) {
+    waitForViewport: boolean, initialPosition: LatLng | undefined, onSelectionChange: (id: string | undefined) => void) {
     const sequence = useRef(0);
     const [initialized, setInitialized] = useState(false);
     const [mode, setMode] = useState<SearchMode['mode']>('viewport');
+    const [submittedKeyword, setSubmittedKeyword] = useState('');
     const [nearbyArea, setNearbyArea] = useState<(LatLng & { radius: number })>();
     const [places, setPlaces] = useState<PlaceResult[]>([]);
     const [loading, setLoading] = useState(memberAuthConfigured);
     const [status, setStatus] = useState('');
     const [error, setError] = useState('');
 
+    const lat = initialPosition?.lat;
+    const lng = initialPosition?.lng;
     useEffect(() => {
-        if (!memberAuthConfigured) return;
+        if (!memberAuthConfigured || initialized || (waitForViewport && !viewport)) return;
+        const area = viewport ?? (lat !== undefined && lng !== undefined
+            ? { south: Math.max(-90, lat - 0.15), north: Math.min(90, lat + 0.15), west: lng - 0.2, east: lng + 0.2 }
+            : undefined);
         const request = ++sequence.current;
-        void findCatalogPlaces('', '').then(results => {
+        void findCatalogPlaces('', '', area).then(results => {
             if (sequence.current === request) setPlaces(results);
         }).catch(() => {
             if (sequence.current === request) setError('공개 장소를 불러오지 못했습니다.');
@@ -38,7 +44,7 @@ export function usePlaceSearch(map: RefObject<google.maps.Map | undefined>, view
             setInitialized(true);
         });
         return () => { sequence.current += 1; };
-    }, []);
+    }, [initialized, lat, lng, viewport, waitForViewport]);
 
     async function runSearch(search: SearchMode, keyword: string, category: string) {
         const request = ++sequence.current;
@@ -57,6 +63,7 @@ export function usePlaceSearch(map: RefObject<google.maps.Map | undefined>, view
             if (request !== sequence.current) return;
             setPlaces(results);
             setMode(search.mode);
+            setSubmittedKeyword(keyword);
             if (search.mode === 'keyword' && map.current) framePlacePoints(map.current, results.map(({ place }) => place));
             setInitialized(true);
             onSelectionChange(undefined);
@@ -72,5 +79,5 @@ export function usePlaceSearch(map: RefObject<google.maps.Map | undefined>, view
             if (request === sequence.current) setLoading(false);
         }
     }
-    return { places, initialized, nearbyArea, mode, loading, status, error, setError, runSearch };
+    return { places, initialized, nearbyArea, mode, submittedKeyword, loading, status, error, setError, runSearch };
 }

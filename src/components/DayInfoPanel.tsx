@@ -28,10 +28,10 @@ export function DayInfoPanel({ day, trip, onTravelersChange, onEditInfo }: {
         setDraft(null);
     };
     const checkedLabel = trip.checkedAt?.replace(/-/g, '.');
-    const hasCosts = day.stops.some(stop => stop.amount !== 0 || stop.extraAmount !== 0)
-        || (day.stops.length > 0 && day.stops.every(stop => stop.fee.trim() === '무료'));
+    const hasCosts = day.stops.some(stop => stop.amount !== 0 || stop.extraAmount !== 0);
     return (
         <>
+            {(day.subtitle || day.hotel) && <p className="mt-3 hidden text-sm text-muted max-phone:block">{[day.subtitle, day.hotel].filter(Boolean).join(' · ')}</p>}
             <div className="mt-5 rounded-xl bg-bg p-4">
                 <div className="min-w-0">
                     <small className="text-[12px] text-muted">{trip.travelers}명 예상 비용</small>
@@ -46,7 +46,7 @@ export function DayInfoPanel({ day, trip, onTravelersChange, onEditInfo }: {
             {(day.pace || day.warning) && (
                 <div
                     className={`mt-[15px] rounded-[10px] border px-[17px] py-[15px] text-[11px] max-tab:mt-2.5 ${
-                        day.tight ? 'border-[#e8d1c4] bg-[#f7ede5] text-[#935e43]' : 'border-line bg-bg text-muted'
+                        day.tight ? 'border-danger/25 bg-danger/5 text-danger' : 'border-line bg-bg text-muted'
                     }`}
                 >
                     {[day.pace, day.warning].filter(Boolean).join(' · ')}

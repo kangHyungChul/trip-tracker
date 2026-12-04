@@ -55,11 +55,14 @@ export function CandidateCard({ candidate, selected, onFocus, onEdit, onSchedule
             </div>
             <div className="planner-card-content">
                 {candidate.menu && <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed whitespace-pre-wrap text-muted">{candidate.menu}</p>}
-                {(candidate.budget || candidate.hours || candidate.parking) && <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
-                    {candidate.budget && <Fact label="비용">{candidate.budget}</Fact>}
-                    {candidate.hours && <Fact label="영업">{candidate.hours}</Fact>}
-                    {candidate.parking && <Fact label="주차">{candidate.parking}</Fact>}
-                </div>}
+                {candidate.hours && <div className="mt-2 text-xs"><Fact label="영업">{candidate.hours}</Fact></div>}
+                {(candidate.budget || candidate.parking) && <details className="mt-2 text-xs text-muted">
+                    <summary className="cursor-pointer font-medium">비용·주차 정보</summary>
+                    <div className="mt-1 grid gap-1">
+                        {candidate.budget && <Fact label="비용">{candidate.budget}</Fact>}
+                        {candidate.parking && <Fact label="주차">{candidate.parking}</Fact>}
+                    </div>
+                </details>}
                 {!located && <p className="mt-2 flex items-center gap-1.5 text-xs text-muted">
                     <MapPinOff aria-hidden="true" className="size-3.5 shrink-0" />위치 미등록 · 편집에서 지정
                 </p>}

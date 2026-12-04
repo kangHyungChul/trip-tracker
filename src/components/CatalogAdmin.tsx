@@ -12,6 +12,7 @@ import { errorMessage } from '../lib/errors';
 import { catalogDraftsFromTrip, catalogPlaceMarker, type CatalogPlace, type PlaceDraft } from '../lib/placeCatalog';
 import { catalogPublication, type CatalogPublication } from '../lib/catalogPublication';
 import { useToast } from '../hooks/useToast';
+import { useConfirm } from '../hooks/useConfirm';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { PlaceCategoryIcon } from './PlaceCategoryIcon';
 import { CatalogPlacesMap } from './CatalogPlacesMap';
@@ -31,6 +32,7 @@ const publicationHelp = {
 
 export function CatalogAdmin() {
     const toast = useToast();
+    const confirm = useConfirm();
     const [drafts, setDrafts] = useState<PlaceDraft[]>([]);
     const [published, setPublished] = useState<CatalogPlace[]>([]);
     const [selection, setSelection] = useState('');
@@ -81,7 +83,7 @@ export function CatalogAdmin() {
         let publishCompleted = false;
         try {
             if (action === 'archive') {
-                if (!draft || !window.confirm('이 장소를 공개 목록에서 숨길까요?')) return;
+                if (!draft || !await confirm({ title: '이 장소를 공개 목록에서 숨길까요?', confirmLabel: '공개 중단', danger: true })) return;
                 await unpublishCatalogPlace(draft.id);
                 setPublished(items => items.filter(item => item.id !== draft.id));
                 setEditor(null);
@@ -165,15 +167,15 @@ export function CatalogAdmin() {
         setNotice('');
     }
 
-    function closeEditor() {
+    async function closeEditor() {
         if (preview) { setPreview(undefined); return; }
-        if (busy || (dirty && !window.confirm('저장하지 않은 변경사항을 버릴까요?'))) return;
+        if (busy || (dirty && !await confirm({ title: '저장하지 않은 변경사항을 버릴까요?', confirmLabel: '변경사항 버리기', danger: true }))) return;
         setEditor(null);
         setNotice('');
     }
 
-    function resetEditor() {
-        if (!dirty || !window.confirm('저장하지 않은 변경사항을 초기화할까요?')) return;
+    async function resetEditor() {
+        if (!dirty || !await confirm({ title: '저장하지 않은 변경사항을 초기화할까요?', confirmLabel: '초기화', danger: true })) return;
         setEditorRevision(version => version + 1);
         setDirty(false);
         setNotice('');

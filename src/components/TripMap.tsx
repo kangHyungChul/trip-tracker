@@ -53,7 +53,8 @@ interface TripMapProps {
     variant?: MapVariant;
     /** 지도 아래쪽을 가리는 높이(px, 바텀시트). 위치 이동·전체 보기 때 이만큼을 피해 보이는 영역 가운데에 맞춥니다. */
     bottomInset?: number;
-    onRoutePanelOpen?: () => void;
+    routePanelOpen: boolean;
+    onRoutePanelChange: (open: boolean) => void;
     mapControlsHidden?: boolean;
     route: ReturnType<typeof useRouteCalculation>;
     searchPins?: ReadonlySet<string>;
@@ -122,7 +123,7 @@ function MapPlaceholder({ status, onOpenSettings, fill }: { status: ReturnType<t
 }
 
 /** Google 지도 본체 (스크립트 로드 완료 후에만 렌더링) */
-function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, onStopDetail, onCandidateEdit, variant = 'card', bottomInset = 0, searchPins, onRoutePanelOpen, mapControlsHidden, route }: TripMapProps) {
+function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, onStopDetail, onCandidateEdit, variant = 'card', bottomInset = 0, searchPins, routePanelOpen, onRoutePanelChange, mapControlsHidden, route }: TripMapProps) {
     const fill = variant === 'fill';
     const desktop = variant === 'panel';
     const toast = useToast();
@@ -147,7 +148,6 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
         setHiddenCategories(new Set());
         setShowCandidates(true);
     };
-    const [routePanelOpen, setRoutePanelOpen] = useState(false);
     const [routeColor, setRouteColor] = useState<string>(ROUTE_COLORS[0].value);
     const [myPosition, setMyPosition] = useState<google.maps.LatLngLiteral | null>(null);
     const routeResults = searchPins ? undefined : route.routeResults;
@@ -357,7 +357,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
                 </Map>
             </div>
             {!searchPins && <RoutePanel stops={stops} variant={variant} bottomInset={bottomInset} open={routePanelOpen && !mapControlsHidden}
-                setOpen={open => { if (open) onRoutePanelOpen?.(); setRoutePanelOpen(open); }}
+                setOpen={onRoutePanelChange}
                 routeColor={routeColor} setRouteColor={setRouteColor} route={route} />}
             {/* 범례: fill 모드는 바텀시트에 가려지므로 생략 */}
             {!searchPins && !fill && !desktop && (

@@ -21,7 +21,7 @@ export function VehicleLeg({ origin, destination, durationMillis }: { origin: St
             </p>
             <p className="mt-0.5 text-[13px] leading-snug font-bold text-accent-ink">{[route?.service || modeLabels[destination.mode], duration].filter(Boolean).join(' · ')}</p>
         </div>
-        <ExternalLink href={mapsDirections(stopCoordinates(destination), destination.mode, stopCoordinates(origin))} className="inline-flex min-h-8 items-center gap-0.5 whitespace-nowrap rounded-lg border border-[#a8cecf] bg-white px-2 text-[11px] font-semibold text-accent-ink hover:bg-accent-hover">구간 길찾기</ExternalLink>
+        <ExternalLink href={mapsDirections(stopCoordinates(destination), destination.mode, stopCoordinates(origin))} className="inline-flex min-h-8 items-center gap-0.5 whitespace-nowrap rounded-lg border border-green/25 bg-paper px-2 text-[11px] font-semibold text-accent-ink hover:bg-accent-hover">구간 길찾기</ExternalLink>
         {(route?.line || route?.fare || route?.board || route?.alight || route?.alternative) && <div className="col-start-2 col-end-4 mt-1 grid gap-0.5 wrap-anywhere">
             {(route.line || route.fare) && <p>{[route.line, route.fare].filter(Boolean).join(' · ')}</p>}
             {(route.board || route.alight) && <p>{route.board || '승차 지점 미정'} → {route.alight || '하차 지점 미정'}</p>}

@@ -4,15 +4,19 @@ import { listSavedPlaces, updateSavedPlace } from '../lib/savedPlaces';
 export function useSavedPlaces(memberId?: string) {
     const [bookmarks, setBookmarks] = useState<{ owner: string; ids: string[] }>();
     const [saving, setSaving] = useState(false);
+    const [failedOwner, setFailedOwner] = useState<string>();
+    const [reload, setReload] = useState(0);
     const saved = bookmarks?.owner === memberId ? bookmarks?.ids ?? [] : [];
     useEffect(() => {
         if (!memberId) return;
         let active = true;
         void listSavedPlaces().then(ids => {
-            if (active) setBookmarks(current => current?.owner === memberId ? current : { owner: memberId, ids });
-        }).catch(() => {});
+            if (!active) return;
+            setFailedOwner(undefined);
+            setBookmarks(current => current?.owner === memberId && reload === 0 ? current : { owner: memberId, ids });
+        }).catch(() => { if (active) setFailedOwner(memberId); });
         return () => { active = false; };
-    }, [memberId]);
+    }, [memberId, reload]);
     async function toggle(placeId: string) {
         if (!memberId) return;
         setSaving(true);
@@ -28,5 +32,5 @@ export function useSavedPlaces(memberId?: string) {
             setSaving(false);
         }
     }
-    return { saved, saving, toggle };
+    return { saved, saving, toggle, savedError: Boolean(memberId && failedOwner === memberId), retry: () => setReload(value => value + 1) };
 }
