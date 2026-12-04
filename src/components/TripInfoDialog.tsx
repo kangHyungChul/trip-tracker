@@ -5,9 +5,11 @@ import { useState, type FormEvent } from 'react';
 import { currencyName, currencySymbol, isCurrencyCode, normalizeCurrency, PRESET_CURRENCIES } from '../lib/currency';
 import { Modal, ModalFooter, ModalHead } from './Modal';
 import type { Trip } from '../types';
+import { CatalogRegionFilters } from './CatalogRegionFilters';
+import { ALL_CATALOG_REGIONS } from '../lib/catalogRegions';
 
 /** 이 모달에서 편집하는 필드 */
-export type TripInfo = Pick<Trip, 'title' | 'companion' | 'tagline' | 'highlight' | 'highlightSub' | 'currency' | 'notes' | 'timeZone'>;
+export type TripInfo = Pick<Trip, 'title' | 'companion' | 'tagline' | 'highlight' | 'highlightSub' | 'currency' | 'notes' | 'timeZone' | 'baseRegion'>;
 
 interface TripInfoDialogProps {
     open: boolean;
@@ -35,7 +37,7 @@ function InfoForm({ info, onClose, onSave }: TripInfoDialogProps) {
     // 통화 직접 입력 모드: 현재 통화가 목록에 없으면 처음부터 직접 입력 모드로 엽니다.
     const [customCurrency, setCustomCurrency] = useState(!isPreset(info.currency));
     const [error, setError] = useState('');
-    const bind = (key: Exclude<keyof TripInfo, 'currency' | 'timeZone'>) => ({
+    const bind = (key: Exclude<keyof TripInfo, 'currency' | 'timeZone' | 'baseRegion'>) => ({
         value: draft[key],
         onChange: (event: { target: { value: string } }) => setDraft(prev => ({ ...prev, [key]: event.target.value })),
     });
@@ -57,6 +59,7 @@ function InfoForm({ info, onClose, onSave }: TripInfoDialogProps) {
             return;
         }
         onSave({
+            baseRegion: draft.baseRegion,
             timeZone: timeZone || undefined,
             title: draft.title.trim(), companion: draft.companion.trim(), tagline: draft.tagline.trim(),
             highlight: draft.highlight.trim(), highlightSub: draft.highlightSub.trim(), currency, notes: draft.notes,
@@ -71,6 +74,11 @@ function InfoForm({ info, onClose, onSave }: TripInfoDialogProps) {
                     여행 제목
                     <input required maxLength={100} {...bind('title')} />
                 </label>
+                <div className="mb-4 grid gap-1.5">
+                    <h3 className="text-sm font-semibold">여행 기본 지역</h3>
+                    <CatalogRegionFilters assignment optional value={draft.baseRegion ?? ALL_CATALOG_REGIONS}
+                        onChange={value => setDraft(current => ({ ...current, baseRegion: value.region ? value : null }))} />
+                </div>
                 <label className="field">
                     동행 (날짜 옆에 표시, 예: 부모님과 둘이)
                     <input maxLength={300} {...bind('companion')} />

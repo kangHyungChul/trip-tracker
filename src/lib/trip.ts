@@ -222,6 +222,15 @@ export function validateTrip(value: unknown): Trip {
         notes: value.notes,
         days: value.days.map(day => validateDay(day, dayIds, itemIds)),
     };
+    if (value.baseRegion === null) trip.baseRegion = null;
+    else if (value.baseRegion !== undefined) {
+        const base = value.baseRegion;
+        if (!isObject(base) || typeof base.region !== 'string' || typeof base.area !== 'string'
+            || !/^[a-z0-9-]{1,64}$/.test(base.region) || !/^[a-z0-9-]{0,64}$/.test(base.area)) {
+            throw new Error('여행 기본 지역을 확인하세요.');
+        }
+        trip.baseRegion = { region: base.region, area: base.area };
+    }
     if (value.candidates !== undefined && (!Array.isArray(value.candidates) || value.candidates.length > 3000)) throw new Error('장소 후보 목록을 확인하세요.');
     trip.candidates = ((value.candidates ?? []) as unknown[]).map(item => validateCandidate(item, itemIds));
     if (trip.candidates.length > 3000) throw new Error('장소 후보는 여행당 최대 3000개입니다.');
@@ -286,9 +295,9 @@ export function blankDay(date = ''): Omit<Day, 'id'> {
 }
 
 /** 이름만으로 새 여행 만들기 (날짜는 나중에 하나씩 추가) */
-export function createTrip(title: string): Trip {
+export function createTrip(title: string, baseRegion?: Trip['baseRegion']): Trip {
     return validateTrip({
         version: 3, id: newId(), title: title.trim(), companion: '', tagline: '', highlight: '', highlightSub: '',
-        travelers: 2, currency: DEFAULT_CURRENCY, notes: '', days: [],
+        travelers: 2, currency: DEFAULT_CURRENCY, notes: '', days: [], baseRegion,
     });
 }

@@ -17,6 +17,8 @@ import { LoadingSkeleton } from './LoadingSkeleton';
 import { PlaceCategoryIcon } from './PlaceCategoryIcon';
 import { CatalogPlacesMap } from './CatalogPlacesMap';
 import { CatalogRegionFilters } from './CatalogRegionFilters';
+import { ManageCatalogRegions } from './ManageCatalogRegions';
+import { useCatalogRegions } from '../hooks/useCatalogRegions';
 import { ALL_CATALOG_REGIONS, groupCatalogPlaces, matchesCatalogRegion } from '../lib/catalogRegions';
 import { CatalogPlaceFields } from './CatalogPlaceFields';
 
@@ -31,6 +33,8 @@ const publicationHelp = {
 };
 
 export function CatalogAdmin() {
+    const { regions } = useCatalogRegions();
+    const [manageRegions, setManageRegions] = useState(false);
     const toast = useToast();
     const confirm = useConfirm();
     const [drafts, setDrafts] = useState<PlaceDraft[]>([]);
@@ -146,11 +150,11 @@ export function CatalogAdmin() {
     const query = placeSearchKeyword(filter);
     const visibleDrafts = useMemo(() => drafts.filter(item => {
         return categoryMatches(item.category, category)
-            && matchesCatalogRegion(item, region)
+            && matchesCatalogRegion(item, region, regions)
             && (publication === 'all' || publications.get(item.id) === publication)
             && matchesPlaceSearch(query, [item.name, item.local_name, item.aliases, item.address]);
-    }), [drafts, publications, category, publication, query, region]);
-    const groupedDrafts = useMemo(() => groupCatalogPlaces(visibleDrafts), [visibleDrafts]);
+    }), [drafts, publications, category, publication, query, region, regions]);
+    const groupedDrafts = useMemo(() => groupCatalogPlaces(visibleDrafts, regions), [visibleDrafts, regions]);
     const counts = { all: drafts.length, draft: 0, published: 0, pending: 0 };
     for (const state of publications.values()) counts[state] += 1;
     const filtered = Boolean(query || category || region.region || publication !== 'all');
@@ -214,6 +218,7 @@ export function CatalogAdmin() {
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <h2 className="font-semibold">장소 목록 <span className="text-sm font-normal text-muted">{loading ? '' : visibleDrafts.length}</span></h2>
                             <div className="flex flex-wrap gap-2">
+                                <button type="button" className="btn btn-outline btn-mini" onClick={() => setManageRegions(true)}>지역 관리</button>
                                 <label className="relative inline-flex rounded-lg focus-within:ring-2 focus-within:ring-green">
                                     <span className="btn btn-outline btn-mini pointer-events-none">JSON 가져오기</span>
                                     <input className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed" aria-label="여행 JSON에서 장소 가져오기"
@@ -273,6 +278,7 @@ export function CatalogAdmin() {
                 </section>
             </div>
 
+            {manageRegions && <ManageCatalogRegions onClose={() => setManageRegions(false)} />}
             <Modal open={editor !== null} onClose={closeEditor} onCancel={closeEditor} labelledBy="catalog-editor-title">
                 <form ref={editorForm} key={`${editor}:${editorRevision}`} onChange={() => setDirty(true)} onSubmit={submit}>
                     <ModalHead id="catalog-editor-title" title={draft?.name ?? '새 장소'} subtitle={editorStatus ? <PublicationStatus state={editorStatus} /> : '아직 저장되지 않은 장소'} onClose={closeEditor} />

@@ -1,25 +1,26 @@
 import { matchesPlaceSearch, placeSearchKeyword } from '../lib/placeSearchText';
 import { useEffect, useMemo, useState } from 'react';
 import type { Candidate } from '../types';
-import { catalogPlaceMarker, findCatalogPlaces, type CatalogPlace } from '../lib/placeCatalog';
+import { catalogPlaceMarker, findPlacesByRegion, type CatalogPlace } from '../lib/placeCatalog';
 import { errorMessage } from '../lib/errors';
 import { categoryMatches } from '../lib/placeCategories';
-import { PlaceCategoryOptions } from './PlaceCategoryOptions';
+import { PlaceCategoryChips } from './PlaceCategoryChips';
 import { memberAuthConfigured } from '../lib/memberAuth';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { PlaceCategoryIcon } from './PlaceCategoryIcon';
 import { CatalogPlacesMap } from './CatalogPlacesMap';
 import { CatalogRegionFilters } from './CatalogRegionFilters';
-import { ALL_CATALOG_REGIONS, catalogRegionBounds, matchesCatalogRegion } from '../lib/catalogRegions';
+import { ALL_CATALOG_REGIONS, matchesCatalogRegion, type CatalogRegionFilter } from '../lib/catalogRegions';
 
-export function RegisteredPlacePicker({ candidates, onCatalog, onCandidate }: {
+export function RegisteredPlacePicker({ candidates, initialRegion, onCatalog, onCandidate }: {
     candidates: Candidate[];
+    initialRegion?: CatalogRegionFilter;
     onCatalog: (place: CatalogPlace) => void;
     onCandidate: (id: string) => void;
 }) {
     const [query, setQuery] = useState('');
     const [category, setCategory] = useState('');
-    const [region, setRegion] = useState(ALL_CATALOG_REGIONS);
+    const [region, setRegion] = useState(initialRegion ?? ALL_CATALOG_REGIONS);
     const [results, setResults] = useState<CatalogPlace[]>([]);
     const [pending, setPending] = useState(memberAuthConfigured);
     const [error, setError] = useState('');
@@ -38,9 +39,9 @@ export function RegisteredPlacePicker({ candidates, onCatalog, onCandidate }: {
         if (!memberAuthConfigured) return;
         let active = true;
         const timer = window.setTimeout(() => {
-            void findCatalogPlaces(keyword, category, catalogRegionBounds(region)).then(rows => {
+            void findPlacesByRegion(keyword, category, region).then(rows => {
                 if (!active) return;
-                setResults(rows.map(row => row.place).filter(place => matchesCatalogRegion(place, region)));
+                setResults(rows.map(row => row.place));
                 setError('');
             }).catch(problem => {
                 if (active) {
@@ -65,13 +66,11 @@ export function RegisteredPlacePicker({ candidates, onCatalog, onCandidate }: {
             }
             setQuery(event.target.value);
         }} />
-        <select aria-label="등록된 장소 카테고리" value={category} onChange={event => {
+        <PlaceCategoryChips ariaLabel="등록된 장소 카테고리" value={category} onChange={value => {
             setPending(memberAuthConfigured);
             setError('');
-            setCategory(event.target.value);
-        }}>
-            <PlaceCategoryOptions all />
-        </select>
+            setCategory(value);
+        }} className="max-phone:flex-nowrap max-phone:overflow-x-auto" />
         <CatalogRegionFilters value={region} onChange={value => {
             setPending(memberAuthConfigured);
             setError('');

@@ -9,6 +9,7 @@ import { initTripStore } from './lib/tripStore';
 import { ConfirmProvider } from './hooks/useConfirm';
 import { MapsProvider } from './hooks/useMaps';
 import { ToastProvider } from './hooks/useToast';
+import { CatalogRegionsProvider } from './hooks/useCatalogRegions';
 
 initTripStore();
 
@@ -20,7 +21,7 @@ createRoot(document.getElementById('root')!).render(
             <ConfirmProvider>
                 {/* Google 지도 스크립트 로드 + 상태 공유 (키가 없으면 지도 없이 동작) */}
                 <MapsProvider>
-                    <App />
+                    <CatalogRegionsProvider><App /></CatalogRegionsProvider>
                 </MapsProvider>
             </ConfirmProvider>
         </ToastProvider>

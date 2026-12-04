@@ -16,6 +16,7 @@ function publicContent(place: CatalogPlace) {
         place.name, place.local_name, place.aliases, place.category, place.lat, place.lng,
         place.address, place.description, place.hours, place.website, place.icon ?? null,
         place.icon_color?.toLowerCase() ?? null, normalizedDetails(place.category_details ?? {}),
+        place.region_id ?? null, place.area_id ?? null,
     ];
 }
 

@@ -12,7 +12,8 @@ import { currentCandidateId, type ScheduleCandidateInput } from '../lib/itinerar
 import { CandidateList } from '../components/CandidateList';
 import { ScheduleList } from '../components/ScheduleList';
 import { DayInfoPanel } from '../components/DayInfoPanel';
-import { TripCategorySelect, TripListSection } from '../components/TripListSection';
+import { TripListSection } from '../components/TripListSection';
+import { PlaceCategoryChips } from '../components/PlaceCategoryChips';
 import { applyCoordinateChanges } from '../components/CoordinateCorrection';
 import { effectiveStop } from '../lib/planning';
 import type { TripInfo } from '../components/TripInfoDialog';
@@ -369,7 +370,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
             <button type="button" className="btn btn-primary" onClick={() => setDialog({ type: 'editDay', id: null })}><Plus className="icon" />첫 날짜 추가</button>
             <button type="button" className="btn btn-outline ml-2" onClick={() => setDialog({ type: 'editCandidate', id: null })}><Plus className="icon" />후보 추가</button>
             <div className="mt-5 text-left">
-                <TripCategorySelect view="candidates" value={categories.candidates}
+                <PlaceCategoryChips ariaLabel="후보 카테고리" value={categories.candidates}
                     onChange={value => setCategories(current => ({ ...current, candidates: value }))} />
                 {candidateList}
             </div>

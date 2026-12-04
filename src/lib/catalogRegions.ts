@@ -1,7 +1,23 @@
 type Bounds = { south: number; west: number; north: number; east: number };
 type LocatedPlace = { lat: number | null; lng: number | null };
-type Area = { key: string; label: string; bounds: Bounds };
-type Region = Area & { areas: Area[] };
+type Area = { key: string; label: string; bounds?: Bounds };
+export type Region = Area & { areas: Area[] };
+type AssignedPlace = LocatedPlace & { region_id?: string | null; area_id?: string | null };
+
+export interface CatalogRegionRow {
+    id: string;
+    parent_id: string | null;
+    label: string;
+}
+
+export function catalogRegionsFromRows(rows: readonly CatalogRegionRow[]): Region[] {
+    return rows.filter(row => !row.parent_id).map(row => ({
+        key: row.id, label: row.label,
+        areas: rows.filter(child => child.parent_id === row.id).map(child => ({
+            key: child.id.slice(row.id.length + 1), label: child.label,
+        })),
+    }));
+}
 
 function area(key: string, label: string, south: number, west: number, north: number, east: number): Area {
     return { key, label, bounds: { south, west, north, east } };
@@ -35,10 +51,20 @@ function contains({ lat, lng }: LocatedPlace, { south, west, north, east }: Boun
     return lat !== null && lng !== null && lat >= south && lat <= north && lng >= west && lng <= east;
 }
 
-export function catalogRegionOf(place: LocatedPlace) {
-    const region = CATALOG_REGIONS.find(item => contains(place, item.bounds));
+export function catalogRegionOf(place: AssignedPlace, regions: readonly Region[] = CATALOG_REGIONS) {
+    if (place.region_id) {
+        const index = regions.findIndex(item => item.key === place.region_id);
+        const region = regions[index];
+        const subIndex = region?.areas.findIndex(item => region.key + ':' + item.key === place.area_id) ?? -1;
+        const sub = region?.areas[subIndex];
+        return { region: place.region_id, area: sub?.key ?? 'other',
+            label: (region?.label ?? place.region_id) + ' / ' + (sub?.label ?? '기타 주변 지역'),
+            order: (index < 0 ? regions.length : index) * 100 + (subIndex < 0 ? 99 : subIndex) };
+    }
+    if (place.region_id === null) return { region: 'other', area: '', label: '미분류 지역', order: regions.length * 100 };
+    const region = CATALOG_REGIONS.find(item => item.bounds && contains(place, item.bounds));
     if (!region) return { region: 'other', area: '', label: '기타 지역·좌표 미등록', order: CATALOG_REGIONS.length * 100 };
-    const index = region.areas.findIndex(item => contains(place, item.bounds));
+    const index = region.areas.findIndex(item => item.bounds && contains(place, item.bounds));
     const sub = region.areas[index];
     return {
         region: region.key, area: sub?.key ?? 'other',
@@ -47,9 +73,9 @@ export function catalogRegionOf(place: LocatedPlace) {
     };
 }
 
-export function matchesCatalogRegion(place: LocatedPlace, filter: CatalogRegionFilter) {
+export function matchesCatalogRegion(place: AssignedPlace, filter: CatalogRegionFilter, regions?: readonly Region[]) {
     if (!filter.region) return true;
-    const region = catalogRegionOf(place);
+    const region = catalogRegionOf(place, regions);
     return region.region === filter.region && (!filter.area || region.area === filter.area);
 }
 
@@ -58,10 +84,10 @@ export function catalogRegionBounds(filter: CatalogRegionFilter): Bounds | undef
     return region?.areas.find(item => item.key === filter.area)?.bounds ?? region?.bounds;
 }
 
-export function groupCatalogPlaces<T extends LocatedPlace>(places: readonly T[]) {
+export function groupCatalogPlaces<T extends AssignedPlace>(places: readonly T[], regions?: readonly Region[]) {
     const groups = new Map<number, { label: string; places: T[] }>();
     for (const place of places) {
-        const { order, label } = catalogRegionOf(place);
+        const { order, label } = catalogRegionOf(place, regions);
         const group = groups.get(order);
         if (group) group.places.push(place);
         else groups.set(order, { label, places: [place] });

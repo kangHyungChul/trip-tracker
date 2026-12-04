@@ -9,6 +9,7 @@ import { markDirty } from './sync';
 import { readTrip, writeTrip } from './tripStore';
 import type { CandidateCategory, Trip } from '../types';
 import { catalogDetailText, type CatalogDetails } from './catalogDetails';
+import { catalogRegionOf, type CatalogRegionFilter } from './catalogRegions';
 
 export interface CatalogPlace {
     id: string;
@@ -19,6 +20,8 @@ export interface CatalogPlace {
     icon?: CandidateCategory | null;
     icon_color?: string | null;
     category_details?: CatalogDetails;
+    region_id?: string | null;
+    area_id?: string | null;
     lat: number | null;
     lng: number | null;
     address: string;
@@ -43,6 +46,17 @@ export async function findCatalogPlaces(keyword: string, category: string, area?
     const client = await getMemberClient();
     const { data, error } = await client.rpc('search_catalog_places', {
         keyword, category_filter: catalogCategoryFilter(category), ...area,
+    });
+    if (error) throw error;
+    return data ?? [];
+}
+
+export async function findPlacesByRegion(keyword: string, category: string, region: CatalogRegionFilter): Promise<PlaceResult[]> {
+    if (!region.region) return findCatalogPlaces(keyword, category);
+    const client = await getMemberClient();
+    const { data, error } = await client.rpc('search_catalog_places_in_region', {
+        keyword, category_filter: catalogCategoryFilter(category), requested_region: region.region,
+        requested_area: region.area === 'other' ? 'other' : region.area ? region.region + ':' + region.area : null,
     });
     if (error) throw error;
     return data ?? [];
@@ -96,7 +110,10 @@ export function catalogDraftsFromTrip(payload: unknown, existing: PlaceDraft[]):
         const key = draftKey(place);
         if (!place.name || seen.has(key)) return;
         seen.add(key);
-        drafts.push({ ...place, category, icon: place.icon ?? (category !== place.category ? place.category : null) });
+        const region = catalogRegionOf(place);
+        drafts.push({ ...place, category, icon: place.icon ?? (category !== place.category ? place.category : null),
+            region_id: region.region === 'other' ? null : region.region,
+            area_id: region.area && region.area !== 'other' ? region.region + ':' + region.area : null });
     }
 
     for (const candidate of trip.candidates ?? []) {

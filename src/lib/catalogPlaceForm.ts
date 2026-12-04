@@ -20,9 +20,12 @@ export function readCatalogPlaceForm(data: FormData, id: string): PlaceDraft {
         if (menu.length) categoryDetails.menuItems = menu;
     }
     const icon = value('icon');
+    const region = value('catalog_region');
+    const area = value('catalog_area');
     return {
         icon: isStopIcon(icon) ? icon : null, icon_color: iconColor(value('icon_color')), category_details: categoryDetails,
         id, name: value('name'), local_name: value('local_name'),
+        region_id: region || null, area_id: region && area ? region + ':' + area : null,
         aliases: value('aliases'), category, address: value('address'),
         lat: position?.lat ?? null, lng: position?.lng ?? null,
         description: value('description'), hours: value('hours'), website: value('website'),

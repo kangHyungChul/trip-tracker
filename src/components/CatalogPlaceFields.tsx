@@ -1,4 +1,6 @@
 import { Disclosure } from './common';
+import { CatalogRegionFilters } from './CatalogRegionFilters';
+import { catalogRegionOf } from '../lib/catalogRegions';
 import { DEFAULT_ICON_COLOR } from '../lib/iconColors';
 import { useState } from 'react';
 import type { PlaceDraft } from '../lib/placeCatalog';
@@ -15,9 +17,15 @@ export function CatalogPlaceFields({ place, bias, onChange }: {
     const [category, setCategory] = useState(place.category);
     const [icon, setIcon] = useState(place.icon ?? undefined);
     const [color, setColor] = useState(place.icon_color ?? undefined);
+    const [region, setRegion] = useState(() => {
+        const current = catalogRegionOf(place);
+        return { region: current.region === 'other' ? '' : current.region,
+            area: place.area_id?.split(':').at(-1) ?? (current.area === 'other' ? '' : current.area) };
+    });
     const fields = categoryPlaceFields(category);
 
     return <>
+        <CatalogRegionFilters assignment value={region} onChange={value => { setRegion(value); onChange(); }} />
         <PlaceRegistrationFields initial={place} bias={bias} showAddress mapIcon={{ category: icon ?? category, color: color ?? DEFAULT_ICON_COLOR }}
             onLocated={onChange} onCategoryChange={setCategory} />
         <Disclosure title="지도 아이콘">

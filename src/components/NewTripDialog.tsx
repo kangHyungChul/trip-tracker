@@ -2,11 +2,13 @@
 
 import { useState, type FormEvent } from 'react';
 import { Modal, ModalFooter, ModalHead } from './Modal';
+import { CatalogRegionFilters } from './CatalogRegionFilters';
+import { ALL_CATALOG_REGIONS, type CatalogRegionFilter } from '../lib/catalogRegions';
 
 interface NewTripDialogProps {
     open: boolean;
     onClose: () => void;
-    onCreate: (title: string) => void;
+    onCreate: (title: string, region: CatalogRegionFilter) => void;
 }
 
 export function NewTripDialog(props: NewTripDialogProps) {
@@ -19,9 +21,10 @@ export function NewTripDialog(props: NewTripDialogProps) {
 
 function NewTripForm({ onClose, onCreate }: NewTripDialogProps) {
     const [title, setTitle] = useState('');
+    const [region, setRegion] = useState(ALL_CATALOG_REGIONS);
     const submit = (event: FormEvent) => {
         event.preventDefault();
-        if (title.trim()) onCreate(title.trim());
+        if (title.trim() && region.region) onCreate(title.trim(), region);
     };
     return (
         <form onSubmit={submit}>
@@ -32,11 +35,15 @@ function NewTripForm({ onClose, onCreate }: NewTripDialogProps) {
                     {/* autoFocus: 모달이 열리면 바로 입력할 수 있게 */}
                     <input required autoFocus maxLength={100} placeholder="예: 오사카 가족 여행" value={title} onChange={event => setTitle(event.target.value)} />
                 </label>
-                <p className="text-[12px] text-muted">만든 뒤 여행 화면에서 ‘날짜’ 추가 버튼으로 날짜를 추가하고 장소를 채우세요.</p>
+                <div className="mt-3 grid gap-1.5">
+                    <h3 className="text-sm font-semibold">여행 기본 지역</h3>
+                    <CatalogRegionFilters assignment value={region} onChange={setRegion} />
+                </div>
+                <p className="mt-2 text-xs text-muted">일정에 장소를 추가할 때 이 지역을 먼저 보여줍니다.</p>
             </div>
             <ModalFooter>
                 <button type="button" className="btn btn-outline" onClick={onClose}>취소</button>
-                <button type="submit" className="btn btn-primary">여행 만들기</button>
+                <button type="submit" className="btn btn-primary" disabled={!region.region || !title.trim()}>여행 만들기</button>
             </ModalFooter>
         </form>
     );

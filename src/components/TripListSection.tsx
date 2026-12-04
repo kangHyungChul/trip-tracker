@@ -1,24 +1,10 @@
 import { useRef, type ReactNode } from 'react';
-import { Check, Pencil, Search, SlidersHorizontal, X } from 'lucide-react';
+import { Check, Pencil, Search, X } from 'lucide-react';
 import type { Stop } from '../types';
 import { SortableStopList } from './SortableStopList';
-import { PlaceCategoryOptions } from './PlaceCategoryOptions';
+import { PlaceCategoryChips } from './PlaceCategoryChips';
 
 export type TripListView = 'route' | 'candidates';
-
-export function TripCategorySelect({ view, value, onChange, compact = false }: {
-    view: TripListView; value: string; onChange: (value: string) => void; compact?: boolean;
-}) {
-    const select = <select aria-label={view === 'route' ? '일정 장소 카테고리' : '후보 카테고리'} value={value}
-        onChange={event => onChange(event.target.value)}
-        className={compact ? 'absolute inset-0 h-full w-full cursor-pointer opacity-0' : 'mb-2 max-w-full rounded-lg border border-line bg-paper px-2 py-1 text-xs'}>
-        <PlaceCategoryOptions all />
-    </select>;
-    if (!compact) return select;
-    return <label className={`relative grid size-11 shrink-0 place-items-center rounded-lg border border-line focus-within:ring-2 focus-within:ring-green ${value ? 'bg-light text-green' : 'bg-paper text-muted'}`}>
-        <SlidersHorizontal className="size-4" aria-hidden="true" />{select}
-    </label>;
-}
 
 interface Props {
     stops: Stop[];
@@ -104,11 +90,11 @@ export function TripListSection({ stops, candidateCount, layout, view, onViewCha
                             )}
                         </button>
                     )}
-                    {!reorder && layout === 'phone' && <TripCategorySelect compact view={view} value={category} onChange={onCategoryChange} />}
                 </div>
             </div>
-            {!reorder && layout !== 'phone' && <TripCategorySelect view={view} value={category} onChange={onCategoryChange} />}
 
+            {!reorder && <PlaceCategoryChips value={category} onChange={onCategoryChange} ariaLabel={view === 'route' ? '일정 장소 카테고리' : '후보 카테고리'}
+                className="mb-2 max-phone:flex-nowrap max-phone:overflow-x-auto max-phone:pb-1" />}
             {view === 'candidates' ? (
                 candidates
             ) : reorder ? (

@@ -185,7 +185,7 @@ Supabase URL·공개 키가 있으면 모든 저장·편집이 Supabase 공용 �
 - 회원 인증 프로젝트는 배포 환경의 `VITE_SUPABASE_URL`과 `VITE_SUPABASE_PUBLISHABLE_KEY`로 지정합니다. 기존 환경의 `VITE_SUPABASE_ANON_KEY`도 지원합니다.
 - 사용자는 `/#/account`에서 이메일과 비밀번호로 가입할 수 있습니다. 이메일 확인을 사용하는 프로젝트는 배포 앱의 기본 URL을 Supabase Authentication → URL Configuration에 등록합니다. 확인 링크를 다른 브라우저에서 열었다면 이메일 확인 뒤 계정 화면에서 직접 로그인할 수 있습니다.
 - 회원가입 시 `public.member_roles`에 이메일과 기본 역할 `member`가 자동으로 등록됩니다. 인증 계정의 이메일 변경도 반영됩니다.
-- 운영 Supabase의 Table Editor에서 `member_roles`를 열고, 이메일 확인을 마친 계정을 `email`로 찾습니다. 해당 행의 `role`을 `admin`으로 변경하고 저장한 뒤 어드민 화면을 새로고침합니다.
+- 운영 Supabase의 Table Editor에서 `member_roles`를 열고, 이메일 확인을 마친 계정을 `email`로 찾습니다. 해당 행을 편집해 `role` 드롭다운에서 `admin`을 선택하고 저장한 뒤 어드민 화면을 새로고침합니다. 일반 회원으로 되돌리려면 `member`를 선택합니다.
 - 관리자 권한을 회수하려면 같은 행의 `role`을 `member`로 바꿉니다. 회원 앱은 본인의 역할만 조회할 수 있습니다.
 
 기존 공유 여행의 접근 정책은 공개 공유 모델입니다. 이번 로그인은 회원·어드민 인증에 적용됩니다. 회원 전용 여행 저장으로 전환할 때는 기존 여행의 소유자·공유 권한과 로컬 데이터 귀속을 별도로 이전해야 합니다.

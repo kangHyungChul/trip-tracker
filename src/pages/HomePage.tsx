@@ -69,12 +69,12 @@ export function HomePage({ onOpenSettings }: HomePageProps) {
         };
     }, []);
 
-    const create = (title: string) => {
+    const create = (title: string, baseRegion: NonNullable<Parameters<typeof createTrip>[1]>) => {
         if (!canAddTrip()) {
             toast(`여행은 최대 ${MAX_TRIPS}개까지 저장할 수 있습니다.`);
             return;
         }
-        const trip = createTrip(title);
+        const trip = createTrip(title, baseRegion);
         if (!writeTrip(trip)) toast('저장 공간이 부족해 현재 화면에서만 임시로 보관됩니다. 여행을 백업 파일로 내려받아 주세요.');
         markDirty(trip.id); // Supabase 업로드 예약
         setNewOpen(false);

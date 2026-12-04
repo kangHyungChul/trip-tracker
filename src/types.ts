@@ -99,6 +99,7 @@ export interface Day {
 /** 여행 전체 (저장 단위) */
 export interface Trip {
     version: 3;
+    baseRegion?: { region: string; area: string } | null;
     timeZone?: string;
     id: string;           // 여행 ID (영문·숫자·-·_). 기기 저장 키와 클라우드 trip_key 로 사용
     title: string;        // 여행 제목

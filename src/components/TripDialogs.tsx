@@ -1,6 +1,7 @@
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { BookOpen, MapPinPlus } from 'lucide-react';
 import { RegisteredPlacePicker } from './RegisteredPlacePicker';
+import { catalogRegionOf } from '../lib/catalogRegions';
 import type { CatalogPlace } from '../lib/placeCatalog';
 import { Modal, ModalHead } from './Modal';
 import { lazy, Suspense, type ComponentProps } from 'react';
@@ -58,6 +59,11 @@ export function TripDialogs({ dialog, onPickRegistered, onBackToAddMode, onPickC
     const editCandidate = editCandidateId ? trip.candidates?.find(candidate => candidate.id === editCandidateId) ?? null : null;
     const schedulingCandidate = trip.candidates?.find(item => item.id === scheduleCandidateId);
     const editDay = editDayId ? trip.days.find(item => item.id === editDayId) ?? null : null;
+    const firstStop = trip.days.find(item => item.stops.length)?.stops[0];
+    const inferredRegion = firstStop && catalogRegionOf(firstStop).region;
+    const baseRegion = trip.baseRegion === undefined
+        ? (inferredRegion && inferredRegion !== 'other' ? { region: inferredRegion, area: '' } : undefined)
+        : trip.baseRegion ?? undefined;
     return (
         <>
             {(dialog?.type === 'addStop' || dialog?.type === 'pickStop') && day && (
@@ -66,7 +72,7 @@ export function TripDialogs({ dialog, onPickRegistered, onBackToAddMode, onPickC
                     {dialog.type === 'pickStop' ? (
                         <>
                             <button type="button" className="btn btn-text mx-5 mt-3" onClick={onBackToAddMode}>← 추가 방식 선택</button>
-                            <RegisteredPlacePicker candidates={trip.candidates ?? []} onCatalog={onAddRegistered} onCandidate={onPickCandidate} />
+                            <RegisteredPlacePicker candidates={trip.candidates ?? []} initialRegion={baseRegion} onCatalog={onAddRegistered} onCandidate={onPickCandidate} />
                         </>
                     ) : (
                     <div className="grid gap-2 p-5">
@@ -105,7 +111,7 @@ export function TripDialogs({ dialog, onPickRegistered, onBackToAddMode, onPickC
             <StopDetailDialog stop={detailStop} date={day?.date ?? ''} timeZone={trip.timeZone} checkedAt={trip.checkedAt} onClose={() => closeDialog('detail')} />
             <TripInfoDialog
                 open={dialog?.type === 'info'}
-                info={{ title: trip.title, companion: trip.companion, tagline: trip.tagline, highlight: trip.highlight, highlightSub: trip.highlightSub, currency: trip.currency, notes: trip.notes, timeZone: trip.timeZone }}
+                info={{ title: trip.title, companion: trip.companion, tagline: trip.tagline, highlight: trip.highlight, highlightSub: trip.highlightSub, currency: trip.currency, notes: trip.notes, timeZone: trip.timeZone, baseRegion: trip.baseRegion }}
                 onClose={() => closeDialog('info')}
                 onSave={saveInfo}
             />
