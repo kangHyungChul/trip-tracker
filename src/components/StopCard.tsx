@@ -56,7 +56,7 @@ export function StopCard({ stop, number, selected, onFocus, onToggleDone, onDeta
                         <span className="grid size-5 shrink-0 place-items-center rounded-md" style={iconMarkerStyle(stop.iconColor ?? DEFAULT_CANDIDATE_COLOR)}>
                             <StopIcon name={stopIconName(stop)} className="size-3.5" />
                         </span>
-                        <span className={stop.done ? 'line-through' : undefined}>{stop.title}</span>
+                        <span className={`min-w-0 wrap-anywhere ${stop.done ? 'line-through' : ''}`}>{stop.title}</span>
                     </h3>
                 </div>
                 <input
@@ -76,7 +76,7 @@ export function StopCard({ stop, number, selected, onFocus, onToggleDone, onDeta
                 {extras}
                 <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-2 print:hidden">
                     <ExternalLink href={gmaps(stopDestination(stop), true, stop.mode)} className="navlink">길찾기</ExternalLink>
-                    <button type="button" onClick={() => onDetail(stop.id)} className="min-h-8 rounded-lg border border-line bg-paper px-2.5 text-xs font-semibold text-ink hover:bg-bg">자세히</button>
+                    <button type="button" onClick={() => onDetail(stop.id)} className="min-h-8 rounded-lg border border-line max-phone:min-h-11 bg-paper px-2.5 text-xs font-semibold text-ink hover:bg-bg">자세히</button>
                 </div>
             </div>
         </article>

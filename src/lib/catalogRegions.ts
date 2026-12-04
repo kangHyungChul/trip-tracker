@@ -85,12 +85,13 @@ export function catalogRegionBounds(filter: CatalogRegionFilter): Bounds | undef
 }
 
 export function groupCatalogPlaces<T extends AssignedPlace>(places: readonly T[], regions?: readonly Region[]) {
-    const groups = new Map<number, { label: string; places: T[] }>();
+    const groups = new Map<string, { key: string; label: string; order: number; places: T[] }>();
     for (const place of places) {
-        const { order, label } = catalogRegionOf(place, regions);
-        const group = groups.get(order);
+        const { region, area, order, label } = catalogRegionOf(place, regions);
+        const key = region + ':' + area;
+        const group = groups.get(key);
         if (group) group.places.push(place);
-        else groups.set(order, { label, places: [place] });
+        else groups.set(key, { key, label, order, places: [place] });
     }
-    return [...groups].sort(([a], [b]) => a - b).map(([, group]) => group);
+    return [...groups.values()].sort((a, b) => a.order - b.order || a.label.localeCompare(b.label, 'ko'));
 }

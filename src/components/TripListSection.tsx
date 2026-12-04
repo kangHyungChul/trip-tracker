@@ -30,7 +30,7 @@ export function TripListSection({ stops, candidateCount, layout, view, onViewCha
         <section className="min-w-0">
             {/* 탭 줄 고정 위치: 휴대폰은 바텀시트 목록 맨 위(top-0), 좁은 화면은 상단 바·날짜 탭 아래 */}
             <div
-                className={`mb-3.5 flex min-w-0 justify-between gap-2.5 print:hidden ${layout === 'phone' ? 'items-center' : layout === 'desktop' ? 'flex-col items-stretch' : 'flex-wrap items-center'} ${
+                className={`mb-2 flex min-w-0 justify-between gap-2.5 print:hidden ${layout === 'phone' ? 'flex-wrap items-center' : layout === 'desktop' ? 'flex-col items-stretch' : 'flex-wrap items-center'} ${
                     layout === 'phone' ? 'sticky top-0 z-[2] gap-1 bg-paper py-1' : layout === 'desktop'
                         ? 'sticky top-0 z-[2] bg-paper py-3' : 'max-tab:sticky max-tab:top-[52px] max-tab:z-[2] max-tab:bg-bg max-tab:py-[9px] max-phone:top-[75px]'
                 }`}
@@ -47,13 +47,13 @@ export function TripListSection({ stops, candidateCount, layout, view, onViewCha
                             type="button"
                             onClick={() => onViewChange(key)}
                             aria-pressed={view === key}
-                            className={`flex min-h-8 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold whitespace-nowrap max-phone:min-h-10 max-phone:px-1.5 ${view === key ? 'bg-paper text-accent-ink shadow-sm' : 'text-muted hover:bg-paper/70'}`}
+                            className={`flex min-h-8 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold whitespace-nowrap max-phone:min-h-11 max-phone:px-1.5 ${view === key ? 'bg-paper text-accent-ink shadow-sm' : 'text-muted hover:bg-paper/70'}`}
                         >
                             {label}<span className={`rounded-full px-1.5 text-[10px] tabular-nums max-phone:hidden ${view === key ? 'bg-light' : 'bg-paper'}`}>{count}</span>
                         </button>
                     ))}
                 </div>
-                <div className={`flex min-w-0 items-center gap-1.5 ${layout === 'phone' ? 'flex-1' : 'flex-wrap'}`}>
+                <div className={`flex min-w-0 items-center gap-1.5 ${layout === 'phone' ? 'min-w-[8rem] flex-1' : 'flex-wrap'}`}>
 
                     {/* 순서 편집 중에는 검색으로 일부만 보이면 순서가 헷갈리므로 검색칸을 숨깁니다. */}
                     {!reorder && (
@@ -99,7 +99,7 @@ export function TripListSection({ stops, candidateCount, layout, view, onViewCha
                 candidates
             ) : reorder ? (
                 <>
-                    <p className="mb-3 text-[11px] text-muted">변경은 바로 저장됩니다. 손잡이를 끌어 순서를 바꾸거나 각 장소의 편집·삭제 버튼을 사용하세요.</p>
+                    <p className="mb-3 text-xs text-muted">변경은 바로 저장됩니다. 손잡이를 끌어 순서를 바꾸거나 각 장소의 편집·삭제 버튼을 사용하세요.</p>
                     {stops.length ? <SortableStopList stops={stops} onReorder={reorderStops} onEdit={onEditStop} onDelete={onDeleteStop} />
                         : <p className="rounded-lg border border-dashed border-line p-4 text-center text-sm text-muted">이 날짜에 남은 장소가 없습니다.</p>}
                 </>

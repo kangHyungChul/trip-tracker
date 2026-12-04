@@ -189,14 +189,14 @@ export function BottomSheet({ snap, onSnapChange, onHeightsChange, header, child
                     type="button"
                     onClick={() => onSnapChange(NEXT_ON_TAP[snap])}
                     aria-label={snap === 'full' ? '목록 줄이기' : '목록 펼치기'}
-                    className="flex w-full justify-center rounded-none pt-2.5 pb-1.5"
+                    className="flex w-full justify-center rounded-none pt-3 pb-2"
                 >
                     <span className="block h-1 w-10 rounded-full bg-line" />
                 </button>
                 {header}
             </div>
             {/* overscroll-contain: 목록 끝까지 스크롤해도 바깥(페이지)이 같이 움직이지 않게 */}
-            <div ref={scrollerRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[15px] pb-8">
+            <div ref={scrollerRef} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-3 pb-[max(2rem,env(safe-area-inset-bottom))]">
                 {children}
             </div>
         </div>

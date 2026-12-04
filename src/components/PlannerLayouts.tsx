@@ -19,7 +19,7 @@ export function DesktopPlannerLayout({ header, dayTabs, heading, list, dayInfo, 
         <div className="flex h-dvh min-h-0 flex-col overflow-hidden">
             <div className="shrink-0">{header}</div>
             <main className="flex min-h-0 flex-1 overflow-hidden">
-                <aside aria-label="여행 일정 목록" className="flex min-w-0 w-[clamp(360px,34vw,424px)] shrink-0 flex-col overflow-hidden border-r border-line bg-paper">
+                <aside aria-label="여행 일정 목록" className="flex min-w-0 w-[clamp(380px,35vw,496px)] shrink-0 flex-col overflow-hidden border-r border-line bg-paper">
                     {dayTabs}
                     <div ref={scrollerRef} className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pb-5 wrap-anywhere">
                         {heading}
@@ -87,7 +87,7 @@ export function RegularPlannerLayout({ header, intro, dayTabs, empty, heading, m
 
                         <section className="grid grid-cols-1 items-start gap-5 min-[680px]:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] print:block">
                             {/* ── 왼쪽: 지도·비용·안내 ── */}
-                            <aside className="top-5 min-[680px]:sticky print:hidden">
+                            <aside className="min-w-0 top-5 min-[680px]:sticky print:hidden">
                                 {map}
                                 {dayInfo}
                             </aside>

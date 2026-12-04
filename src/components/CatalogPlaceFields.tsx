@@ -26,9 +26,9 @@ export function CatalogPlaceFields({ place, bias, onChange }: {
     const fields = categoryPlaceFields(category);
 
     return <>
-        <CatalogRegionFilters assignment value={region} onChange={value => { setRegion(value); onChange(); }} />
         <PlaceRegistrationFields initial={place} bias={bias} showAddress mapIcon={{ category: icon ?? category, color: color ?? DEFAULT_ICON_COLOR }}
-            onLocated={onChange} onCategoryChange={setCategory} />
+            onLocated={onChange} onCategoryChange={setCategory}
+            regionFields={<CatalogRegionFilters assignment value={region} onChange={value => { setRegion(value); onChange(); }} />} />
         <Disclosure title="지도 아이콘">
             <div className="mt-3">
                 <PlaceIconPicker value={icon ?? category} color={color}

@@ -194,13 +194,14 @@
         background: var(--color-paper);
     }
     .planner-card-selected {
-        border-color: #75a6aa;
-        background: #f7fbfb;
+        border-color: color-mix(in srgb, var(--color-green) 45%, var(--color-line));
+        box-shadow: inset 2px 0 var(--color-green);
+        background: color-mix(in srgb, var(--color-light) 52%, var(--color-paper));
     }
     .itinerary-leg {
         margin-inline: 10px;
-        border-color: #a8cecf;
-        border-inline-start: 3px solid #087f8c;
+        border-color: color-mix(in srgb, var(--color-green) 28%, var(--color-line));
+        border-inline-start: 2px solid var(--color-green);
     }
     .planner-card + .itinerary-leg,
     .itinerary-leg + .planner-card,

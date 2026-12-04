@@ -11,8 +11,8 @@ interface Props {
 }
 
 const layouts = {
-    desktop: { wrapper: 'flex items-center gap-2 border-b border-line py-5', subtitle: 'truncate text-[11px] text-muted', title: 'min-w-0 truncate text-[20px] font-semibold tracking-[-0.6px]' },
-    phone: { wrapper: 'flex items-center gap-1.5 px-[15px] pb-2.5', subtitle: 'eyebrow mb-0.5 truncate text-[9px]', title: 'm-0 line-clamp-2 min-w-0 wrap-anywhere text-base leading-tight font-semibold tracking-tight' },
+    desktop: { wrapper: 'flex items-center gap-2 border-b border-line py-5', subtitle: 'truncate text-[11px] text-muted', title: 'min-w-0 wrap-anywhere text-[20px] font-semibold tracking-[-0.6px]' },
+    phone: { wrapper: 'flex items-center gap-1.5 px-[15px] pb-2.5', subtitle: 'mb-0.5 truncate text-xs text-muted', title: 'm-0 line-clamp-2 min-w-0 wrap-anywhere text-base leading-tight font-semibold tracking-tight' },
     regular: { wrapper: 'mt-[29px] mb-5 flex items-center justify-between gap-3 max-tab:mt-[23px] max-tab:mb-4', subtitle: 'eyebrow max-phone:text-[9px]', title: 'm-0 text-[23px] leading-[1.4] font-semibold tracking-[-0.8px] max-phone:text-[21px]' },
 };
 
@@ -24,7 +24,7 @@ export function PlannerHeading({ day, candidates, tripTitle, layout, onEditDay, 
     const Heading = layout === 'desktop' ? 'h1' : 'h2';
     return <div className={styles.wrapper}>
         <div className="min-w-0 flex-1">
-            {subtitle && layout !== 'phone' && <p className={styles.subtitle} title={subtitle}>{subtitle}</p>}
+            {subtitle && (layout !== 'phone' || !candidates) && <p className={styles.subtitle} title={subtitle}>{subtitle}</p>}
             <div className="flex min-w-0 items-center gap-1">
                 <Heading className={styles.title} title={title}>{title}</Heading>
                 {!candidates && <button type="button" className="grid h-8 w-8 shrink-0 place-items-center rounded-full max-phone:size-11" onClick={onEditDay} aria-label="날짜 편집" title="날짜 편집"><Pencil className="size-4" /></button>}

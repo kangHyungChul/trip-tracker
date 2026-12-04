@@ -3,7 +3,7 @@
 
 import { errorMessage } from '../lib/errors';
 import { useEffect, useState } from 'react';
-import { Bookmark, CalendarDays, Check, Cloud, MapPin, Plus, Settings, Trash2 } from 'lucide-react';
+import { Bookmark, CalendarDays, Check, Cloud, Ellipsis, MapPin, Plus, Settings, Trash2 } from 'lucide-react';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { AppHeader, headerButton, headerIconButton } from '../components/AppHeader';
 import { HomeStorageDialog } from '../components/HomeStorageDialog';
@@ -114,7 +114,7 @@ export function HomePage({ onOpenSettings }: HomePageProps) {
             <main className="mx-auto max-w-[1240px] px-8 pb-12 max-phone:px-4">
                 <section className="flex flex-wrap items-end justify-between gap-5 pt-12 pb-9 max-phone:pt-8">
                     <div className="min-w-0">
-                        <a href="#/places" className="btn btn-outline mb-4">장소 탐색</a>
+                        <a href="#/places" className="btn btn-outline mb-4 lg:hidden">장소 탐색</a>
                         <h1 className="m-0 text-[clamp(28px,3vw,40px)] leading-[1.3] font-semibold tracking-[-1.5px]">나의 여행<span className="ml-3 align-middle text-[16px] font-normal tracking-normal text-muted">{entries.length}</span></h1>
                         <p className="mt-3 max-w-[36em] text-[14px] text-muted">가보고 싶은 장소를 모으고, 하루의 동선을 계획해 보세요.</p>
                         {/* 클라우드 동기화 상태 한 줄 */}
@@ -190,8 +190,8 @@ function TripCard({ entry, onDelete }: { entry: StoredTrip; onDelete: (id: strin
         <article className="journey-card group relative h-full transition-colors">
             {/* 카드 전체를 여행 화면 링크로 (삭제 버튼은 링크 위에 따로 배치) */}
             <a href={`#/trip/${trip.id}`} className="flex h-full min-w-0 flex-col px-6 pt-6 pb-4 no-underline">
-                <p className="mb-3 pr-6 text-[12px] text-muted">{range || '날짜 미정'}{!isTripOwner(trip.id) && ' · 공유받은 여행'}</p>
-                <h2 className="m-0 pr-4 text-[23px] leading-[1.4] font-semibold tracking-[-0.7px] wrap-anywhere">{trip.title}</h2>
+                <p className="mb-3 pr-6 text-[12px] text-muted">{range || '날짜 미정'}{!isTripOwner(trip.id) && <span className="ml-2 inline-block rounded-full bg-light px-2 py-0.5 font-medium text-accent-ink">공유받은 여행</span>}</p>
+                <h2 className="m-0 pr-9 text-[23px] leading-[1.4] font-semibold tracking-[-0.7px] wrap-anywhere">{trip.title}</h2>
                 {trip.companion && <p className="mt-1 text-[12px] text-muted">{trip.companion}</p>}
                 {trip.tagline && <p className="mt-3 mb-0 line-clamp-2 text-[13px] text-muted">{trip.tagline}</p>}
                 <div className="mt-auto pt-6">
@@ -203,15 +203,17 @@ function TripCard({ entry, onDelete }: { entry: StoredTrip; onDelete: (id: strin
                     {trip.updatedAt && <small className="mt-3 block text-[11px] text-muted">{new Date(trip.updatedAt).toLocaleDateString('ko-KR')} 수정</small>}
                 </div>
             </a>
-            {isTripOwner(trip.id) && <button
-                type="button"
-                onClick={() => onDelete(trip.id, trip.title)}
-                aria-label={`${trip.title} 삭제`}
-                className="absolute top-3 right-3 rounded-md px-2 py-1 text-[16px] text-muted hover:text-danger"
-            >
-                {/* 휴지통 SVG 아이콘 (선 색이 글자색을 따라가 마우스를 올리면 빨간색) */}
-                <Trash2 className="icon" />
-            </button>}
+            {isTripOwner(trip.id) && <details className="absolute top-3 right-3 z-10">
+                <summary aria-label={trip.title + ' 더보기'} className="grid size-11 cursor-pointer list-none place-items-center rounded-lg text-muted hover:bg-bg [&::-webkit-details-marker]:hidden">
+                    <Ellipsis className="size-5" aria-hidden="true" />
+                </summary>
+                <div className="absolute top-full right-0 w-36 rounded-lg border border-line bg-paper p-1 shadow-card">
+                    <button type="button" className="btn btn-text min-h-11 w-full justify-start text-danger" onClick={event => {
+                        event.currentTarget.closest('details')?.removeAttribute('open');
+                        onDelete(trip.id, trip.title);
+                    }}><Trash2 className="size-4" aria-hidden="true" />휴지통으로</button>
+                </div>
+            </details>}
         </article>
     );
 }
