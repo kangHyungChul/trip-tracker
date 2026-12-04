@@ -5,13 +5,13 @@ import { createRoot } from 'react-dom/client';
 // 날짜 선택기 기본 CSS 를 먼저, 앱 CSS 를 나중에 불러와야 앱 쪽 보정 규칙이 우선 적용됩니다.
 import './index.css';
 import App from './App';
-import { initTripStore } from './lib/tripStore';
 import { ConfirmProvider } from './hooks/useConfirm';
 import { MapsProvider } from './hooks/useMaps';
 import { ToastProvider } from './hooks/useToast';
 import { CatalogRegionsProvider } from './hooks/useCatalogRegions';
+import { requireMemberTripStorage } from './lib/storage';
 
-initTripStore();
+requireMemberTripStorage();
 
 createRoot(document.getElementById('root')!).render(
     // StrictMode: 개발 중 effect 를 두 번 실행하는 등 잠재적 문제를 미리 드러내 줍니다. (배포 빌드에는 영향 없음)

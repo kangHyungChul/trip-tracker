@@ -1,4 +1,4 @@
-// 설정 모달: Google Maps API 키·Map ID, Supabase 연결(URL·공개 키) 관리.
+// 지도 연결 설정과 회원 여행 저장 상태를 표시합니다.
 // 화면에서 입력한 값은 이 기기에만 저장되며, 환경변수 값보다 우선합니다.
 // Google 지도 스크립트·Supabase 연결은 페이지를 열 때 한 번 정해지므로 저장 후 새로고침으로 적용합니다.
 
@@ -7,8 +7,6 @@ import { useState, type FormEvent } from 'react';
 import { Check } from 'lucide-react';
 import { cloudConnectError, isCloudEnabled } from '../lib/cloudTrips';
 import { clearGoogleMapsConfig, DEMO_MAP_ID, hasEnvGoogleKey, saveGoogleMapsConfig } from '../lib/googleMaps';
-import { readItem, removeItem, SUPABASE_CONFIG_KEY, writeItem } from '../lib/storage';
-import { checkPublicKey, normalizeSupabaseURL } from '../lib/supabaseKey';
 import { useConfirm } from '../hooks/useConfirm';
 import { useMaps } from '../hooks/useMaps';
 import { useToast } from '../hooks/useToast';
@@ -116,66 +114,12 @@ function SettingsForm({ onClose }: SettingsDialogProps) {
     );
 }
 
-/**
- * Supabase 연결 설정 영역. (지도 설정 form 안에 있으므로 버튼은 모두 type="button" 으로 제출을 막습니다)
- * 환경변수(.env.local / Vercel)에 넣었다면 여기서 입력하지 않아도 됩니다.
- */
 function SupabaseSection() {
-    const toast = useToast();
-    const confirm = useConfirm();
-    const hasDeviceConfig = readItem(SUPABASE_CONFIG_KEY) !== null; // 이 기기에 직접 입력한 설정이 있는지
-    const [url, setUrl] = useState('');
-    const [key, setKey] = useState('');
-
-    const save = () => {
-        const normalized = normalizeSupabaseURL(url);
-        if (!normalized) return toast('여행 저장 서비스의 주소를 확인해 주세요.');
-        const problem = checkPublicKey(key.trim());
-        if (problem) return toast('공유용 연결 키를 확인해 주세요. 관리용 키는 사용할 수 없습니다.');
-        writeItem(SUPABASE_CONFIG_KEY, JSON.stringify({ url: normalized, key: key.trim() }));
-        toast('저장했습니다. 새로고침 후 적용됩니다.');
-        setTimeout(() => location.reload(), 600);
-    };
-
-    const clear = async () => {
-        const ok = await confirm({
-            title: '별도로 입력한 저장 연결을 해제할까요?',
-            message: '저장된 여행은 삭제되지 않습니다. 기본 연결이 없으면 이후 변경은 이 기기에만 저장됩니다.',
-            confirmLabel: '연결 해제',
-            danger: true,
-        });
-        if (!ok) return;
-        removeItem(SUPABASE_CONFIG_KEY);
-        toast('삭제했습니다. 새로고침 후 적용됩니다.');
-        setTimeout(() => location.reload(), 600);
-    };
-
-    // 현재 연결 상태: 연결됨(프로젝트 주소 앞부분) / 설정 오류 / 미설정
-    const status = cloudConnectError()
+    const status = cloudConnectError() || !isCloudEnabled()
         ? '여행 저장 연결을 확인해 주세요.'
-        : isCloudEnabled()
-          ? '여행을 저장하고 다른 기기에서 이어서 볼 수 있습니다.'
-          : '여행은 이 기기에 저장됩니다.';
-
-    return (
-        <section className="mt-6 border-t border-line pt-5">
-            <h3 className="mt-0 mb-2 text-[15px] font-bold">여행 저장</h3>
-            <p className="mb-3 rounded-[10px] bg-bg p-3">{status}</p>
-            <details>
-            <summary className="mb-3 cursor-pointer font-semibold">저장 연결 변경</summary>
-            <label className="field">
-                저장 서비스 주소
-                <input type="url" placeholder="https://…" autoComplete="off" value={url} onChange={event => setUrl(event.target.value)} />
-            </label>
-            <label className="field">
-                공유용 연결 키
-                <input type="password" autoComplete="off" value={key} onChange={event => setKey(event.target.value)} />
-            </label>
-            <div className="flex flex-wrap gap-2">
-                <button type="button" className="btn btn-outline" disabled={!url || !key} onClick={save}>저장 연결 적용</button>
-                {hasDeviceConfig && <button type="button" className="btn btn-danger" onClick={clear}>별도 연결 해제</button>}
-            </div>
-            </details>
-        </section>
-    );
+        : '로그인한 계정으로 여행을 저장하고, 다른 기기에서도 이어서 볼 수 있습니다.';
+    return <section className="mt-6 border-t border-line pt-5">
+        <h3 className="mt-0 mb-2 text-[15px] font-bold">여행 저장</h3>
+        <p className="rounded-[10px] bg-bg p-3">{status}</p>
+    </section>;
 }

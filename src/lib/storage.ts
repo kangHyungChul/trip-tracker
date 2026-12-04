@@ -4,6 +4,20 @@
 
 /** 키 앞에 붙는 공통 이름 */
 const PREFIX = 'trip-tracker:';
+let memberId: string | undefined;
+let memberStorageRequired = false;
+
+export function requireMemberTripStorage() { memberStorageRequired = true; }
+
+export const tripMemberId = () => memberId;
+export function setTripMemberId(id: string) { memberId = id; }
+
+function memberStorageKey(key: string): string {
+    if ((!memberStorageRequired && !memberId) || !/^trip-tracker:(?:trips$|pending-deletes$|(?:trip|last-day|sync|cloud-base|trip-role):)/.test(key)) return key;
+    return `${PREFIX}member:${memberId ?? 'guest'}:${key.slice(PREFIX.length)}`;
+}
+
+export const tripStorageEventKey = (id: string) => memberStorageKey(tripKey(id));
 
 /** 여행 ID 목록(첫 화면 표시 순서). 이 키가 없으면 "처음 실행"으로 보고 예전 데이터를 옮깁니다. */
 export const TRIP_INDEX_KEY = `${PREFIX}trips`;
@@ -35,6 +49,7 @@ const memory = new Map<string, string>();
 
 /** 값을 읽습니다. 메모리 임시값이 있으면 그것을 우선합니다. 없거나 접근이 막혀 있으면 null */
 export function readItem(key: string): string | null {
+    key = memberStorageKey(key);
     if (memory.has(key)) return memory.get(key)!;
     try {
         return localStorage.getItem(key);
@@ -45,6 +60,7 @@ export function readItem(key: string): string | null {
 
 /** 값을 씁니다. localStorage 저장 성공 여부를 반환합니다. (실패해도 메모리에는 보관) */
 export function writeItem(key: string, value: string): boolean {
+    key = memberStorageKey(key);
     try {
         localStorage.setItem(key, value);
         memory.delete(key);
@@ -58,6 +74,7 @@ export function writeItem(key: string, value: string): boolean {
 
 /** 값을 지웁니다. 실패해도 무시합니다. */
 export function removeItem(key: string): void {
+    key = memberStorageKey(key);
     memory.delete(key);
     try {
         localStorage.removeItem(key);

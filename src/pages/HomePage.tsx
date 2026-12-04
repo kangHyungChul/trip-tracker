@@ -10,6 +10,7 @@ import { HomeStorageDialog } from '../components/HomeStorageDialog';
 import { NewTripDialog } from '../components/NewTripDialog';
 import { downloadText } from '../lib/backup';
 import { isCloudEnabled } from '../lib/cloudTrips';
+import { isTripOwner } from '../lib/tripStore';
 import { markDirty, onSyncEvent, removeTrip, syncAll } from '../lib/sync';
 import { loadSampleTrip, SAMPLE_TRIP_ID } from '../lib/sampleTrip';
 import { createTrip } from '../lib/trip';
@@ -93,7 +94,7 @@ export function HomePage({ onOpenSettings }: HomePageProps) {
         const ok = await confirm({
             title: `'${title}' 여행을 삭제할까요?`,
             message: cloud
-                ? '날짜·일정·장소 후보가 모두 삭제되며, 이 앱을 쓰는 모든 기기에서 사라집니다.\n첫 화면 ‘저장·백업 → 휴지통’에서 복구할 수 있습니다.'
+                ? '날짜·일정·장소 후보가 모두 삭제되며, 공동 편집자의 여행 목록에서도 사라집니다.\n첫 화면 ‘저장·백업 → 휴지통’에서 복구할 수 있습니다.'
                 : '이 기기에서 날짜·일정·장소 후보가 모두 삭제되며 되돌릴 수 없습니다.',
             confirmLabel: '여행 삭제',
             danger: true,
@@ -213,7 +214,7 @@ function TripCard({ entry, onDelete }: { entry: StoredTrip; onDelete: (id: strin
         <article className="journey-card group relative h-full transition-colors">
             {/* 카드 전체를 여행 화면 링크로 (삭제 버튼은 링크 위에 따로 배치) */}
             <a href={`#/trip/${trip.id}`} className="flex h-full min-w-0 flex-col px-6 pt-6 pb-4 no-underline">
-                <p className="mb-3 pr-6 text-[12px] text-muted">{range || '날짜 미정'}</p>
+                <p className="mb-3 pr-6 text-[12px] text-muted">{range || '날짜 미정'}{!isTripOwner(trip.id) && ' · 공유받은 여행'}</p>
                 <h2 className="m-0 pr-4 text-[23px] leading-[1.4] font-semibold tracking-[-0.7px] wrap-anywhere">{trip.title}</h2>
                 {trip.companion && <p className="mt-1 text-[12px] text-muted">{trip.companion}</p>}
                 {trip.tagline && <p className="mt-3 mb-0 line-clamp-2 text-[13px] text-muted">{trip.tagline}</p>}
@@ -226,7 +227,7 @@ function TripCard({ entry, onDelete }: { entry: StoredTrip; onDelete: (id: strin
                     {trip.updatedAt && <small className="mt-3 block text-[11px] text-muted">{new Date(trip.updatedAt).toLocaleDateString('ko-KR')} 수정</small>}
                 </div>
             </a>
-            <button
+            {isTripOwner(trip.id) && <button
                 type="button"
                 onClick={() => onDelete(trip.id, trip.title)}
                 aria-label={`${trip.title} 삭제`}
@@ -234,7 +235,7 @@ function TripCard({ entry, onDelete }: { entry: StoredTrip; onDelete: (id: strin
             >
                 {/* 휴지통 SVG 아이콘 (선 색이 글자색을 따라가 마우스를 올리면 빨간색) */}
                 <Trash2 className="icon" />
-            </button>
+            </button>}
         </article>
     );
 }

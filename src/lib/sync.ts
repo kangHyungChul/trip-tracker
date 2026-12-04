@@ -12,12 +12,12 @@
 
 import { errorMessage } from './errors';
 import {
-    cloudUrl, ConflictError, deleteCloudTrip, fetchCloudTrip, InvalidRequestError, isCloudEnabled, listCloudTrips, saveCloudTrip,
+    cloudUrl, ConflictError, deleteCloudTrip, fetchCloudTrip, InvalidRequestError, isCloudEnabled, listCloudTrips, saveCloudTrip, TripAccessError,
     type CloudRow,
 } from './cloudTrips';
 import { readMeta, writeMeta, syncedRevision, readPendingDeletes, writePendingDeletes } from './syncMetadata';
 import { clearStatus, setStatus } from './syncStatusStore';
-import { deleteTrip as deleteLocalTrip, listTripIds, markTripCurrentWriter, readTrip, writeTrip } from './tripStore';
+import { deleteTrip as deleteLocalTrip, isTripOwner, listTripIds, markTripCurrentWriter, readTrip, setTripOwner, writeTrip } from './tripStore';
 import type { Trip } from '../types';
 
 /** 편집 후 업로드까지 기다리는 시간 (연속 편집을 한 번에 모아 올림) */
@@ -158,6 +158,10 @@ async function push(id: string): Promise<boolean> {
             conflicts.add(id);
             setStatus(id, 'conflict', message);
             emit({ type: 'conflict', id });
+        } else if (error instanceof TripAccessError) {
+            deleteLocalTrip(id);
+            clearStatus(id);
+            emit({ type: 'remote', id, trip: null });
         } else if (error instanceof InvalidRequestError) {
             setStatus(id, 'error', message); // 재시도해도 같은 결과이므로 다음 편집 때까지 대기
         } else {
@@ -176,6 +180,16 @@ async function push(id: string): Promise<boolean> {
 
 /** 여행 1개를 클라우드 행과 비교해 필요한 동작을 실행합니다. */
 function applyRow(id: string, row: CloudRow | null) {
+    if (!row && !isTripOwner(id)) {
+        clearTimeout(timers.get(id));
+        timers.delete(id);
+        conflicts.delete(id);
+        deleteLocalTrip(id);
+        clearStatus(id);
+        emit({ type: 'remote', id, trip: null });
+        return;
+    }
+    if (row) setTripOwner(id, row.owner);
     if (running.has(id) || conflicts.has(id)) return; // 업로드 중·충돌 대기 중에는 건드리지 않음
     const stored = readTrip(id);
     if (stored.status === 'broken') return; // 손상된 기기 데이터는 사용자가 직접 처리 (원문 보존)
@@ -218,8 +232,9 @@ async function flushDeletes() {
         try {
             await deleteCloudTrip(id);
             writePendingDeletes(readPendingDeletes().filter(item => item !== id));
-        } catch {
-            return; // 네트워크 오류면 나머지도 실패할 가능성이 높으므로 다음 기회에
+        } catch (error) {
+            if (!(error instanceof InvalidRequestError)) return;
+            writePendingDeletes(readPendingDeletes().filter(item => item !== id));
         }
     }
 }
@@ -262,6 +277,7 @@ export async function syncOne(id: string): Promise<void> {
  * 오프라인이면 삭제 대기열에 넣어 두고 연결되면 반영합니다.
  */
 export async function removeTrip(id: string): Promise<void> {
+    if (!isTripOwner(id)) throw new InvalidRequestError('여행 소유자만 휴지통으로 보낼 수 있습니다.');
     clearTimeout(timers.get(id));
     timers.delete(id);
     conflicts.delete(id);
@@ -320,6 +336,7 @@ export async function resolveConflict(id: string, choice: 'mine' | 'cloud', revi
 /** 휴지통에서 복구한 여행을 기기 캐시에 넣고 동기화 기록을 맞춥니다. */
 export function adoptRestored(trip: Trip, revision: number) {
     writeTrip(trip);
+    setTripOwner(trip.id, true);
     writeMeta(trip.id, { url: cloudUrl(), revision, dirty: false });
     setStatus(trip.id, 'saved');
     emit({ type: 'remote', id: trip.id, trip });

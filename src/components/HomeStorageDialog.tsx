@@ -5,12 +5,12 @@ import { errorMessage } from '../lib/errors';
 import { useState, type ChangeEvent } from 'react';
 import { Trash2, Upload } from 'lucide-react';
 import { readTripFile } from '../lib/backup';
-import { isCloudEnabled, listDeletedTrips, restoreCloudTrip, type CloudRow } from '../lib/cloudTrips';
+import { isCloudEnabled, listDeletedTrips, purgeCloudTrip, restoreCloudTrip, type CloudRow } from '../lib/cloudTrips';
 import { adoptRestored, markDirty } from '../lib/sync';
 import { formatDateRange } from '../lib/tripSummary';
 import { newId } from '../lib/trip';
-import { canAddTrip, listTripIds, MAX_TRIPS, writeTrip } from '../lib/tripStore';
-import { useChoice } from '../hooks/useConfirm';
+import { canAddTrip, deleteTrip, listTripIds, MAX_TRIPS, writeTrip } from '../lib/tripStore';
+import { useChoice, useConfirm } from '../hooks/useConfirm';
 import { useToast } from '../hooks/useToast';
 import { useRunner } from '../hooks/useRunner';
 import { Modal, ModalHead } from './Modal';
@@ -36,6 +36,7 @@ const desc = 'text-[12px] text-muted';
 
 function Body({ onClose, onChanged }: HomeStorageDialogProps) {
     const toast = useToast();
+    const confirm = useConfirm();
     const choose = useChoice(); // 버튼 여러 개 확인창
     const { pending, run } = useRunner();
     const cloud = isCloudEnabled();
@@ -87,6 +88,15 @@ function Body({ onClose, onChanged }: HomeStorageDialogProps) {
             toast(`'${row.trip.title}' 여행을 복구했습니다.`);
         });
 
+    const purge = (row: CloudRow) => run(`purge-${row.id}`, async () => {
+        if (!await confirm({ title: '여행을 영구 삭제할까요?', message: `‘${row.trip?.title ?? row.id}’의 일정과 공유 정보가 삭제됩니다. 영구 삭제한 여행은 복구할 수 없습니다.`, confirmLabel: '영구 삭제', danger: true })) return;
+        await purgeCloudTrip(row.id);
+        deleteTrip(row.id);
+        setDeleted(current => current?.filter(item => item.id !== row.id) ?? null);
+        onChanged();
+        toast('여행을 영구 삭제했습니다.');
+    });
+
     return (
         <>
             <ModalHead id="home-storage-heading" title="저장과 백업" onClose={onClose} />
@@ -98,7 +108,6 @@ function Body({ onClose, onChanged }: HomeStorageDialogProps) {
                             ? '여행을 수정하면 자동으로 저장됩니다. 인터넷에 연결되어 있으면 다른 기기에서도 이어서 볼 수 있습니다.'
                             : '여행은 이 기기에 저장됩니다. 다른 기기로 옮기려면 백업 파일을 이용해 주세요.'}
                     </p>
-                    {cloud && <p className={`${desc} text-[#935e43]`}>이 여행 공간의 주소를 공유하면 다른 사람도 여행을 수정하거나 삭제할 수 있습니다.</p>}
                 </section>
 
                 <section className={block}>
@@ -113,7 +122,7 @@ function Body({ onClose, onChanged }: HomeStorageDialogProps) {
                 {cloud && (
                     <section className={block}>
                         <h3 className="mb-2 text-[16px] font-bold">휴지통</h3>
-                        <p className={desc}>최근 삭제한 여행 50개까지 확인하고 복구할 수 있습니다.</p>
+                        <p className={desc}>최근 삭제한 내 여행 50개까지 복구하거나 영구 삭제할 수 있습니다.</p>
                         <button
                             type="button"
                             className="btn btn-outline mt-2"
@@ -133,7 +142,7 @@ function Body({ onClose, onChanged }: HomeStorageDialogProps) {
                             <ul className="my-3 list-none p-0">
                                 {deleted.length === 0 && <li className={desc}>휴지통이 비어 있습니다.</li>}
                                 {deleted.map(row => (
-                                    <li key={row.id} className="mb-2 flex items-center gap-3 rounded-[10px] border border-line px-3 py-2.5">
+                                    <li key={row.id} className="mb-2 flex flex-wrap items-center gap-3 rounded-[10px] border border-line px-3 py-2.5">
                                         <div className="min-w-0 flex-1">
                                             <strong className="block truncate text-[13px]">{row.trip?.title ?? row.id}</strong>
                                             <small className="text-[11px] text-muted">
@@ -148,6 +157,9 @@ function Body({ onClose, onChanged }: HomeStorageDialogProps) {
                                             onClick={() => void restore(row)}
                                         >
                                             복구
+                                        </button>
+                                        <button type="button" className="btn btn-danger shrink-0" disabled={!!pending} onClick={() => void purge(row)}>
+                                            영구 삭제
                                         </button>
                                     </li>
                                 ))}

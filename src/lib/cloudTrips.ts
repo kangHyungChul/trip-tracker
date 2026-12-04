@@ -1,10 +1,9 @@
-// Supabase 공용 여행 저장소(public.trips) 요청 모음.
-// 로그인 없이 공개 키로 접근합니다. 쓰기는 DB 함수(save_trip / delete_trip / restore_trip)로만 합니다.
-// (테이블·함수 정의: supabase/migrations/20261031010000_shared_trips.sql)
+// Supabase 회원 여행 요청. 모든 요청에 회원 세션을 사용합니다.
 
 import { errorMessage } from './errors';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { getSupabaseClient, loadSupabaseConfig } from './supabase';
+import { getMemberClient, getMemberDataClient, memberAuthConfigured, memberProjectUrl } from './memberAuth';
+import { tripMemberId } from './storage';
 import { toTripPayload } from './tripPayload';
 import { parseTrip } from './trip';
 import type { Trip } from '../types';
@@ -13,10 +12,12 @@ import type { Trip } from '../types';
 export class ConflictError extends Error {}
 /** DB 가 요청 형식을 거부함 (마이그레이션 미적용·잘못된 ID 등). 재시도해도 소용없는 오류 */
 export class InvalidRequestError extends Error {}
+export class TripAccessError extends InvalidRequestError {}
 
 /** 클라우드 행 1개 */
 export interface CloudRow {
     id: string;
+    owner: boolean;
     revision: number;
     updatedAt: string;
     /** 휴지통에 있으면 삭제 시각, 아니면 null */
@@ -28,25 +29,24 @@ export interface CloudRow {
 }
 
 // 연결 설정은 페이지를 열 때 한 번 정합니다. (설정을 바꾸면 새로고침으로 적용)
-const config = loadSupabaseConfig();
-const configured = !!(config.url.trim() && config.key.trim());
-const validUrl = URL.canParse(config.url) && /^https?:\/\//i.test(config.url.trim());
-const configError = configured && !validUrl ? 'Supabase URL 형식이 올바르지 않습니다.' : '';
-let connectError = configError;
+let connectError = '';
 
 /** 클라우드 요청에 필요한 설정이 있는지 확인합니다. */
-export const isCloudEnabled = () => configured && !configError;
+export const isCloudEnabled = () => memberAuthConfigured;
 /** 현재 연결한 Supabase 프로젝트 URL (동기화 기록이 어느 프로젝트 것인지 구분용) */
-export const cloudUrl = () => config.url;
+export const cloudUrl = () => memberProjectUrl;
 /** 연결 설정 오류 문구 (없으면 빈 문자열) */
 export const cloudConnectError = () => connectError;
 
 async function requireClient(): Promise<SupabaseClient> {
-    if (!isCloudEnabled()) throw new Error(configError || 'Supabase 연결 설정이 없습니다.');
+    if (!isCloudEnabled()) throw new Error('Supabase 연결 설정이 없습니다.');
     try {
-        const client = await getSupabaseClient(config);
+        const client = await getMemberClient();
+        const { data, error } = await client.auth.getSession();
+        if (error) throw error;
+        if (!data.session || data.session.user.id !== tripMemberId()) throw new InvalidRequestError('여행에 접근하려면 다시 로그인해 주세요.');
         connectError = '';
-        return client;
+        return getMemberDataClient(data.session.access_token);
     } catch (error) {
         connectError = errorMessage(error);
         throw error;
@@ -54,8 +54,8 @@ async function requireClient(): Promise<SupabaseClient> {
 }
 
 /** DB 행 → CloudRow (여행 ID 는 행 id 로 고정, 예전 형식 payload 도 자동 변환) */
-function toRow(row: { id: string; payload: unknown; revision: number; updated_at: string; deleted_at: string | null }): CloudRow {
-    const base = { id: row.id, revision: row.revision, updatedAt: row.updated_at, deletedAt: row.deleted_at };
+function toRow(row: { id: string; owner_id: string; payload: unknown; revision: number; updated_at: string; deleted_at: string | null }): CloudRow {
+    const base = { id: row.id, owner: row.owner_id === tripMemberId(), revision: row.revision, updatedAt: row.updated_at, deletedAt: row.deleted_at };
     try {
         return { ...base, trip: parseTrip(row.payload, { id: row.id }), error: '' };
     } catch (error) {
@@ -63,7 +63,7 @@ function toRow(row: { id: string; payload: unknown; revision: number; updated_at
     }
 }
 
-const COLUMNS = 'id,payload,revision,updated_at,deleted_at';
+const COLUMNS = 'id,owner_id,payload,revision,updated_at,deleted_at';
 
 /** 삭제되지 않은 모든 여행 (최근 수정 순) */
 export async function listCloudTrips(): Promise<CloudRow[]> {
@@ -94,6 +94,8 @@ export async function fetchCloudTrip(id: string): Promise<CloudRow | null> {
 /** DB 함수 오류 문구를 앱 오류 종류로 바꿉니다. */
 function mapRpcError(error: { message: string }): Error {
     if (error.message.includes('client_upgrade_required')) return new InvalidRequestError('이 여행을 저장하려면 앱을 새로고침해 주세요.');
+    if (error.message.includes('trip_access_denied')) return new TripAccessError('이 여행에 대한 권한이 없거나 여행이 삭제되었습니다.');
+    if (error.message.includes('trip_member_not_found')) return new InvalidRequestError('이 이메일로 가입하고 인증을 마친 다른 회원을 찾을 수 없습니다.');
     if (error.message.includes('revision_conflict')) return new ConflictError('다른 기기에서 이 여행이 먼저 수정되었습니다.');
     if (error.message.includes('invalid_request')) return new InvalidRequestError('Supabase 가 요청을 거부했습니다. 최신 마이그레이션(npm run db:push)을 적용했는지 확인하세요.');
     if (error.message.includes('not_found')) return new InvalidRequestError('휴지통에서 여행을 찾지 못했습니다.');
@@ -112,32 +114,36 @@ function mapRpcError(error: { message: string }): Error {
 export async function saveCloudTrip(trip: Trip, expected: number, currentWriter = true): Promise<number> {
     const client = await requireClient();
     const args = { p_id: trip.id, p_payload: toTripPayload(trip), p_expected_revision: expected };
-    // The legacy RPC atomically rejects writes to rows protected by the v2 RPC.
-    if (!currentWriter) {
-        const { data, error } = await client.rpc('save_trip', args);
-        if (error?.message.includes('client_upgrade_required')) {
-            throw new ConflictError('구버전에서 작성한 기기 데이터는 보호된 여행에 자동으로 저장할 수 없습니다.');
-        }
-        if (error) throw mapRpcError(error);
-        return data as number;
-    }
-    const upgraded = await client.rpc('save_trip_v2', args);
-    // DB를 먼저 배포하지 않은 환경은 이전 저장 함수로 계속 동작합니다.
-    const { data, error } = upgraded.error?.code === 'PGRST202' && upgraded.error.message.includes('save_trip_v2')
-        ? await client.rpc('save_trip', args) : upgraded;
+    if (!currentWriter) throw new ConflictError('구버전에서 작성한 기기 데이터는 자동으로 저장할 수 없습니다.');
+    const { data, error } = await client.rpc('save_member_trip', args);
     if (error) throw mapRpcError(error);
     return data as number;
 }
 
-/** 휴지통으로 보내기 (이미 없거나 삭제된 여행이면 아무 일 없음) */
-export async function deleteCloudTrip(id: string): Promise<void> {
-    const { error } = await (await requireClient()).rpc('delete_trip', { p_id: id });
+async function manageTrip(id: string, action: 'trash' | 'restore' | 'purge'): Promise<number> {
+    const { data, error } = await (await requireClient()).rpc('manage_member_trip', { p_id: id, p_action: action });
+    if (error) throw mapRpcError(error);
+    return data as number;
+}
+
+export const deleteCloudTrip = (id: string) => manageTrip(id, 'trash');
+export const restoreCloudTrip = (id: string) => manageTrip(id, 'restore');
+export const purgeCloudTrip = (id: string) => manageTrip(id, 'purge');
+
+export interface TripCollaborator { user_id: string; email: string }
+
+export async function listTripCollaborators(id: string): Promise<TripCollaborator[]> {
+    const { data, error } = await (await requireClient()).rpc('trip_collaborators', { p_id: id });
+    if (error) throw mapRpcError(error);
+    return data ?? [];
+}
+
+export async function inviteTripEditor(id: string, email: string): Promise<void> {
+    const { error } = await (await requireClient()).rpc('invite_trip_editor', { p_id: id, p_email: email });
     if (error) throw mapRpcError(error);
 }
 
-/** 휴지통에서 복구. @returns 새 revision */
-export async function restoreCloudTrip(id: string): Promise<number> {
-    const { data, error } = await (await requireClient()).rpc('restore_trip', { p_id: id });
+export async function removeTripEditor(id: string, userId: string): Promise<void> {
+    const { error } = await (await requireClient()).rpc('remove_trip_editor', { p_id: id, p_user: userId });
     if (error) throw mapRpcError(error);
-    return data as number;
 }

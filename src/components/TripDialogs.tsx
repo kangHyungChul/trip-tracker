@@ -50,8 +50,9 @@ export function TripDialogs({ dialog, onPickRegistered, onBackToAddMode, onPickC
     const editCandidateId = dialog?.type === 'editCandidate' ? dialog.id : undefined;
     const scheduleCandidateId = dialog?.type === 'scheduleCandidate' ? dialog.id : null;
     const editDayId = dialog?.type === 'editDay' ? dialog.id : undefined;
-    const firstStop = day?.stops[0] ?? trip.days.find(item => item.stops.length)?.stops[0];
-    const bias = firstStop ? { lat: firstStop.lat, lng: firstStop.lng } : null;
+    const firstStop = trip.days.find(item => item.stops.length)?.stops[0];
+    const biasStop = day?.stops[0] ?? firstStop;
+    const bias = biasStop ? { lat: biasStop.lat, lng: biasStop.lng } : null;
     const lastDated = [...trip.days].reverse().find(item => item.date);
     const nextDate = lastDated ? addDays(lastDated.date, 1) : '';
     const detailStop = visibleStops && detailId ? visibleStops.find(stop => stop.id === detailId) ?? null : null;
@@ -59,7 +60,6 @@ export function TripDialogs({ dialog, onPickRegistered, onBackToAddMode, onPickC
     const editCandidate = editCandidateId ? trip.candidates?.find(candidate => candidate.id === editCandidateId) ?? null : null;
     const schedulingCandidate = trip.candidates?.find(item => item.id === scheduleCandidateId);
     const editDay = editDayId ? trip.days.find(item => item.id === editDayId) ?? null : null;
-    const firstStop = trip.days.find(item => item.stops.length)?.stops[0];
     const inferredRegion = firstStop && catalogRegionOf(firstStop).region;
     const baseRegion = trip.baseRegion === undefined
         ? (inferredRegion && inferredRegion !== 'other' ? { region: inferredRegion, area: '' } : undefined)

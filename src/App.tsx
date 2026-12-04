@@ -10,6 +10,9 @@ import { SyncCoordinator } from './components/SyncCoordinator';
 import { downloadText } from './lib/backup';
 import { isCloudEnabled } from './lib/cloudTrips';
 import { syncOne } from './lib/sync';
+import { setTripMemberId, tripMemberId } from './lib/storage';
+import { useMemberSession } from './hooks/useMemberSession';
+import { memberAuthConfigured } from './lib/memberAuth';
 import { readTrip, type StoredTrip } from './lib/tripStore';
 import { useHashRoute } from './hooks/useHashRoute';
 import { HomePage } from './pages/HomePage';
@@ -18,8 +21,20 @@ import { MemberPage } from './pages/MemberPage';
 
 const PlacesPage = lazy(() => import('./pages/PlacesPage').then(module => ({ default: module.PlacesPage })));
 
+function prepareTripAccount(id: string | undefined): boolean {
+    if (tripMemberId() && tripMemberId() !== id) {
+        window.location.reload();
+        return false;
+    }
+    if (id) setTripMemberId(id);
+    return true;
+}
+
 export default function App() {
     const route = useHashRoute();
+    const { user, sessionError } = useMemberSession(prepareTripAccount);
+    const memberReady = Boolean(user);
+    const accountChanging = Boolean(tripMemberId() && !memberReady);
     const [signupReturn] = useState(() => new URLSearchParams(window.location.search).has('code'));
     const [settingsOpen, setSettingsOpen] = useState(false);
     const openSettings = () => setSettingsOpen(true);
@@ -30,13 +45,21 @@ export default function App() {
         document.title = label ? label + ' · TRIP TRACKER' : 'TRIP TRACKER';
     }, [route.page, signupReturn]);
 
-    if (route.page === 'places') return <Suspense fallback={<><AppHeader /><LoadingSkeleton label="장소 화면을 여는 중" className="mx-auto max-w-[1280px] p-6" /></>}><PlacesPage key={`${route.tripId}/${route.dayId}`} initialTripId={route.tripId} initialDayId={route.dayId} /></Suspense>;
+    if (route.page === 'places' && !accountChanging && (!route.tripId || memberReady)) return <Suspense fallback={<><AppHeader /><LoadingSkeleton label="장소 화면을 여는 중" className="mx-auto max-w-[1280px] p-6" /></>}><PlacesPage key={`${route.tripId}/${route.dayId}`} initialTripId={route.tripId} initialDayId={route.dayId} /></Suspense>;
 
     if (signupReturn && route.page === 'home' && !window.location.hash) return <MemberPage admin={false} />;
 
     if (route.page === 'account' || route.page === 'admin') {
         return <MemberPage key={route.page} admin={route.page === 'admin'} />;
     }
+
+    if (!memberReady) return <><AppHeader /><main className="mx-auto max-w-[700px] px-5 py-12 text-center">
+        {user === undefined && memberAuthConfigured && !sessionError ? <LoadingSkeleton label="회원 정보를 확인하는 중" /> : <>
+            <h1 className="mb-3 text-xl font-semibold">로그인하여 여행을 열어 주세요</h1>
+            <p className="mb-4 text-muted">{sessionError || '내 여행과 초대받은 여행을 보고 편집할 수 있습니다.'}</p>
+            <a href="#/account" className="btn btn-primary">로그인 · 회원가입</a>
+        </>}
+    </main></>;
 
     return (
         <>

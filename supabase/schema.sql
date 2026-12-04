@@ -17,5 +17,7 @@
 --    - 20261203054020_sync_catalog_icon_colors.sql : 저장된 지도 아이콘 색상을 공개 장소에 동기화
 --    - 20261204002025_default_catalog_icons_to_black.sql : 장소 지도 아이콘 색상 기본값을 검은색으로 정리
 --    - 20261204010909_make_member_role_selectable.sql : 회원 등급을 Table Editor에서 선택할 수 있게 변환
+--    - 20261204011708_manage_catalog_regions.sql : 대지역·소지역과 여행 기본 지역
+--    - 20261204013000_member_trips.sql : 회원 소유권, 공동 편집, 휴지통 영구 삭제
 --    이미 적용한 SQL은 다시 실행하지 마세요. 이전 파일을 재실행하면 현재 쓰기 보호가 해제될 수 있습니다.
 --    SQL Editor 실행은 CLI 적용 이력에 남지 않습니다. 운영 DB 변경에는 위 CLI 방식을 사용하세요.

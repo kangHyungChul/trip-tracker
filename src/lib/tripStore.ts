@@ -23,6 +23,10 @@ export type StoredTrip =
     | { status: 'missing'; id: string }
     | { status: 'broken'; id: string; raw: string; error: string };
 
+const tripRoleKey = (id: string) => `trip-tracker:trip-role:${id}`;
+export const isTripOwner = (id: string) => readItem(tripRoleKey(id)) !== 'editor';
+export const setTripOwner = (id: string, owner: boolean) => writeItem(tripRoleKey(id), owner ? 'owner' : 'editor');
+
 /** 여행 ID 목록 읽기. 형식이 깨졌으면 빈 목록 */
 export function listTripIds(): string[] {
     try {
@@ -75,6 +79,7 @@ export function markTripCurrentWriter(id: string, expectedRaw: string): void {
 export function deleteTrip(id: string): void {
     writeIds(listTripIds().filter(item => item !== id));
     removeItem(tripKey(id));
+    removeItem(tripRoleKey(id));
     removeItem(lastDayKey(id));
     removeItem(cloudBaseKey(id));
     removeItem(syncKey(id)); // 동기화 기록도 함께 정리

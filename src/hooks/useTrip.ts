@@ -5,7 +5,7 @@
 //  - 여행 화면(TripPage)이 처음 읽은 여행 데이터로 시작합니다. (여행이 바뀌면 TripPage 가 key 로 새로 만들어짐)
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { tripKey } from '../lib/storage';
+import { tripStorageEventKey } from '../lib/storage';
 import { markDirty, onSyncEvent } from '../lib/sync';
 import { readTrip, writeTrip } from '../lib/tripStore';
 import { goHome } from './useHashRoute';
@@ -28,7 +28,7 @@ export function useTrip(initial: Trip) {
 
     // 다른 탭에서 같은 키를 바꾸면 storage 이벤트가 발생합니다. (같은 탭에서의 변경은 발생하지 않음)
     useEffect(() => {
-        const key = tripKey(initial.id);
+        const key = tripStorageEventKey(initial.id);
         const onStorage = (event: StorageEvent) => {
             if (event.key !== key) return;
             externalRef.current = true;
@@ -45,7 +45,7 @@ export function useTrip(initial: Trip) {
             onSyncEvent(event => {
                 if (event.type !== 'remote' || event.id !== initial.id) return;
                 if (event.trip === null) {
-                    toast('이 여행이 다른 기기에서 삭제되었습니다. 첫 화면 ‘저장·백업 → 휴지통’에서 복구할 수 있습니다.');
+                    toast('여행이 삭제되었거나 공유가 종료되었습니다.');
                     goHome();
                     return;
                 }

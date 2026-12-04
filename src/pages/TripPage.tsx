@@ -1,7 +1,7 @@
 // 여행 화면에서 날짜, 지도 선택과 편집 흐름을 조정합니다.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { MapPin, ArrowLeft, Check, Cloud, Ellipsis, Plus, Settings, TriangleAlert } from 'lucide-react';
+import { MapPin, ArrowLeft, Check, Cloud, Ellipsis, Plus, Settings, TriangleAlert, Users } from 'lucide-react';
 import { AppHeader, headerButton, headerIconButton } from '../components/AppHeader';
 import type { SheetHeights, SheetSnap } from '../components/BottomSheet';
 import type { DayFields } from '../components/DayEditDialog';
@@ -18,6 +18,8 @@ import { applyCoordinateChanges } from '../components/CoordinateCorrection';
 import { effectiveStop } from '../lib/planning';
 import type { TripInfo } from '../components/TripInfoDialog';
 import { TripMap, type FocusRequest } from '../components/TripMap';
+import { TripCollaboratorsDialog } from '../components/TripCollaboratorsDialog';
+import { isTripOwner } from '../lib/tripStore';
 import { TripDialogs, type TripDialog } from '../components/TripDialogs';
 import { shortDate } from '../lib/datetime';
 import { scheduleCatalogPlace, type CatalogPlace } from '../lib/placeCatalog';
@@ -312,6 +314,9 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     // 넓은 화면(일반 구성)과 휴대폰(지도 + 바텀시트 구성)이 같은 조각을 배치만 다르게 해서 씁니다.
 
     /** 상단 바: 저장 상태 + 저장·백업 + 설정 */
+    const [sharingOpen, setSharingOpen] = useState(false);
+    const owner = isTripOwner(trip.id);
+    const openSharing = () => setSharingOpen(true);
     const header = (
         <AppHeader>
             {syncState === 'conflict' ? (
@@ -327,6 +332,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
                     {syncState === 'saved' && <Check className="icon ml-0.5 text-green" />}
                 </span>
             )}
+            {owner && <button type="button" className={headerButton} onClick={openSharing}><Users className="size-5 shrink-0" />여행 공유</button>}
             <button type="button" className={headerButton} onClick={() => setDialog({ type: 'correction' })}><MapPin className="size-5 shrink-0" />좌표 보정</button>
             <button type="button" className={headerButton} onClick={() => setDialog({ type: 'storage' })}><Cloud className="size-5 shrink-0" />저장·백업</button>
             <button type="button" className={headerIconButton} onClick={onOpenSettings} aria-label="설정" title="설정"><Settings className="size-5 shrink-0" /></button>
@@ -434,12 +440,12 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
         closeDialog('correction');
         toast(`${result.applied}개 좌표를 저장했습니다.${result.applied < changes.length ? ' 조회 후 수정된 위치는 다시 조회해 주세요.' : ''}`);
     };
-    const dialogs = <TripDialogs onPickRegistered={() => setDialog({ type: 'pickStop' })} onBackToAddMode={() => setDialog({ type: 'addStop' })} onPickCandidate={id => setDialog({ type: 'scheduleCandidate', id })} onAddRegistered={addRegisteredStop} dialog={dialog} closeDialog={closeDialog} trip={trip} day={day}
+    const dialogs = <>{sharingOpen && owner && <TripCollaboratorsDialog id={trip.id} onClose={() => setSharingOpen(false)} />}<TripDialogs onPickRegistered={() => setDialog({ type: 'pickStop' })} onBackToAddMode={() => setDialog({ type: 'addStop' })} onPickCandidate={id => setDialog({ type: 'scheduleCandidate', id })} onAddRegistered={addRegisteredStop} dialog={dialog} closeDialog={closeDialog} trip={trip} day={day}
         visibleStops={visibleStops}
         onApplyCoordinates={onApplyCoordinates} addCandidateToSchedule={addCandidateToSchedule}
         openStopEdit={openStopEdit} saveStop={saveStop} saveDay={saveDay} deleteDay={deleteDay}
         saveCandidate={saveCandidate} deleteCandidate={deleteCandidate} saveInfo={saveInfo}
-        getTrip={getTrip} replace={replace} saveStatus={saveStatus} />;
+        getTrip={getTrip} replace={replace} saveStatus={saveStatus} /></>;
 
     // ── PC: 왼쪽 일정 목록 / 오른쪽 지도. 전체 탭 없이 날짜별로 선택합니다. ──
     if (desktopLayout && day) {
@@ -464,6 +470,8 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
                 <details ref={phoneMenuRef} className="relative z-20 shrink-0">
                     <summary aria-label="여행 도구" className={PHONE_ICON_BUTTON + ' cursor-pointer list-none [&::-webkit-details-marker]:hidden'}><Ellipsis className="size-5" /></summary>
                     <div className="absolute right-0 top-full grid min-w-44 rounded-lg border border-line bg-paper p-1 shadow-card">
+                        {owner && <button type="button" className="flex min-h-11 items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-bg"
+                            onClick={() => { if (phoneMenuRef.current) phoneMenuRef.current.open = false; openSharing(); }}><Users className="size-4" />여행 공유</button>}
                         {([
                             ['전체 동선 좌표 보정', MapPin, () => setDialog({ type: 'correction' })],
                             ['저장·백업', Cloud, () => setDialog({ type: 'storage' })],

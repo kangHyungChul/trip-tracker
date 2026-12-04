@@ -77,10 +77,12 @@ export function SyncCoordinator() {
             lastFocusSync = Date.now();
             sync();
         };
+        const poll = window.setInterval(() => { if (document.visibilityState === 'visible') sync(); }, 20000);
         window.addEventListener('online', sync);
         window.addEventListener('focus', onFocus);
         return () => {
             disposed = true;
+            window.clearInterval(poll);
             off();
             window.removeEventListener('online', sync);
             window.removeEventListener('focus', onFocus);
