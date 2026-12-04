@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MapPin, ArrowLeft, Check, Cloud, Ellipsis, Plus, Settings, TriangleAlert, Users } from 'lucide-react';
+import { MemberNavigationLinks } from '../components/MemberNavigation';
 import { AppHeader, headerButton, headerIconButton } from '../components/AppHeader';
 import type { SheetHeights, SheetSnap } from '../components/BottomSheet';
 import type { DayFields } from '../components/DayEditDialog';
@@ -468,7 +469,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
                     </button>
                 )}
                 <details ref={phoneMenuRef} className="relative z-20 shrink-0">
-                    <summary aria-label="여행 도구" className={PHONE_ICON_BUTTON + ' cursor-pointer list-none [&::-webkit-details-marker]:hidden'}><Ellipsis className="size-5" /></summary>
+                    <summary aria-label="여행 도구 및 회원 메뉴" className={PHONE_ICON_BUTTON + ' cursor-pointer list-none [&::-webkit-details-marker]:hidden'}><Ellipsis className="size-5" /></summary>
                     <div className="absolute right-0 top-full grid min-w-44 rounded-lg border border-line bg-paper p-1 shadow-card">
                         {owner && <button type="button" className="flex min-h-11 items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-bg"
                             onClick={() => { if (phoneMenuRef.current) phoneMenuRef.current.open = false; openSharing(); }}><Users className="size-4" />여행 공유</button>}
@@ -479,6 +480,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
                         ] as const).map(([label, Icon, action]) => <button key={label} type="button"
                             className="flex min-h-11 items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-bg"
                             onClick={() => { if (phoneMenuRef.current) phoneMenuRef.current.open = false; action(); }}><Icon className="size-4" />{label}</button>)}
+                        <div className="mt-1 border-t border-line pt-1"><MemberNavigationLinks onNavigate={() => { if (phoneMenuRef.current) phoneMenuRef.current.open = false; }} /></div>
                     </div>
                 </details>
             </header>

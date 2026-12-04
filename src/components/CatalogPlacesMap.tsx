@@ -43,13 +43,16 @@ export function CatalogPlacesMap({ places, selectedId, onSelect, label, classNam
                     const place = activePlace ?? group[0];
                     if (place.lat === null || place.lng === null) return null;
                     const grouped = group.length > 1;
+                    const selectPin = () => {
+                        setGroupId(grouped ? key : undefined);
+                        if (!grouped) onSelect(place.id);
+                    };
                     return <AdvancedMarker key={key} position={{ lat: place.lat, lng: place.lng }}
                         title={grouped ? `같은 위치의 장소 ${group.length}개` : place.name}
-                        onClick={() => {
-                            setGroupId(grouped ? key : undefined);
-                            if (!grouped) onSelect(place.id);
-                        }} zIndex={activePlace ? 1000 : undefined}>
-                        <CatalogMapPin {...catalogPlaceMarker(place)} active={Boolean(activePlace)} count={grouped ? group.length : undefined} />
+                        onClick={selectPin} zIndex={activePlace ? 1000 : undefined}>
+                        <div onClick={event => { event.stopPropagation(); selectPin(); }}>
+                            <CatalogMapPin {...catalogPlaceMarker(place)} active={Boolean(activePlace)} count={grouped ? group.length : undefined} />
+                        </div>
                     </AdvancedMarker>;
                 }} />
             </GoogleMap>

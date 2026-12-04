@@ -13,7 +13,7 @@ export const tripMemberId = () => memberId;
 export function setTripMemberId(id: string) { memberId = id; }
 
 function memberStorageKey(key: string): string {
-    if ((!memberStorageRequired && !memberId) || !/^trip-tracker:(?:trips$|pending-deletes$|(?:trip|last-day|sync|cloud-base|trip-role):)/.test(key)) return key;
+    if ((!memberStorageRequired && !memberId) || !/^trip-tracker:(?:trips$|pending-deletes$|(?:trip|last-day|sync|trip-role):)/.test(key)) return key;
     return `${PREFIX}member:${memberId ?? 'guest'}:${key.slice(PREFIX.length)}`;
 }
 
@@ -25,24 +25,12 @@ export const TRIP_INDEX_KEY = `${PREFIX}trips`;
 export const tripKey = (id: string) => `${PREFIX}trip:${id}`;
 /** 여행별 마지막으로 본 날짜 ID */
 export const lastDayKey = (id: string) => `${PREFIX}last-day:${id}`;
-/** (예전) 로그인 방식 클라우드 저장의 동기화 기준. 지금은 쓰지 않고, 여행 삭제·이전 때 정리만 합니다. */
-export const cloudBaseKey = (id: string) => `${PREFIX}cloud-base:${id}`;
 /** 여행별 Supabase 동기화 상태 (마지막으로 맞춘 revision, 아직 올리지 않은 변경 여부) */
 export const syncKey = (id: string) => `${PREFIX}sync:${id}`;
 /** 오프라인 중에 삭제해 아직 Supabase 에 반영하지 못한 여행 ID 목록 */
 export const PENDING_DELETES_KEY = `${PREFIX}pending-deletes`;
-/** 화면에서 입력한 Supabase 연결 설정 (환경변수보다 우선) */
-export const SUPABASE_CONFIG_KEY = `${PREFIX}supabase-config`;
 /** 화면에서 입력한 Google Maps API 키·Map ID (환경변수보다 우선) */
 export const GOOGLE_MAPS_CONFIG_KEY = `${PREFIX}google-maps`;
-
-/** 예전(가고시마 전용) 버전의 키들. 처음 실행 때 새 키로 옮기고, 원본은 백업 삼아 지우지 않습니다. */
-export const LEGACY_KEYS = {
-    trip: 'kagoshima-trip-v1',
-    lastDay: 'kagoshima-last-day',
-    cloudBase: 'kagoshima-cloud-base',
-    supabaseConfig: 'kagoshima-supabase-config',
-} as const;
 
 /** localStorage 에 쓰지 못한 값의 임시 보관소 (페이지를 닫으면 사라짐) */
 const memory = new Map<string, string>();

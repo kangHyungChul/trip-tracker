@@ -6,7 +6,7 @@ import { buildRouteBatches } from '../lib/routes';
 import { PlannerHeading } from './PlannerHeading';
 import { STOP_ICON_LABELS } from '../lib/stopIcons';
 import { parseTrip } from '../lib/trip';
-import seed from '../data/seed.json';
+import seed from '../test/fixtures/legacy-trip.json';
 
 describe('일정·후보 공통 UI', () => {
     it('저장된 경로 선만 있어도 최신 조회 버튼과 구간 안내를 표시한다', () => {

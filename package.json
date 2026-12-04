@@ -12,8 +12,6 @@
         "lint": "eslint src",
         "size:initial": "node scripts/initial-bundle-size.mjs",
         "check": "npm run lint && npm test && npm run build && npm run size:initial -- 230",
-        "seed": "py scripts/make-seed.py",
-        "geocode": "node scripts/geocode-foods.mjs",
         "icons": "node scripts/generate-icons.mjs",
         "db:login": "supabase login --output-format text",
         "db:link": "supabase link --output-format text",

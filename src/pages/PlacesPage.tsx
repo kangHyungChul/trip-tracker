@@ -1,9 +1,11 @@
 import { currentLocation, usePlaceSearch } from '../hooks/usePlaceSearch';
-import { useMemberSession } from '../hooks/useMemberSession';
+import { useMemberAccount } from '../hooks/useMemberAccount';
 import { useSavedPlaces } from '../hooks/useSavedPlaces';
 import { stopPosition } from '../lib/itinerary';
 import { distanceKilometers } from '../lib/coordinates';
 import { CatalogPlaceDetail } from '../components/CatalogPlaceDetail';
+import { CatalogRegionFilters } from '../components/CatalogRegionFilters';
+import type { CatalogRegionFilter } from '../lib/catalogRegions';
 import { PlaceCategoryChips } from '../components/PlaceCategoryChips';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AdvancedMarker, Map, useMap, type MapCameraChangedEvent, type MapEvent } from '@vis.gl/react-google-maps';
@@ -40,10 +42,11 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     const [detailMessage, setDetailMessage] = useState<{ text: string; error?: boolean }>();
     const [keyword, setKeyword] = useState('');
     const [category, setCategory] = useState('');
+    const [region, setRegion] = useState<CatalogRegionFilter>({ region: '', area: '' });
     const [radius, setRadius] = useState(500);
     const [selected, setSelected] = useState<CatalogPlace>();
     const [activePlaceId, setActivePlaceId] = useState<string>();
-    const { user } = useMemberSession();
+    const { user } = useMemberAccount();
     const authenticated = Boolean(user);
     const { saved, saving, savedError, retry, toggle } = useSavedPlaces(user?.id);
     const [savedOnly, setSavedOnly] = useState(false);
@@ -92,14 +95,20 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     function search(event: FormEvent) {
         event.preventDefault();
         const fromMap = (event.nativeEvent as SubmitEvent).submitter?.hasAttribute('data-viewport-search');
-        void runSearch(fromMap || !keyword.trim() ? { mode: 'viewport' } : { mode: 'keyword' }, keyword, category);
+        void runSearch(fromMap || (!region.region && !keyword.trim()) ? { mode: 'viewport' } : { mode: 'keyword' }, keyword, category, region);
     }
 
     function selectCategory(next: string) {
         if (next === category) return;
         setCategory(next);
         void runSearch(nearbyArea ? { mode: 'nearby', radius: nearbyArea.radius, center: nearbyArea }
-            : { mode: mode === 'keyword' ? 'keyword' : 'viewport' }, submittedKeyword, next);
+            : { mode: mode === 'keyword' ? 'keyword' : 'viewport' }, submittedKeyword, next, region);
+    }
+
+    function selectRegion(next: CatalogRegionFilter) {
+        setRegion(next);
+        void runSearch(nearbyArea ? { mode: 'nearby', radius: nearbyArea.radius, center: nearbyArea }
+            : { mode: next.region || submittedKeyword.trim() ? 'keyword' : 'viewport' }, submittedKeyword, category, next);
     }
 
     function openDetails(place: CatalogPlace) {
@@ -134,7 +143,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
 
     return (
         <>
-            <AppHeader><a href={initialTripId ? `#/trip/${initialTripId}` : '#/'} className="btn btn-soft">{initialTripId ? '일정으로' : '여행 목록'}</a><a href="#/account" className="btn btn-soft">내 계정</a></AppHeader>
+            <AppHeader>{initialTripId && <a href={`#/trip/${initialTripId}`} className="btn btn-soft">일정으로</a>}</AppHeader>
             <main className="mx-auto max-w-[1520px] px-4 py-5 sm:px-6 lg:px-8">
                 <h1 className="mb-4 text-xl font-semibold">장소 탐색</h1>
                 {!memberAuthConfigured && <p role="alert">장소 데이터 연결 설정이 필요합니다.</p>}
@@ -154,11 +163,15 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                                 {distances.map(value => <option key={value} value={value}>{value === 1000 ? '1km' : value + 'm'}</option>)}
                             </select>
                         </label>
-                        <button type="button" className="btn btn-outline" disabled={!memberAuthConfigured || loading || locating} onClick={() => void runSearch({ mode: 'nearby', radius }, keyword, category)}>
+                        <button type="button" className="btn btn-outline" disabled={!memberAuthConfigured || loading || locating} onClick={() => void runSearch({ mode: 'nearby', radius }, keyword, category, region)}>
                             <LocateFixed className="size-4" aria-hidden="true" />내 주변 검색
                         </button>
                     </div>
                 </div>
+                <fieldset disabled={!memberAuthConfigured || !initialized || loading} className="mb-3 max-w-md">
+                    <legend className="mb-1 text-sm font-semibold">지역</legend>
+                    <CatalogRegionFilters value={region} onChange={selectRegion} />
+                </fieldset>
                 <PlaceCategoryChips value={category} onChange={selectCategory} disabled={!memberAuthConfigured || !initialized} className="mb-4" />
                 {error && <p role="alert" className="mb-3 rounded-lg border border-danger/20 bg-paper p-3 text-sm text-danger">{error}</p>}
 

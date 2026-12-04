@@ -3,7 +3,7 @@ import { buildRouteBatches, routeKey } from './routes';
 import { createTrip, parseTrip, validateTrip } from './trip';
 import { arrivalLabel, scheduleCandidate, stopDestination, stopPosition } from './itinerary';
 import { STOP_ICON_LABELS } from './stopIcons';
-import seed from '../data/seed.json';
+import seed from '../test/fixtures/legacy-trip.json';
 
 const fresh = () => parseTrip(seed);
 const input = (trip = fresh()) => ({ candidateId: trip.candidates![0].id, dayId: trip.days[0].id, afterStopId: '', start: '12:00', mode: 'walking' as const, position: { lat: 31.5, lng: 130.5 } });

@@ -6,11 +6,16 @@ describe('catalog editor data', () => {
         const form = new FormData();
         for (const [key, value] of Object.entries({
             name: ' 카페 ', category: 'cafe', lat: '0', lng: '140',
-            detail_menu: '커피', menu_name: '라테', menu_price: '500엔', menu_photo: '',
+            detail_menu: '이전 대표 메뉴', menu_name: '라테', menu_price: '500엔', menu_photo: '', menu_featured: '1',
         })) form.set(key, value);
-        expect(readCatalogPlaceForm(form, 'one')).toMatchObject({
+        form.append('menu_name', '케이크');
+        form.append('menu_price', '');
+        form.append('menu_photo', '');
+        const draft = readCatalogPlaceForm(form, 'one');
+        expect(draft.category_details).not.toHaveProperty('menu');
+        expect(draft).toMatchObject({
             id: 'one', name: '카페', lat: 0, lng: 140,
-            category_details: { menu: '커피', menuItems: [{ name: '라테', price: '500엔', photo: '' }] },
+            category_details: { menuItems: [{ name: '라테', price: '500엔', photo: '' }, { name: '케이크', price: '', photo: '', featured: true }] },
         });
     });
 

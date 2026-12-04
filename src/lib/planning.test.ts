@@ -5,7 +5,7 @@ import { gmaps } from './links';
 import { businessStatus, effectiveStop, localDateTime } from './planning';
 import { buildRouteBatches } from './routeRequests';
 import { blankCandidate, blankStop, parseTrip, validateTrip } from './trip';
-import seed from '../data/seed.json';
+import seed from '../test/fixtures/legacy-trip.json';
 
 describe('여행 현장 기능', () => {
     it('버전 3 백업을 검증하고 복원할 때 교통·후보·영업 정보를 보존한다', () => {

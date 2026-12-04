@@ -19,5 +19,6 @@
 --    - 20261204010909_make_member_role_selectable.sql : 회원 등급을 Table Editor에서 선택할 수 있게 변환
 --    - 20261204011708_manage_catalog_regions.sql : 대지역·소지역과 여행 기본 지역
 --    - 20261204013000_member_trips.sql : 회원 소유권, 공동 편집, 휴지통 영구 삭제
+--    - 20261204052508_catalog_region_management.sql : 지역 이름 수정·삭제와 장소 탐색 지역 필터
 --    이미 적용한 SQL은 다시 실행하지 마세요. 이전 파일을 재실행하면 현재 쓰기 보호가 해제될 수 있습니다.
 --    SQL Editor 실행은 CLI 적용 이력에 남지 않습니다. 운영 DB 변경에는 위 CLI 방식을 사용하세요.

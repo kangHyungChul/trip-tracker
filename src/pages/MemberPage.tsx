@@ -1,5 +1,5 @@
-import { useMemberSession } from '../hooks/useMemberSession';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useMemberAccount } from '../hooks/useMemberAccount';
+import { useState, type FormEvent } from 'react';
 import { CatalogAdmin } from '../components/CatalogAdmin';
 import type { User } from '@supabase/supabase-js';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
@@ -7,7 +7,7 @@ import { AppHeader } from '../components/AppHeader';
 import { getMemberClient, memberAuthConfigured } from '../lib/memberAuth';
 
 export function MemberPage({ admin }: { admin: boolean }) {
-    const { user, sessionError } = useMemberSession();
+    const { user, sessionError } = useMemberAccount();
     const [actionError, setError] = useState('');
     const error = actionError || sessionError;
     const [busy, setBusy] = useState(false);
@@ -77,9 +77,7 @@ export function MemberPage({ admin }: { admin: boolean }) {
 
     return (
         <>
-            <AppHeader>
-                <a href="#/" className="btn btn-soft">여행 목록</a>
-            </AppHeader>
+            <AppHeader />
             {admin && user ? <AccountDetails key={user.id} user={user} admin busy={busy} onSignOut={signOut} error={error} /> : (
             <main className="mx-auto w-full max-w-xl px-5 py-12 max-phone:py-7">
                 <section className="rounded-2xl border border-line bg-paper p-7 max-phone:p-5">
@@ -125,18 +123,7 @@ function AccountDetails({ user, admin, busy, onSignOut, error }: {
     onSignOut: () => void;
     error?: string;
 }) {
-    const [role, setRole] = useState<'loading' | 'member' | 'admin' | 'error'>('loading');
-
-    useEffect(() => {
-        let active = true;
-        void getMemberClient().then(async client => {
-            const { data, error } = await client.from('member_roles').select('role').eq('user_id', user.id).maybeSingle();
-            if (active) setRole(error ? 'error' : data?.role === 'admin' ? 'admin' : 'member');
-        }).catch(() => {
-            if (active) setRole('error');
-        });
-        return () => { active = false; };
-    }, [user.id]);
+    const { role } = useMemberAccount();
 
     if (admin && role === 'admin') {
         return (

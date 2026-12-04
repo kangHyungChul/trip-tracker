@@ -1,9 +1,13 @@
 // 모든 화면 공통 상단 바: TRIP TRACKER 로고(첫 화면 링크) + 오른쪽 버튼 영역.
 
-import type { ReactNode } from 'react';
-import { Route } from 'lucide-react';
+import { useRef, type ReactNode } from 'react';
+import { ChevronDown, Route, UserRound } from 'lucide-react';
+import { MemberNavigationLinks } from './MemberNavigation';
+import { useMemberAccount } from '../hooks/useMemberAccount';
 
 export function AppHeader({ children }: { children?: ReactNode }) {
+    const menu = useRef<HTMLDetailsElement>(null);
+    const { user } = useMemberAccount();
     return (
         <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line bg-paper px-6 max-phone:h-14 max-phone:px-4">
             {/* #/ : 여행 목록(첫 화면)으로 이동 */}
@@ -14,7 +18,18 @@ export function AppHeader({ children }: { children?: ReactNode }) {
                 </span>
                 <span className="truncate tracking-[-0.04em]">Trip tracker</span>
             </a>
-            <div className="flex shrink-0 items-center gap-2 print:hidden">{children}</div>
+            <div className="flex shrink-0 items-center gap-2 print:hidden">
+                {children}
+                <details ref={menu} className="relative z-30" onKeyDown={event => { if (event.key === 'Escape' && menu.current?.open) { menu.current.open = false; menu.current.querySelector('summary')?.focus(); } }}>
+                    <summary aria-label="회원 메뉴" className="btn btn-outline flex min-h-11 cursor-pointer list-none gap-1.5 px-2.5 [&::-webkit-details-marker]:hidden">
+                        <UserRound className="size-4" aria-hidden="true" /><span className="max-phone:hidden">{user ? '내 계정' : '메뉴'}</span><ChevronDown className="size-3.5" aria-hidden="true" />
+                    </summary>
+                    <div className="absolute top-full right-0 mt-2 w-56 rounded-xl border border-line bg-paper p-1.5 shadow-card">
+                        {user?.email && <p title={user.email} className="truncate border-b border-line px-3 py-2 text-xs text-muted">{user.email}</p>}
+                        <MemberNavigationLinks onNavigate={() => { if (menu.current) menu.current.open = false; }} />
+                    </div>
+                </details>
+            </div>
         </header>
     );
 }

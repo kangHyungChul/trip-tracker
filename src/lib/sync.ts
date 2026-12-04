@@ -17,7 +17,7 @@ import {
 } from './cloudTrips';
 import { readMeta, writeMeta, syncedRevision, readPendingDeletes, writePendingDeletes } from './syncMetadata';
 import { clearStatus, setStatus } from './syncStatusStore';
-import { deleteTrip as deleteLocalTrip, isTripOwner, listTripIds, markTripCurrentWriter, readTrip, setTripOwner, writeTrip } from './tripStore';
+import { deleteTrip as deleteLocalTrip, isTripOwner, listTripIds, readTrip, setTripOwner, writeTrip } from './tripStore';
 import type { Trip } from '../types';
 
 /** 편집 후 업로드까지 기다리는 시간 (연속 편집을 한 번에 모아 올림) */
@@ -143,7 +143,6 @@ async function push(id: string): Promise<boolean> {
         if (latest.status !== 'ok') return false; // 올리는 사이 기기에서 삭제됨
         // 올리는 도중 새 편집이 있었으면 그 내용은 아직 안 올라갔으므로 dirty 유지 후 다시 예약
         const changed = latest.raw !== stored.raw || (editCount.get(id) ?? 0) !== countAtStart;
-        if (!changed && !stored.currentWriter) markTripCurrentWriter(id, stored.raw);
         writeMeta(id, { url: cloudUrl(), revision, dirty: changed });
         if (changed) {
             setStatus(id, 'pending');

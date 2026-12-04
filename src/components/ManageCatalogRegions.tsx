@@ -1,71 +1,127 @@
 import { useState, type FormEvent } from 'react';
+import { ChevronRight, Pencil, Trash2 } from 'lucide-react';
 import { useCatalogRegions } from '../hooks/useCatalogRegions';
+import { useConfirm } from '../hooks/useConfirm';
 import { errorMessage } from '../lib/errors';
 import { getMemberClient } from '../lib/memberAuth';
 import { Modal, ModalFooter, ModalHead } from './Modal';
 
+const messages: Record<string, string> = {
+    '23505': '같은 단계에 이미 이 이름이 있습니다.',
+    catalog_region_has_children: '소지역을 먼저 삭제해 주세요.',
+    catalog_region_used_by_places: '연결된 장소가 있습니다. 장소의 지역을 변경한 뒤 삭제해 주세요.',
+    catalog_region_used_by_trips: '여행의 기본 지역으로 사용 중입니다. 연결을 해제한 뒤 삭제해 주세요.',
+    catalog_region_missing: '이 지역을 찾을 수 없습니다.',
+    catalog_admin_required: '관리자만 지역을 삭제할 수 있습니다.',
+};
+
 export function ManageCatalogRegions({ onClose }: { onClose: () => void }) {
     const { regions, reload } = useCatalogRegions();
+    const confirm = useConfirm();
     const [parent, setParent] = useState('');
+    const [editing, setEditing] = useState('');
     const [label, setLabel] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const [feedback, setFeedback] = useState('');
+    const selected = regions.find(region => region.key === parent);
+    const scope = selected ? '소지역' : '대지역';
+    const rows: { id: string; name: string; count?: number }[] = selected
+        ? selected.areas.map(area => ({ id: selected.key + ':' + area.key, name: area.label }))
+        : regions.map(region => ({ id: region.key, name: region.label, count: region.areas.length }));
 
-    async function submit(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        const name = label.trim();
-        if (!name || busy) return;
+    function resetForm() {
+        setEditing('');
+        setLabel('');
+        setError('');
+    }
+
+    function openParent(id: string) {
+        setParent(id);
+        resetForm();
+        setFeedback('');
+    }
+
+    async function change(operation: () => Promise<void>, success: string) {
         setBusy(true);
         setError('');
         setFeedback('');
         try {
-            const key = crypto.randomUUID();
-            const client = await getMemberClient();
-            const result = await client.from('catalog_regions').insert({
-                id: parent ? parent + ':' + key : 'region-' + key, parent_id: parent || null, label: name,
-            });
-            if (result.error) throw result.error;
+            await operation();
             await reload();
-            setLabel('');
-            setFeedback(parent ? '소지역을 등록했습니다.' : '대지역을 등록했습니다.');
+            resetForm();
+            setFeedback(success);
         } catch (problem) {
-            setError(errorMessage(problem, '지역을 등록하지 못했습니다.'));
+            const code = typeof problem === 'object' && problem && 'code' in problem ? String(problem.code) : '';
+            const message = typeof problem === 'object' && problem && 'message' in problem && typeof problem.message === 'string'
+                ? problem.message : errorMessage(problem, '지역 변경을 완료하지 못했습니다.');
+            setError(messages[code] ?? messages[message] ?? message);
         } finally {
             setBusy(false);
         }
     }
 
-    function close() {
-        if (!busy) onClose();
+    function submit(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        const name = label.trim();
+        if (!name || busy) return;
+        void change(async () => {
+            const client = await getMemberClient();
+            const key = crypto.randomUUID();
+            const result = editing
+                ? await client.from('catalog_regions').update({ label: name }).eq('id', editing).select('id').single()
+                : await client.from('catalog_regions').insert({ id: selected ? selected.key + ':' + key : 'region-' + key, parent_id: selected?.key ?? null, label: name });
+            if (result.error) throw result.error;
+        }, editing ? scope + ' 이름을 수정했습니다.' : scope + '을 등록했습니다.');
     }
+
+    async function remove(id: string, name: string) {
+        if (!await confirm({ title: '지역을 삭제할까요?', message: '‘' + name + '’ 지역을 삭제합니다.', confirmLabel: '삭제', danger: true })) return;
+        await change(async () => {
+            const client = await getMemberClient();
+            const { error } = await client.rpc('delete_catalog_region', { region_id: id });
+            if (error) throw error;
+        }, scope + '을 삭제했습니다.');
+    }
+
+    const close = () => { if (!busy) onClose(); };
 
     return <Modal open onClose={close} onCancel={close} labelledBy="catalog-regions-title">
         <ModalHead id="catalog-regions-title" title="지역 관리" onClose={close} />
-        <form onSubmit={submit}>
-            <fieldset disabled={busy} className="grid gap-3 p-5">
-                <label className="place-field-label">등록할 구분
-                    <select className="place-field" value={parent} onChange={event => { setParent(event.target.value); setFeedback(''); }}>
-                        <option value="">대지역 추가</option>
-                        {regions.map(region => <option key={region.key} value={region.key}>{region.label}에 소지역 추가</option>)}
-                    </select>
+        <div className="grid gap-4 p-5">
+            <div className="flex flex-wrap items-center gap-2">
+                {selected && <button type="button" className="btn btn-outline" disabled={busy} onClick={() => openParent('')}>← 대지역 목록</button>}
+                <h3 className="text-base font-semibold">{selected ? selected.label + ' 소지역' : '대지역 목록'}</h3>
+            </div>
+            {!selected && <p className="text-sm text-muted">대지역을 추가한 뒤 목록에서 선택하면 소지역을 관리할 수 있습니다.</p>}
+            <ul className="max-h-64 divide-y divide-line overflow-auto rounded-lg border border-line px-3">
+                {rows.length === 0 && <li className="py-3 text-sm text-muted">등록된 {scope}이 없습니다.</li>}
+                {rows.map(row => <li key={row.id} className="flex items-center gap-1 py-1">
+                    {selected
+                        ? <span className="min-w-0 flex-1 py-2 text-sm font-medium wrap-anywhere">{row.name}</span>
+                        : <button type="button" disabled={busy} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left text-sm font-semibold" onClick={() => openParent(row.id)}>
+                            <span className="min-w-0 wrap-anywhere">{row.name}</span>
+                            {row.count !== undefined && <span className="shrink-0 text-xs text-muted">{row.count}개</span>}
+                            <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
+                        </button>}
+                    <button type="button" className="grid size-11 shrink-0 place-items-center hover:text-accent-ink" disabled={busy} aria-label={row.name + ' 이름 수정'}
+                        onClick={() => { resetForm(); setEditing(row.id); setLabel(row.name); setFeedback(''); }}><Pencil className="size-4" aria-hidden="true" /></button>
+                    <button type="button" className="grid size-11 shrink-0 place-items-center text-danger" disabled={busy} aria-label={row.name + ' 삭제'}
+                        onClick={() => void remove(row.id, row.name)}><Trash2 className="size-4" aria-hidden="true" /></button>
+                </li>)}
+            </ul>
+            <form onSubmit={submit} className="grid gap-2">
+                <label className="place-field-label">{scope} 이름
+                    <input className="place-field" required maxLength={80} disabled={busy} value={label} onChange={event => { setLabel(event.target.value); setFeedback(''); }} />
                 </label>
-                <label className="place-field-label">{parent ? '소지역 이름' : '대지역 이름'}
-                    <input className="place-field" required maxLength={80} value={label} onChange={event => { setLabel(event.target.value); setFeedback(''); }} />
-                </label>
-                {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-                {feedback && <p role="status" className="text-sm text-accent-ink">{feedback}</p>}
-                <ul className="max-h-48 divide-y divide-line overflow-auto rounded-lg border border-line px-3">
-                    {regions.map(region => <li key={region.key} className="py-2 text-sm">
-                        <strong>{region.label}</strong>
-                        {region.areas.length > 0 && <p className="mt-1 text-xs text-muted">{region.areas.map(area => area.label).join(' · ')}</p>}
-                    </li>)}
-                </ul>
-            </fieldset>
-            <ModalFooter>
-                <button type="button" className="btn btn-outline" disabled={busy} onClick={close}>닫기</button>
-                <button type="submit" className="btn btn-primary" disabled={busy || !label.trim()}>{parent ? '소지역 추가' : '대지역 추가'}</button>
-            </ModalFooter>
-        </form>
+                <div className="flex flex-wrap justify-end gap-2">
+                    {editing && <button type="button" className="btn btn-outline" disabled={busy} onClick={resetForm}>수정 취소</button>}
+                    <button type="submit" className="btn btn-primary" disabled={busy || !label.trim()}>{editing ? '이름 저장' : scope + ' 추가'}</button>
+                </div>
+            </form>
+            {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+            {feedback && <p role="status" className="text-sm text-accent-ink">{feedback}</p>}
+        </div>
+        <ModalFooter><button type="button" className="btn btn-outline" disabled={busy} onClick={close}>닫기</button></ModalFooter>
     </Modal>;
 }

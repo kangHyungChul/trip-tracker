@@ -2,7 +2,6 @@
 
 여러 여행 일정을 지도·맛집·주차·비용과 함께 정리하고 직접 편집하는 여행 플래너입니다.
 첫 화면에서 여행을 고르거나 새로 만들고, 날짜별 일정과 날짜에 속하지 않는 여행 공통 장소 후보함을 관리합니다.
-기존 ‘가고시마, 함께 가는 4일’ 일정은 첫 번째 여행(예시)으로 들어 있습니다.
 
 ## 사용법
 
@@ -71,7 +70,7 @@ src/
   App.tsx                 #/ (여행 목록) · #/trip/<id> (여행 화면) 라우팅
   pages/                  HomePage(여행 목록) · TripPage(여행 화면)
   types.ts                여행 데이터 타입 (version 3)
-  data/seed.json          홈에서 추가할 때 불러오는 예시 여행 (scripts/make-seed.py 로 생성)
+  test/fixtures/legacy-trip.json  이전 여행 형식 검증에 사용하는 테스트 자료
   data/legacy-candidate-locations.json  구형 백업의 후보 좌표 보정 자료
   lib/trip.ts             현재 일정 검증 · 가져오기 처리 · 기본값
   lib/tripCost.ts         일자별 비용 계산
@@ -90,8 +89,6 @@ src/
   hooks/                  useTrip · useSyncStatus · useMaps · useAutoLocateCandidates · useToast · useConfirm(확인 창) …
   components/             지도 · 카드 · 모달 · 날짜/시간 입력 · 순서 편집 목록
 scripts/
-  make-seed.py            예시 여행 seed.json 생성
-  geocode-foods.mjs       예시 맛집 좌표 조회 → scripts/food-coords.json
 ```
 
 ```sh
@@ -101,8 +98,6 @@ npm test          # Vitest: 데이터 검증·변환·URL 해석·시간 분해 
 npm run build     # 타입 검사 + dist/ 생성
 npm run check     # 린트·테스트·빌드·초기 JS 230KB gzip 예산 검사
 npm run preview   # 빌드 결과 확인 (/api 없음)
-npm run geocode   # (선택) 예시 맛집 좌표 다시 조회. .env.local 의 키 사용
-npm run seed      # food-coords.json 반영해 src/data/seed.json 재생성 (Python 3)
 ```
 
 ### 데이터 형식 (version 3)
@@ -154,15 +149,6 @@ npm run seed      # food-coords.json 반영해 src/data/seed.json 재생성 (Pyt
 - **휴지통:** 소유자는 ‘저장·백업 → 휴지통’에서 여행을 복구하거나 영구 삭제할 수 있습니다.
 - **전환:** 회원 여행 마이그레이션을 새 앱과 함께 배포합니다. 구버전 공용 접근과 저장 RPC는 폐쇄됩니다. 배포 전 공용 기기 캐시에만 남은 여행은 JSON 백업으로 내보낸 뒤 로그인 상태에서 가져옵니다.
 - 예전 로그인용 `travel_plans` 테이블은 나중 로그인 작업 때 정리하기 위해 DB에 남아 있습니다(앱은 사용하지 않음).
-
-## 예시 여행(가고시마) 기준
-
-- 부모님과 2인, 2026.10.31~11.03, 버짓 가고시마공항점 렌터카, 실크인 2박·시로야마 1박. 출처 확인일 2026.10.30.
-- 첫날 15:30은 한국 출발 가정, 도착/인수시각은 ‘예상’. 11/2는 사쿠라지마 일주·수족관·센간엔·밤축제를 모두 넣은 빠듯한 일정.
-- 페리 기본금액은 차량 3~4m + 성인 2명 편도 ¥1,950(4~5m ¥2,600). 비용 합계는 입력된 기본금액(×인원 또는 1회) + 추가 고정비이며 식비·숙박·렌트·유류·톨비·쇼핑은 제외.
-- 맛집 좌표는 `npm run geocode`(Places API)로 조회한 값입니다. 진입로·주차장 입구는 구글지도 길찾기로 확인하세요.
-
-주요 출처: [버짓 공항점](https://www.budgetrentacar.co.jp/shop/kagoshima/0006/) · [실크인 주차](https://www.silk-inn.jp/rootaccess/) · [시로야마](https://www.shiroyama-g.co.jp/access/) · [축제](https://www.kagoshima-yokanavi.jp/event/10001) · [센간엔](https://www.senganen.jp/faq/) · [수족관](https://ioworld.jp/faq) · [페리 요금](https://www.city.kagoshima.lg.jp/sakurajima-ferry/unchin/unchin.html)
 
 ## 라이선스·약관
 

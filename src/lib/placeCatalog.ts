@@ -8,7 +8,7 @@ import { scheduleCandidate } from './itinerary';
 import { markDirty } from './sync';
 import { readTrip, writeTrip } from './tripStore';
 import type { CandidateCategory, Trip } from '../types';
-import { catalogDetailText, type CatalogDetails } from './catalogDetails';
+import { catalogDetailText, catalogMenu, type CatalogDetails } from './catalogDetails';
 import { catalogRegionOf, type CatalogRegionFilter } from './catalogRegions';
 
 export interface CatalogPlace {
@@ -42,10 +42,14 @@ export type SearchArea =
     | { south: number; west: number; north: number; east: number }
     | { center_lat: number; center_lng: number; radius_m: number };
 
-export async function findCatalogPlaces(keyword: string, category: string, area?: SearchArea): Promise<PlaceResult[]> {
+export async function findCatalogPlaces(keyword: string, category: string, area?: SearchArea, region?: CatalogRegionFilter): Promise<PlaceResult[]> {
     const client = await getMemberClient();
-    const { data, error } = await client.rpc('search_catalog_places', {
-        keyword, category_filter: catalogCategoryFilter(category), ...area,
+    const regionArgs = region?.region ? {
+        requested_region: region.region,
+        requested_area: region.area === 'other' ? 'other' : region.area ? region.region + ':' + region.area : null,
+    } : undefined;
+    const { data, error } = await client.rpc(regionArgs ? 'search_catalog_places_filtered' : 'search_catalog_places', {
+        keyword, category_filter: catalogCategoryFilter(category), ...area, ...regionArgs,
     });
     if (error) throw error;
     return data ?? [];
@@ -86,7 +90,8 @@ export function scheduleCatalogPlace(current: Trip, place: CatalogPlace, dayId: 
                 query: place.address ? place.name + ' ' + place.address : place.name,
                 category: place.category, lat: place.lat, lng: place.lng, iconColor: marker.color,
                 kind: place.description, hours: place.hours, source: place.website,
-                menu: catalogDetailText(place.category_details, 'menu') ?? '', budget: catalogDetailText(place.category_details, 'price') ?? '', parking: '',
+                menu: catalogMenu(place.category_details).filter(item => item.featured === true).map(item => item.name).join(' · ')
+                    || catalogDetailText(place.category_details, 'menu') || '', budget: catalogDetailText(place.category_details, 'price') ?? '', parking: '',
             },
         ],
     };

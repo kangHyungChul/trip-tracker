@@ -2,7 +2,7 @@
 // 실행: npm test
 
 import { describe, expect, it } from 'vitest';
-import seed from '../data/seed.json';
+import seed from '../test/fixtures/legacy-trip.json';
 import { currencySymbol, formatMoney, isCurrencyCode, normalizeCurrency } from './currency';
 import { gmaps, safeURL } from './links';
 import { checkPublicKey, normalizeSupabaseURL } from './supabaseKey';

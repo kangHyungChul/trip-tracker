@@ -1,4 +1,4 @@
-// 여행 화면의 저장·백업 모달: 이 여행의 JSON 백업/불러오기, 예시 여행 초기화.
+// 여행 화면의 저장·백업 모달: 이 여행의 JSON 백업과 불러오기.
 // (편집 내용은 Supabase 에 자동 저장되므로 따로 저장 버튼은 없습니다)
 
 import { errorMessage } from '../lib/errors';
@@ -6,7 +6,6 @@ import type { ChangeEvent } from 'react';
 import { Download, Upload } from 'lucide-react';
 import { exportTrip, readTripFile } from '../lib/backup';
 import { isCloudEnabled } from '../lib/cloudTrips';
-import { loadSampleTrip, SAMPLE_TRIP_ID } from '../lib/sampleTrip';
 import { useConfirm } from '../hooks/useConfirm';
 import { useToast } from '../hooks/useToast';
 import { Modal, ModalHead } from './Modal';
@@ -17,7 +16,7 @@ interface TripStorageDialogProps {
     onClose: () => void;
     /** 최신 여행 데이터 읽기 */
     getTrip: () => Trip;
-    /** 여행 데이터 통째로 교체 (불러오기·초기화). 교체 내용도 자동 저장됩니다. */
+    /** 여행 데이터 통째로 교체 (불러오기). 교체 내용도 자동 저장됩니다. */
     replace: (trip: Trip) => void;
     /** 현재 저장 상태 문구 (헤더와 같은 내용) */
     saveStatus: string;
@@ -66,22 +65,6 @@ function StorageBody({ onClose, getTrip, replace, saveStatus }: TripStorageDialo
         }
     };
 
-    const reset = async () => {
-        const ok = await confirm({
-            title: '이 여행을 원래 예시 일정으로 초기화할까요?',
-            message: cloud ? '수정한 내용은 모두 사라지며, 다른 기기에도 초기화된 내용이 반영됩니다.' : '수정한 내용은 모두 사라지며 되돌릴 수 없습니다.',
-            confirmLabel: '초기화',
-            danger: true,
-        });
-        if (!ok) return;
-        try {
-            replace(await loadSampleTrip());
-            toast('원래 예시 일정으로 초기화했습니다.');
-        } catch (error) {
-            toast(errorMessage(error));
-        }
-    };
-
     return (
         <>
             <ModalHead id="storage-heading" title="이 여행 저장과 백업" onClose={onClose} />
@@ -112,13 +95,6 @@ function StorageBody({ onClose, getTrip, replace, saveStatus }: TripStorageDialo
                     <p className={desc}>새 여행으로 추가하려면 첫 화면의 ‘저장·백업’에서 불러오세요.</p>
                 </section>
 
-                {/* 예시 여행일 때만 원래 일정으로 초기화 제공 */}
-                {tripId === SAMPLE_TRIP_ID && (
-                    <section className={block}>
-                        <button type="button" className="btn btn-danger" onClick={reset}>원래 예시 일정으로 초기화</button>
-                        <p className={desc}>초기화 전에 백업을 권장합니다.</p>
-                    </section>
-                )}
             </div>
         </>
     );

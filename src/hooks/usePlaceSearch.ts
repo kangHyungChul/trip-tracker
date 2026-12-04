@@ -4,6 +4,7 @@ import { framePlacePoints } from '../lib/mapCamera';
 import { errorMessage } from '../lib/errors';
 import { memberAuthConfigured } from '../lib/memberAuth';
 import { findCatalogPlaces, type PlaceResult, type SearchArea } from '../lib/placeCatalog';
+import type { CatalogRegionFilter } from '../lib/catalogRegions';
 import type { LatLng } from '../lib/coordinates';
 
 type Bounds = Extract<SearchArea, { south: number }>;
@@ -46,7 +47,7 @@ export function usePlaceSearch(map: RefObject<google.maps.Map | undefined>, view
         return () => { sequence.current += 1; };
     }, [initialized, lat, lng, viewport, waitForViewport]);
 
-    async function runSearch(search: SearchMode, keyword: string, category: string) {
+    async function runSearch(search: SearchMode, keyword: string, category: string, region: CatalogRegionFilter) {
         const request = ++sequence.current;
         setLoading(true);
         setError('');
@@ -59,12 +60,12 @@ export function usePlaceSearch(map: RefObject<google.maps.Map | undefined>, view
                 if (request !== sequence.current) return;
                 area = { center_lat: point.lat, center_lng: point.lng, radius_m: search.radius };
             }
-            const results = await findCatalogPlaces(keyword, category, area);
+            const results = await findCatalogPlaces(keyword, category, area, region);
             if (request !== sequence.current) return;
             setPlaces(results);
             setMode(search.mode);
             setSubmittedKeyword(keyword);
-            if (search.mode === 'keyword' && map.current) framePlacePoints(map.current, results.map(({ place }) => place));
+            if (search.mode !== 'viewport' && map.current) framePlacePoints(map.current, results.map(({ place }) => place));
             setInitialized(true);
             onSelectionChange(undefined);
             if (area && 'radius_m' in area) {

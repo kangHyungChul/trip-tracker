@@ -10,8 +10,8 @@ import { SyncCoordinator } from './components/SyncCoordinator';
 import { downloadText } from './lib/backup';
 import { isCloudEnabled } from './lib/cloudTrips';
 import { syncOne } from './lib/sync';
-import { setTripMemberId, tripMemberId } from './lib/storage';
-import { useMemberSession } from './hooks/useMemberSession';
+import { tripMemberId } from './lib/storage';
+import { MemberAccountProvider, useMemberAccount } from './hooks/useMemberAccount';
 import { memberAuthConfigured } from './lib/memberAuth';
 import { readTrip, type StoredTrip } from './lib/tripStore';
 import { useHashRoute } from './hooks/useHashRoute';
@@ -21,18 +21,13 @@ import { MemberPage } from './pages/MemberPage';
 
 const PlacesPage = lazy(() => import('./pages/PlacesPage').then(module => ({ default: module.PlacesPage })));
 
-function prepareTripAccount(id: string | undefined): boolean {
-    if (tripMemberId() && tripMemberId() !== id) {
-        window.location.reload();
-        return false;
-    }
-    if (id) setTripMemberId(id);
-    return true;
+export default function App() {
+    return <MemberAccountProvider><AppRoutes /></MemberAccountProvider>;
 }
 
-export default function App() {
+function AppRoutes() {
     const route = useHashRoute();
-    const { user, sessionError } = useMemberSession(prepareTripAccount);
+    const { user, sessionError } = useMemberAccount();
     const memberReady = Boolean(user);
     const accountChanging = Boolean(tripMemberId() && !memberReady);
     const [signupReturn] = useState(() => new URLSearchParams(window.location.search).has('code'));
