@@ -1,12 +1,11 @@
-// 날짜에 속하지 않는 장소 후보 추가·편집 모달.
-// 위치는 구글지도 URL 또는 장소 이름으로 가져옵니다.
+// 직접 등록하는 장소 후보 추가·편집 모달. (등록 장소에서 가져온 후보는 TripCatalogPlaceDialog 사용)
+// 기본: 위치·이름·카테고리·소개·영업시간·주차 / 접어 둔 칸: 선택 정보(휴무 경고용 영업시간, 길찾기 검색어, 아이콘, 출처)
 
 import { BusinessHoursFields } from './BusinessHoursFields';
 import { useState, type FormEvent } from 'react';
 import { DEFAULT_CANDIDATE_COLOR } from '../lib/iconColors';
 import { blankCandidate, clone } from '../lib/trip';
 import type { LatLng } from '../lib/coordinates';
-import { Hint } from './common';
 import { Field, Row2 } from './FormFields';
 import { Modal, ModalFooter, ModalHead } from './Modal';
 import { PlaceLocator } from './PlaceLocator';
@@ -50,14 +49,15 @@ function CandidateForm({ candidate, bias, onClose, onSave, onDelete }: Candidate
         event.preventDefault();
         onSave({
             ...draft,
-            name: draft.name.trim(), query: draft.query.trim(), menu: draft.menu.trim(), budget: draft.budget.trim(),
+            // 길찾기 검색어를 비워 두면 장소 이름으로 찾습니다.
+            name: draft.name.trim(), query: draft.query.trim() || draft.name.trim(), menu: draft.menu.trim(), budget: draft.budget.trim(),
             kind: draft.kind.trim(), hours: draft.hours.trim(), parking: draft.parking.trim(), source: draft.source.trim(),
         });
     };
 
     return (
         <form onSubmit={submit}>
-            <ModalHead id="candidate-heading" title={candidate ? '후보 편집' : '후보 추가'} onClose={onClose} />
+            <ModalHead id="candidate-heading" title={candidate ? '후보 편집' : '후보 추가'} subtitle="여행 전체에서 함께 쓰는 후보" onClose={onClose} />
             <div className="px-6 py-5 max-phone:p-4">
                 <PlaceLocator
                     lat={draft.lat}
@@ -76,8 +76,6 @@ function CandidateForm({ candidate, bias, onClose, onSave, onDelete }: Candidate
                     }
                 />
                 <Field label="장소 이름"><input required {...text('name')} /></Field>
-                <Field label="구글지도 검색어·주소 (길찾기 목적지)"><input required {...text('query')} /></Field>
-                <Field label="현지어 검색어 (우선 검색 결과가 없을 때)"><input value={draft.localQuery ?? ''} onChange={event => set('localQuery', event.target.value)} /></Field>
                 <Field label="카테고리">
                     <select value={placeCategoryGroup(draft.category)?.key ?? 'other'} onChange={event => {
                         const selected = event.target.value;
@@ -86,20 +84,22 @@ function CandidateForm({ candidate, bias, onClose, onSave, onDelete }: Candidate
                         <PlaceCategoryOptions />
                     </select>
                 </Field>
-                <details className="mb-4 rounded-lg border border-line p-3">
-                    <summary className="cursor-pointer text-sm font-semibold">아이콘과 색상</summary>
-                    <div className="mt-3"><PlaceIconPicker categories={placeCategoryGroup(draft.category)?.categories} value={draft.category} onChange={value => set('category', value)} color={draft.iconColor ?? DEFAULT_CANDIDATE_COLOR} onColorChange={value => set('iconColor', value)} hint="후보 목록과 지도, 일정에 같은 아이콘이 표시됩니다." /></div>
-                </details>
+                <Field label="선정 이유·스타일"><input {...text('kind')} /></Field>
                 <Row2>
                     <Field label="메뉴·주요 정보 (선택)"><input {...text('menu')} /></Field>
                     <Field label="예상 예산"><input {...text('budget')} /></Field>
                 </Row2>
-                <Field label="선정 이유·스타일"><input {...text('kind')} /></Field>
                 <Field label="영업시간·휴무"><input {...text('hours')} /></Field>
                 <Field label="주차 안내"><input {...text('parking')} /></Field>
-                <BusinessHoursFields value={draft.businessHours} onChange={value => set('businessHours', value)} />
-                <Field label="출처 URL"><input type="url" {...text('source')} /></Field>
-                <Hint>후보는 여행 전체에서 공유하며 날짜에 속하지 않습니다. 방문을 정하면 ‘일정에 추가’에서 날짜와 순서를 선택하세요.</Hint>
+                <details className="rounded-xl border border-line p-3">
+                    <summary className="cursor-pointer text-sm font-semibold">선택 정보</summary>
+                    <div className="mt-4">
+                        <BusinessHoursFields value={draft.businessHours} onChange={value => set('businessHours', value)} />
+                        <Field label="길찾기 검색어 (비우면 장소 이름)"><input {...text('query')} /></Field>
+                        <PlaceIconPicker categories={placeCategoryGroup(draft.category)?.categories} value={draft.category} onChange={value => set('category', value)} color={draft.iconColor ?? DEFAULT_CANDIDATE_COLOR} onColorChange={value => set('iconColor', value)} hint="후보 목록과 지도, 일정에 같은 아이콘이 표시됩니다." />
+                        <Field label="출처 URL"><input type="url" {...text('source')} /></Field>
+                    </div>
+                </details>
             </div>
             <ModalFooter>
                 {candidate && (

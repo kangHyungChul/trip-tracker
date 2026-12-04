@@ -37,6 +37,22 @@ export async function unpublishCatalogPlace(id: string) {
     if (error) throw error;
 }
 
+const DELETE_ERRORS: Record<string, string> = {
+    catalog_admin_required: '관리자만 장소를 삭제할 수 있습니다.',
+    catalog_place_missing: '이미 삭제된 장소입니다. 화면을 새로고침해 주세요.',
+};
+
+/** 초안과 공개본을 함께 삭제합니다. (DB 함수 delete_catalog_place, 마이그레이션 20261204074430) */
+export async function deleteCatalogPlace(id: string) {
+    const client = await getMemberClient();
+    const { error } = await client.rpc('delete_catalog_place', { place_id: id });
+    if (!error) return;
+    // 마이그레이션이 아직 적용되지 않으면 PostgREST 가 함수를 찾지 못합니다.
+    if (error.code === 'PGRST202') throw new Error('DB에 장소 삭제 기능이 아직 적용되지 않았습니다. Supabase 마이그레이션을 적용해 주세요.');
+    const known = Object.keys(DELETE_ERRORS).find(key => error.message?.includes(key));
+    throw new Error(known ? DELETE_ERRORS[known] : error.message || '장소를 삭제하지 못했습니다.');
+}
+
 export async function importCatalogDrafts(places: Omit<PlaceDraft, 'id'>[]) {
     const client = await getMemberClient();
     const { data, error } = await client.from('catalog_place_drafts').insert(places).select().returns<PlaceDraft[]>();

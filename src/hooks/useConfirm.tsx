@@ -13,7 +13,7 @@ import { createContext, useCallback, useContext, useRef, useState, type ReactNod
 import { Modal } from '../components/Modal';
 
 /** 선택 버튼 하나 */
-export interface Choice {
+interface Choice {
     value: string;
     label: string;
     /** 'primary' = 초록 강조, 'danger' = 빨간색(삭제 등), 'outline' = 보조 */
@@ -21,7 +21,7 @@ export interface Choice {
 }
 
 /** 확인창 내용 */
-export interface ChoiceOptions {
+interface ChoiceOptions {
     title: string;
     /** 본문 설명 (줄바꿈 \n 은 그대로 줄바꿈으로 표시) */
     message?: string;

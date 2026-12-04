@@ -5,7 +5,7 @@ import { Field } from './FormFields';
 export function BusinessHoursFields({ value, onChange }: { value?: BusinessHours; onChange: (hours: BusinessHours) => void }) {
     return (
         <details className="mb-4">
-            <summary className="mb-2 cursor-pointer text-sm font-semibold">영업시간 및 특별영업</summary>
+            <summary className="mb-2 cursor-pointer text-sm font-semibold">영업시간·특별영업 (휴무·마감 알림용)</summary>
             {Object.entries(businessFields).map(([key, label]) => {
                 const field = key as keyof BusinessHours;
                 const props = {

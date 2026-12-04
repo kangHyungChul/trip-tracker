@@ -429,7 +429,7 @@ function InfoContent({ item, onStopDetail, onCandidateDetail }: { item: MapItem;
                 {stop.arrival && <p>도착: {arrivalLabel(stop.arrival)}</p>}
                 <div className="map-info-actions">
                     <ExternalLink href={gmaps(stopDestination(stop), true, stop.mode)}>길찾기</ExternalLink>
-                    <button type="button" className="btn btn-mini" onClick={() => onStopDetail(stop.id)}>
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => onStopDetail(stop.id)}>
                         자세히
                     </button>
                 </div>
@@ -445,7 +445,7 @@ function InfoContent({ item, onStopDetail, onCandidateDetail }: { item: MapItem;
             <div className="map-info-actions">
                 <ExternalLink href={gmaps(candidate.query, true)}>길찾기</ExternalLink>
                 <ExternalLink href={gmaps(candidate.query, true, 'walking')}>도보</ExternalLink>
-                {onCandidateDetail && <button type="button" className="btn btn-mini" onClick={() => onCandidateDetail(candidate.id)}>
+                {onCandidateDetail && <button type="button" className="btn btn-outline btn-sm" onClick={() => onCandidateDetail(candidate.id)}>
                     자세히
                 </button>}
             </div>

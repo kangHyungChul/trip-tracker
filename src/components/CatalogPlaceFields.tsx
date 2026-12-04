@@ -35,7 +35,7 @@ export function CatalogPlaceFields({ place, bias, onChange }: {
                     onChange={value => { setIcon(value); onChange(); }}
                     onColorChange={value => { setColor(value); onChange(); }}
                     onColorReset={() => { setColor(undefined); onChange(); }} />
-                <button type="button" className="btn btn-outline btn-mini" onClick={() => {
+                <button type="button" className="btn btn-outline btn-sm" onClick={() => {
                     setIcon(undefined);
                     onChange();
                 }}>카테고리 기본 아이콘 사용</button>

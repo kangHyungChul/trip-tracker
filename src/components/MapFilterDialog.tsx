@@ -18,7 +18,7 @@ export function MapFilterDialog({ open, onClose, categories, showCandidates, onS
             <ModalHead id="map-filters-heading" title="지도 카테고리 필터" onClose={onClose} />
             <div className="space-y-3 p-5">
                 <label className="flex items-center gap-2"><input type="checkbox" checked={showCandidates} onChange={event => onShowCandidatesChange(event.target.checked)} />장소 후보 표시</label>
-                <button type="button" className="btn btn-mini" onClick={onReset}>전체 선택</button>
+                <button type="button" className="btn btn-outline btn-sm" onClick={onReset}>전체 선택</button>
                 <div className="grid grid-cols-2 gap-2">
                     {PLACE_CATEGORIES.map(group => {
                         const present = categories.filter(category => group.categories.includes(category));

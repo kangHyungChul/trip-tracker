@@ -142,7 +142,7 @@ export function CoordinateCorrection({ trip, linkedPlaces, onClose, onApply }: {
                                 setResults(previous => { const next = { ...previous }; delete next[target.key]; return next; });
                                 setChosen(previous => { const next = new Set(previous); next.delete(target.key); return next; });
                             }} />
-                        <button type="button" className="btn btn-mini" disabled={busy} onClick={() => void search([target])}>조회</button>
+                        <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => void search([target])}>조회</button>
                     </div>
                     {target.localQuery && <p className="text-muted">현지어 검색어 {target.localQuery}</p>}
                     <p className="text-muted">기존 {display(target.lat, target.lng)}</p>

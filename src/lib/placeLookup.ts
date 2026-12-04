@@ -29,7 +29,7 @@ async function expandShortLink(url: string): Promise<string> {
 }
 
 /** Google 지도 스크립트가 로드됐는지 (google 전역 객체 존재 여부) */
-export const isGoogleReady = () => typeof google !== 'undefined' && typeof google.maps?.importLibrary === 'function';
+const isGoogleReady = () => typeof google !== 'undefined' && typeof google.maps?.importLibrary === 'function';
 
 export async function lookupMapPlace(placeId: string): Promise<FoundPlace> {
     const { Place } = await google.maps.importLibrary('places') as google.maps.PlacesLibrary;
@@ -43,7 +43,7 @@ export async function lookupMapPlace(placeId: string): Promise<FoundPlace> {
  * Google Places(신규) 텍스트 검색으로 장소 1곳을 찾습니다. 결과가 없으면 null.
  * @param bias 이 근처 결과를 우선 (예: 그날 첫 장소). 반경 50km
  */
-export async function searchPlace(text: string, bias?: LatLng | null): Promise<FoundPlace | null> {
+async function searchPlace(text: string, bias?: LatLng | null): Promise<FoundPlace | null> {
     if (!isGoogleReady()) throw new Error('Google 지도가 아직 로드되지 않아 이름으로 검색할 수 없습니다. 좌표가 들어 있는 구글지도 URL을 붙여넣거나 API 키 설정을 확인하세요.');
     // importLibrary: 필요한 기능(places)만 그때 불러옵니다. 반환 타입을 PlacesLibrary 로 지정해 Place 클래스를 꺼냅니다.
     const { Place } = (await google.maps.importLibrary('places')) as google.maps.PlacesLibrary;

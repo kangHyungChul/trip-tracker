@@ -15,7 +15,7 @@ export function ColorPicker({ value, onChange, onReset }: Props) {
             <label className="flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-line px-2 text-xs">
                 <input type="color" aria-label="아이콘 색상 직접 선택" value={current} onChange={event => onChange(event.target.value)} className="h-8 w-8 cursor-pointer border-0 bg-transparent p-0" />직접 선택
             </label>
-            {onReset && <button type="button" className="btn btn-outline btn-mini" disabled={!value} onClick={onReset}>기본 색상 사용</button>}
+            {onReset && <button type="button" className="btn btn-outline btn-sm" disabled={!value} onClick={onReset}>기본 색상 사용</button>}
         </div>
     </fieldset>;
 }

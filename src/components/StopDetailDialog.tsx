@@ -37,8 +37,8 @@ export function StopDetailDialog({ stop, date, timeZone, checkedAt, onClose, onE
                             {stop.parking && <Fact label="주차">{stop.parking}</Fact>}
                             {stop.query && <Fact label="검색">{stop.query}</Fact>}
                             {stop.arrival && <Fact label="도착">{arrivalLabel(stop.arrival)}</Fact>}
-                            {/* 영업정보가 없으면 '영업 · 영업정보 미확인'처럼 겹쳐 보이므로 '미확인'만 표시 */}
-                            <Fact label="영업">{stop.businessHours ? <HoursSummary stop={stop} date={date} inline /> : '미확인'}</Fact>
+                            {/* 영업시간은 직접 입력한 경우에만 표시 (입력하지 않은 장소마다 '미확인'이 붙지 않도록) */}
+                            {stop.businessHours && <Fact label="영업"><HoursSummary stop={stop} date={date} inline /></Fact>}
                         </div>
                         <StopWeather stop={stop} date={date} timeZone={timeZone} />
                         <p className="text-xs text-muted">

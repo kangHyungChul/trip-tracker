@@ -5,7 +5,7 @@ import { parseTrip } from './trip';
 import type { Trip } from '../types';
 
 /** 불러오기 파일 최대 크기 (3MB, Supabase 테이블 제한과 동일) */
-export const MAX_IMPORT_BYTES = 3_000_000;
+const MAX_IMPORT_BYTES = 3_000_000;
 
 /** 파일 이름에 쓸 수 없는 글자를 '-' 로 바꾸고 길이를 줄입니다. */
 const safeFileName = (text: string) => text.replace(/[\\/:*?"<>|\s]+/g, '-').replace(/-+/g, '-').slice(0, 40) || 'trip';

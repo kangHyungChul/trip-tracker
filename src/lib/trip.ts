@@ -12,13 +12,13 @@ import type { CostUnit, Day, Candidate, CandidateCategory, Stop, TravelMode, Tri
 
 
 /** 날짜 개수 상한 (너무 큰 파일·실수 입력 방지) */
-export const MAX_DAYS = 30;
+const MAX_DAYS = 30;
 /** 하루 장소 개수 상한 */
-export const MAX_STOPS_PER_DAY = 100;
+const MAX_STOPS_PER_DAY = 100;
 /** 구형 백업의 일자별 후보 개수 상한 */
-export const MAX_FOODS_PER_DAY = 100;
+const MAX_FOODS_PER_DAY = 100;
 /** 여행 ID 형식: 클라우드 trip_key 로도 쓰이므로 schema.sql 의 검사와 같은 규칙 */
-export const TRIP_ID_PATTERN = /^[A-Za-z0-9_-]{1,100}$/;
+const TRIP_ID_PATTERN = /^[A-Za-z0-9_-]{1,100}$/;
 
 /** JSON 직렬화를 이용한 깊은 복사 (데이터가 순수 JSON 이므로 충분) */
 export const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;

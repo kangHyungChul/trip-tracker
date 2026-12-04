@@ -52,18 +52,6 @@ export function weekdayOf(value: string): string {
 /** 빈 문자열 또는 "HH:mm" 인지 */
 export const isValidTime = (value: string) => value === '' || HHMM.test(value);
 
-/** "HH:mm" → 오늘 날짜의 Date (시간 선택기용). 비어 있거나 형식이 틀리면 null */
-export function timeToDate(value: string): Date | null {
-    const match = HHMM.exec(value);
-    if (!match) return null;
-    const date = new Date();
-    date.setHours(Number(match[1]), Number(match[2]), 0, 0);
-    return date;
-}
-
-/** Date → "HH:mm" */
-export const dateToTime = (date: Date) => `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
-
 /**
  * 예전 버전의 자유 문구 시간을 시작/종료/메모로 나눕니다.
  *  "17:45 예상"   → { start: "17:45", end: "",      note: "예상" }

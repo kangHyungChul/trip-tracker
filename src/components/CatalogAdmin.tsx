@@ -6,7 +6,7 @@ import { matchesPlaceSearch, placeSearchKeyword } from '../lib/placeSearchText';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Plus, Search, X } from 'lucide-react';
 import { Modal, ModalHead } from './Modal';
-import { importCatalogDrafts, loadCatalogAdmin, publishCatalogDraft, readPublishedPlace, saveCatalogDraft, unpublishCatalogPlace } from '../lib/catalogAdmin';
+import { deleteCatalogPlace, importCatalogDrafts, loadCatalogAdmin, publishCatalogDraft, readPublishedPlace, saveCatalogDraft, unpublishCatalogPlace } from '../lib/catalogAdmin';
 import { categoryMatches } from '../lib/placeCategories';
 import { errorMessage } from '../lib/errors';
 import { catalogDraftsFromTrip, type CatalogPlace, type PlaceDraft } from '../lib/placeCatalog';
@@ -86,6 +86,21 @@ export function CatalogAdmin() {
         let draftSaved = false;
         let publishCompleted = false;
         try {
+            if (action === 'delete') {
+                if (!draft || !await confirm({
+                    title: `‘${draft.name}’을(를) 삭제할까요?`,
+                    message: '초안과 공개된 장소가 함께 지워지며 되돌릴 수 없습니다.\n이미 여행에 담긴 일정·후보는 그대로 남습니다.',
+                    confirmLabel: '삭제', danger: true,
+                })) return;
+                await deleteCatalogPlace(draft.id);
+                setDrafts(items => items.filter(item => item.id !== draft.id));
+                setPublished(items => items.filter(item => item.id !== draft.id));
+                setSelection(current => current === draft.id ? '' : current);
+                setDirty(false);
+                setEditor(null);
+                toast('장소를 삭제했습니다.');
+                return;
+            }
             if (action === 'archive') {
                 if (!draft || !await confirm({ title: '이 장소를 공개 목록에서 숨길까요?', confirmLabel: '공개 중단', danger: true })) return;
                 await unpublishCatalogPlace(draft.id);
@@ -295,7 +310,10 @@ export function CatalogAdmin() {
                         <button className="btn btn-outline" value="draft" disabled={busy}>초안 저장</button>
                         <button className="btn btn-outline" value="preview" disabled={busy}>미리보기</button>
                         <button className="btn btn-primary" value="publish" disabled={busy}>{editorStatus && editorStatus !== 'draft' ? '변경사항 공개' : '공개하기'}</button>
-                        {editorStatus && editorStatus !== 'draft' && <button className="btn btn-text mr-auto text-danger sm:order-first" value="archive" formNoValidate disabled={busy}>공개 중단</button>}
+                        {draft && <div className="mr-auto flex flex-wrap gap-1 sm:order-first">
+                            <button className="btn btn-ghost text-danger hover:bg-danger-soft" value="delete" formNoValidate disabled={busy}>삭제</button>
+                            {editorStatus && editorStatus !== 'draft' && <button className="btn btn-ghost text-muted" value="archive" formNoValidate disabled={busy}>공개 중단</button>}
+                        </div>}
                         </>}
                     </footer>
                 </form>
