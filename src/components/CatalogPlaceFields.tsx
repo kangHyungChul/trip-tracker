@@ -1,4 +1,5 @@
 import { Disclosure } from './common';
+import { DEFAULT_ICON_COLOR } from '../lib/iconColors';
 import { useState } from 'react';
 import type { PlaceDraft } from '../lib/placeCatalog';
 import { catalogDetailText, catalogMenu, catalogMenuPhoto, categoryPlaceFields, hasCatalogMenu, MAX_CATALOG_MENU_ITEMS, type CatalogMenuItem } from '../lib/catalogDetails';
@@ -17,7 +18,7 @@ export function CatalogPlaceFields({ place, bias, onChange }: {
     const fields = categoryPlaceFields(category);
 
     return <>
-        <PlaceRegistrationFields initial={place} bias={bias} showAddress mapIcon={{ category: icon ?? category, color }}
+        <PlaceRegistrationFields initial={place} bias={bias} showAddress mapIcon={{ category: icon ?? category, color: color ?? DEFAULT_ICON_COLOR }}
             onLocated={onChange} onCategoryChange={setCategory} />
         <Disclosure title="지도 아이콘">
             <div className="mt-3">

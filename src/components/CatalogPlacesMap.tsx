@@ -8,6 +8,7 @@ import { catalogPlaceMarker, type CatalogPlace } from '../lib/placeCatalog';
 import { CatalogMapPin } from './CatalogMapPin';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { PlaceCategoryIcon } from './PlaceCategoryIcon';
+import { MapClusters } from './MapClusters';
 
 type MapPlace = Pick<CatalogPlace, 'id' | 'name' | 'lat' | 'lng' | 'category' | 'icon' | 'icon_color'>;
 
@@ -34,7 +35,8 @@ export function CatalogPlacesMap({ places, selectedId, onSelect, label, classNam
         <div className={className + ' relative'} aria-label={label}>
             <GoogleMap id={id} mapId={config.mapId} defaultCenter={DEFAULT_MAP_CENTER} defaultZoom={DEFAULT_MAP_ZOOM} {...BASE_MAP_OPTIONS} fullscreenControl={false}>
                 <CatalogMapCamera places={places} latitude={selected?.lat} longitude={selected?.lng} />
-                {[...groups].map(([key, group]) => {
+                <MapClusters items={[...groups]} positionOf={([, [place]]) => place.lat === null || place.lng === null ? null : { lat: place.lat, lng: place.lng }}
+                    countOf={([, group]) => group.length} render={([key, group]) => {
                     const activePlace = group.find(place => place.id === selectedId);
                     const place = activePlace ?? group[0];
                     if (place.lat === null || place.lng === null) return null;
@@ -47,7 +49,7 @@ export function CatalogPlacesMap({ places, selectedId, onSelect, label, classNam
                         }} zIndex={activePlace ? 1000 : undefined}>
                         <CatalogMapPin {...catalogPlaceMarker(place)} active={Boolean(activePlace)} count={grouped ? group.length : undefined} />
                     </AdvancedMarker>;
-                })}
+                }} />
             </GoogleMap>
             {openedGroup && openedGroup.length > 1 && (
                 <section aria-label="같은 위치의 장소" className="absolute right-2 bottom-7 left-2 max-h-36 overflow-auto rounded-lg border border-line bg-paper p-2 shadow-card">
@@ -76,7 +78,7 @@ function CatalogMapCamera({ places, latitude, longitude }: {
     useEffect(() => {
         if (!map) return;
         if (latitude != null && longitude != null) {
-            focusMapPoint(map, { lat: latitude, lng: longitude }, 13);
+            focusMapPoint(map, { lat: latitude, lng: longitude }, 15);
             return;
         }
         framePlacePoints(map, places);

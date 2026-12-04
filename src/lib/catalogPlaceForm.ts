@@ -2,6 +2,7 @@ import type { PlaceDraft } from './placeCatalog';
 import { isStopIcon } from './stopIcons';
 import { categoryPlaceFields, hasCatalogMenu, readCatalogMenuForm, type CatalogDetails } from './catalogDetails';
 import { parseCoordinateFields } from './coordinates';
+import { iconColor } from './iconColors';
 
 export function readCatalogPlaceForm(data: FormData, id: string): PlaceDraft {
     const value = (key: string) => String(data.get(key) ?? '').trim();
@@ -19,9 +20,8 @@ export function readCatalogPlaceForm(data: FormData, id: string): PlaceDraft {
         if (menu.length) categoryDetails.menuItems = menu;
     }
     const icon = value('icon');
-    const iconColor = value('icon_color');
     return {
-        icon: isStopIcon(icon) ? icon : null, icon_color: iconColor || null, category_details: categoryDetails,
+        icon: isStopIcon(icon) ? icon : null, icon_color: iconColor(value('icon_color')), category_details: categoryDetails,
         id, name: value('name'), local_name: value('local_name'),
         aliases: value('aliases'), category, address: value('address'),
         lat: position?.lat ?? null, lng: position?.lng ?? null,

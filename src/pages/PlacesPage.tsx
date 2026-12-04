@@ -12,6 +12,9 @@ import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { Modal, ModalHead } from '../components/Modal';
 import { PlaceCategoryIcon } from '../components/PlaceCategoryIcon';
 import { CatalogMapPin } from '../components/CatalogMapPin';
+import { MapClusters } from '../components/MapClusters';
+import { focusMapPoint } from '../lib/mapCamera';
+import { MAP_DETAIL_ZOOM } from '../lib/mapClusters';
 import { Bookmark, ChevronRight, LocateFixed, MapPin, Search } from 'lucide-react';
 import { isMapsLoading, useMaps, useMapsReady } from '../hooks/useMaps';
 import { PHONE_QUERY, useMediaQuery } from '../hooks/useMediaQuery';
@@ -172,7 +175,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                                 onBoundsChanged={(event: MapCameraChangedEvent) => { map.current = event.map; }}
                                 onIdle={updateViewport}>
                                 <NearbyCircle area={nearbyArea} />
-                                {filtered.map(({ place }) => {
+                                <MapClusters items={visible} positionOf={({ place }) => place.lat === null || place.lng === null ? null : { lat: place.lat, lng: place.lng }} render={({ place }) => {
                                     if (place.lat === null || place.lng === null) return null;
                                     const active = activePlaceId === place.id;
                                     return (
@@ -181,7 +184,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                                             <CatalogMapPin {...catalogPlaceMarker(place)} active={active} />
                                         </AdvancedMarker>
                                     );
-                                })}
+                                }} />
                             </Map>
                             <div className="pointer-events-none absolute inset-x-2 bottom-9 flex flex-wrap items-center justify-center gap-2">
                                 <button form="place-search" type="submit" data-viewport-search className="btn btn-primary pointer-events-auto min-h-10 rounded-full shadow-sm" disabled={!memberAuthConfigured || loading}>
@@ -207,7 +210,13 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                             {visible.map(({ place, distance_m }) => <li key={place.id} className={`flex items-center border-l-2 ${activePlaceId === place.id ? 'border-green bg-light' : 'border-transparent'}`}>
                                 <button type="button" aria-pressed={activePlaceId === place.id}
                                     className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-3 py-3 text-left hover:bg-bg"
-                                    onClick={() => ready ? setActivePlaceId(place.id) : openDetails(place)}>
+                                    onClick={() => {
+                                        if (!ready) { openDetails(place); return; }
+                                        setActivePlaceId(place.id);
+                                        if (map.current && place.lat !== null && place.lng !== null) {
+                                            focusMapPoint(map.current, { lat: place.lat, lng: place.lng }, MAP_DETAIL_ZOOM);
+                                        }
+                                    }}>
                                     <PlaceCategoryIcon {...catalogPlaceMarker(place)} />
                                     <span className="min-w-0">
                                         <span className="block break-words font-semibold">{place.name}</span>

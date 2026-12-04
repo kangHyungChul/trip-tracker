@@ -20,6 +20,7 @@ import { stopCategory } from '../lib/placeCategories';
 import { BASE_MAP_OPTIONS, DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM, PLACE_MAP_ZOOM } from '../lib/googleMaps';
 import { MAP_ICON_BUTTON, ROUTE_COLORS, type MapVariant } from './mapPresentation';
 import { RoutePanel } from './RoutePanel';
+import { MapClusters } from './MapClusters';
 import { RoutePolylines } from './RoutePolylines';
 import { MapFilterDialog } from './MapFilterDialog';
 import type { useRouteCalculation } from '../hooks/useRouteCalculation';
@@ -207,7 +208,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
         const item = items.find(entry => entry.id === focusRequest.id);
         if (!item) return; // 좌표가 없거나 필터로 숨겨진 항목
         // 확대를 먼저 맞춘 뒤, 그 확대 수준 기준으로 바텀시트에 가리지 않는 위치로 이동합니다.
-        if ((map.getZoom() ?? 0) < 14) map.setZoom(15);
+        if ((map.getZoom() ?? 0) < 15) map.setZoom(15);
         map.panTo(shiftForInset(map, item.position, insetRef.current));
         // 좁은 화면에서는 지도가 목록 위에 있어 화면 밖일 수 있으므로 지도까지 스크롤합니다.
         // (넓은 화면은 지도가 sticky 로 고정돼 항상 보이고, fill 모드는 페이지가 스크롤되지 않으므로 제외)
@@ -288,7 +289,8 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
                     className={`${fill || desktop ? 'h-full' : MAP_HEIGHT}`}
                 >
                     <RoutePolylines results={routeResults} color={routeColor} />
-                    {[...groups].map(([key, group]) => {
+                    <MapClusters items={[...groups]} positionOf={([, [item]]) => item.position}
+                        countOf={([, group]) => group.length} render={([key, group]) => {
                         const active = group.find(member => member.id === selectedId);
                         const item = active ?? group[0];
                         const selected = !!active;
@@ -327,7 +329,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
                                 <PlaceMarker icon={item.candidate.category} color={item.candidate.iconColor} selected={selected} />
                             </AdvancedMarker>
                         );
-                    })}
+                    }} />
                     {myPosition && (
                         <AdvancedMarker position={myPosition} title="내 위치" anchorLeft="-50%" anchorTop="-50%" zIndex={2000}>
                             <span className="block h-4 w-4 rounded-full border-[3px] border-white bg-[#267ac2] shadow-[0_0_0_4px_#267ac240]" />
