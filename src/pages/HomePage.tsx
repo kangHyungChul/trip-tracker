@@ -4,6 +4,7 @@
 import { errorMessage } from '../lib/errors';
 import { useEffect, useState } from 'react';
 import { Bookmark, CalendarDays, Check, Cloud, Ellipsis, MapPin, Plus, Settings, Trash2 } from 'lucide-react';
+import { Dropdown } from '../components/Dropdown';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { AppHeader, headerButton, headerIconButton } from '../components/AppHeader';
 import { HomeStorageDialog } from '../components/HomeStorageDialog';
@@ -11,7 +12,7 @@ import { NewTripDialog } from '../components/NewTripDialog';
 import { downloadText, exportTrip } from '../lib/backup';
 import { isCloudEnabled } from '../lib/cloudTrips';
 import { isTripOwner } from '../lib/tripStore';
-import { markDirty, onSyncEvent, removeTrip, syncAll } from '../lib/sync';
+import { discardBlockedTrip, markDirty, onSyncEvent, removeTrip, syncAll } from '../lib/sync';
 import { createTrip } from '../lib/trip';
 import { readMeta } from '../lib/syncMetadata';
 import { countItems, formatDateRange } from '../lib/tripSummary';
@@ -83,6 +84,18 @@ export function HomePage({ onOpenSettings }: HomePageProps) {
     };
 
     const remove = async (id: string, title: string) => {
+        if (readMeta(id)?.accessBlocked) {
+            if (!await confirm({ title: '이 기기의 여행 사본을 삭제할까요?', danger: true, confirmLabel: '기기 사본 삭제',
+                message: '이 기기에만 보관된 변경사항을 지웁니다. 변경 내용을 보관하려면 먼저 여행 백업을 내려받아 주세요.' })) return;
+            if (discardBlockedTrip(id)) {
+                refresh();
+                toast('기기의 여행 사본을 삭제했습니다.');
+            } else {
+                refresh();
+                toast('여행의 상태가 바뀌었습니다. 목록에서 다시 확인해 주세요.');
+            }
+            return;
+        }
         // 손상된 기기 사본은 기기에서만 지웁니다. (클라우드에 정상 사본이 있을 수 있으므로 휴지통으로 보내지 않음)
         if (readTrip(id).status !== 'ok') {
             if (!(await confirm({ title: '손상된 기기 사본을 삭제할까요?', message: '필요하면 먼저 ‘원본 내려받기’로 보관하세요.', confirmLabel: '삭제', danger: true }))) return;
@@ -207,17 +220,15 @@ function TripCard({ entry, onDelete }: { entry: StoredTrip; onDelete: (id: strin
                 </div>
             </a>
             {accessBlocked && <div className="px-6 pb-4"><button type="button" className="btn btn-outline min-h-11" onClick={() => exportTrip(trip)}>미동기화 여행 백업</button></div>}
-            {isTripOwner(trip.id) && <details className="absolute top-3 right-3 z-10">
-                <summary aria-label={trip.title + ' 더보기'} className="grid size-11 cursor-pointer list-none place-items-center rounded-lg text-muted hover:bg-bg [&::-webkit-details-marker]:hidden">
-                    <Ellipsis className="size-5" aria-hidden="true" />
-                </summary>
-                <div className="absolute top-full right-0 w-36 rounded-lg border border-line bg-paper p-1 shadow-card">
-                    <button type="button" className="btn btn-text min-h-11 w-full justify-start text-danger" onClick={event => {
-                        event.currentTarget.closest('details')?.removeAttribute('open');
-                        onDelete(trip.id, trip.title);
-                    }}><Trash2 className="size-4" aria-hidden="true" />휴지통으로</button>
-                </div>
-            </details>}
+            {(isTripOwner(trip.id) || accessBlocked) && <Dropdown label={trip.title + ' 더보기'} className="absolute top-3 right-3 z-20"
+                triggerClassName="grid size-11 place-items-center rounded-lg text-muted hover:bg-bg"
+                panelClassName="w-40 rounded-lg border border-line bg-paper p-1 shadow-card"
+                trigger={<Ellipsis className="size-5" aria-hidden="true" />}>
+                {close => <button type="button" className="btn btn-text min-h-11 w-full justify-start text-danger" onClick={() => {
+                    close();
+                    void onDelete(trip.id, trip.title);
+                }}><Trash2 className="size-4" aria-hidden="true" />{accessBlocked ? '기기 사본 삭제' : '휴지통으로'}</button>}
+            </Dropdown>}
         </article>
     );
 }

@@ -1,6 +1,6 @@
 import { focusMapPoint, framePlacePoints } from '../lib/mapCamera';
 import { groupByPosition } from '../lib/coordinates';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { AdvancedMarker, APILoadingStatus, Map as GoogleMap, useMap } from '@vis.gl/react-google-maps';
 import { isMapsLoading, useMaps } from '../hooks/useMaps';
 import { BASE_MAP_OPTIONS, DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM } from '../lib/googleMaps';
@@ -13,6 +13,9 @@ import { MAP_DETAIL_ZOOM } from '../lib/mapClusters';
 
 type MapPlace = Pick<CatalogPlace, 'id' | 'name' | 'lat' | 'lng' | 'category' | 'icon' | 'icon_color'>;
 
+const placePosition = ({ lat, lng }: MapPlace) => lat === null || lng === null ? null : { lat, lng };
+const groupPosition = ([, [place]]: [string, MapPlace[]]) => placePosition(place);
+
 export function CatalogPlacesMap({ places, selectedId, onSelect, label, className, focusVersion }: {
     places: MapPlace[];
     selectedId: string;
@@ -24,6 +27,8 @@ export function CatalogPlacesMap({ places, selectedId, onSelect, label, classNam
     const { config, status } = useMaps();
     const id = useId();
     const [groupId, setGroupId] = useState<string>();
+    const groups = useMemo(() => groupByPosition(places, placePosition), [places]);
+    const groupEntries = useMemo(() => [...groups], [groups]);
     if (isMapsLoading(status)) {
         return <LoadingSkeleton label="지도 불러오는 중" shape="map" className={className + ' bg-bg p-3'} />;
     }
@@ -31,13 +36,12 @@ export function CatalogPlacesMap({ places, selectedId, onSelect, label, classNam
         return <p className="border-b border-line bg-bg p-4 text-sm text-muted">지도 연결을 확인해 주세요. 장소 목록은 계속 사용할 수 있습니다.</p>;
     }
     const selected = places.find(place => place.id === selectedId);
-    const groups = groupByPosition(places, ({ lat, lng }) => lat === null || lng === null ? null : { lat, lng });
     const openedGroup = groupId ? groups.get(groupId) : undefined;
     return (
         <div className={className + ' relative'} aria-label={label}>
             <GoogleMap id={id} mapId={config.mapId} defaultCenter={DEFAULT_MAP_CENTER} defaultZoom={DEFAULT_MAP_ZOOM} {...BASE_MAP_OPTIONS} fullscreenControl={false}>
                 <CatalogMapCamera places={places} latitude={selected?.lat} longitude={selected?.lng} focusVersion={focusVersion} />
-                <MapClusters items={[...groups]} positionOf={([, [place]]) => place.lat === null || place.lng === null ? null : { lat: place.lat, lng: place.lng }}
+                <MapClusters items={groupEntries} positionOf={groupPosition}
                     countOf={([, group]) => group.length} render={([key, group]) => {
                     const activePlace = group.find(place => place.id === selectedId);
                     const place = activePlace ?? group[0];

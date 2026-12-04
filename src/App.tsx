@@ -4,6 +4,7 @@
 import { errorMessage } from './lib/errors';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { LoadingSkeleton } from './components/LoadingSkeleton';
+import { AppUpdateNotice } from './components/AppUpdateNotice';
 import { AppHeader } from './components/AppHeader';
 import { SettingsDialog } from './components/SettingsDialog';
 import { SyncCoordinator } from './components/SyncCoordinator';
@@ -22,7 +23,7 @@ import { MemberPage } from './pages/MemberPage';
 const PlacesPage = lazy(() => import('./pages/PlacesPage').then(module => ({ default: module.PlacesPage })));
 
 export default function App() {
-    return <MemberAccountProvider><AppRoutes /></MemberAccountProvider>;
+    return <MemberAccountProvider><AppRoutes /><AppUpdateNotice /></MemberAccountProvider>;
 }
 
 function AppRoutes() {

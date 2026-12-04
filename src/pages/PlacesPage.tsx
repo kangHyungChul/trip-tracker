@@ -9,7 +9,7 @@ import { CatalogRegionList } from '../components/CatalogRegionList';
 import { useCatalogRegions } from '../hooks/useCatalogRegions';
 import { groupCatalogPlaces, type CatalogRegionFilter } from '../lib/catalogRegions';
 import { PlaceCategoryChips } from '../components/PlaceCategoryChips';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AdvancedMarker, Map, useMap, type MapCameraChangedEvent, type MapEvent } from '@vis.gl/react-google-maps';
 import { AppHeader } from '../components/AppHeader';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
@@ -25,7 +25,7 @@ import { PHONE_QUERY, useMediaQuery } from '../hooks/useMediaQuery';
 import { errorMessage } from '../lib/errors';
 import { BASE_MAP_OPTIONS, DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM, PLACE_MAP_ZOOM } from '../lib/googleMaps';
 import { memberAuthConfigured } from '../lib/memberAuth';
-import { addCatalogPlaceToTrip, catalogPlaceMarker, type CatalogPlace, type SearchArea } from '../lib/placeCatalog';
+import { addCatalogPlaceToTrip, CATALOG_SEARCH_LIMIT, catalogPlaceMarker, type CatalogPlace, type PlaceResult, type SearchArea } from '../lib/placeCatalog';
 import { placeCategoryLabel } from '../lib/placeCategories';
 import { onSyncEvent, syncAll } from '../lib/sync';
 import { readMeta } from '../lib/syncMetadata';
@@ -34,6 +34,7 @@ import { lastDayKey, writeItem } from '../lib/storage';
 
 type Bounds = Extract<SearchArea, { south: number }>;
 const distances = [100, 300, 500, 1000];
+const placeResultPosition = ({ place }: PlaceResult) => place.lat === null || place.lng === null ? null : { lat: place.lat, lng: place.lng };
 
 export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: string; initialDayId?: string }) {
     const ready = useMapsReady();
@@ -88,10 +89,10 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     const chosenArea = chosenRegion?.areas.find(item => item.key === region.area);
     const regionLabel = region.region === 'other' ? '미분류 지역' : chosenArea?.label ?? chosenRegion?.label ?? '지역';
 
-    const filtered = authenticated && savedOnly ? places.filter(result => saved.includes(result.place.id)) : places;
-    const visible = ready
-        ? filtered.filter(({ place }) => viewport && isPlaceInViewport(place, viewport))
-        : filtered;
+    const visible = useMemo(() => {
+        const filtered = authenticated && savedOnly ? places.filter(result => saved.includes(result.place.id)) : places;
+        return ready ? filtered.filter(({ place }) => viewport && isPlaceInViewport(place, viewport)) : filtered;
+    }, [authenticated, savedOnly, places, saved, ready, viewport]);
     const groups = groupCatalogPlaces(visible.map(({ place, distance_m }) => ({ ...place, distance_m })), regions);
 
     function updateViewport(event: MapEvent) {
@@ -220,7 +221,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                                 onBoundsChanged={(event: MapCameraChangedEvent) => { map.current = event.map; }}
                                 onIdle={updateViewport}>
                                 <NearbyCircle area={nearbyArea} />
-                                <MapClusters items={visible} positionOf={({ place }) => place.lat === null || place.lng === null ? null : { lat: place.lat, lng: place.lng }} render={({ place }) => {
+                                <MapClusters items={visible} positionOf={placeResultPosition} render={({ place }) => {
                                     if (place.lat === null || place.lng === null) return null;
                                     const active = activePlaceId === place.id;
                                     return (
@@ -252,6 +253,9 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                             {authenticated && <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={savedOnly} onChange={event => setSavedOnly(event.target.checked)} />저장한 장소만</label>}
                         </div>
                         {authenticated && savedError && <p role="alert" className="px-4 py-2 text-sm text-danger">저장한 장소를 불러오지 못했습니다. <button type="button" className="underline" onClick={retry}>다시 불러오기</button></p>}
+                        {!loading && places.length >= CATALOG_SEARCH_LIMIT && <p role="status" className="shrink-0 border-b border-line bg-light px-4 py-2 text-xs text-accent-ink">
+                            검색 한도인 {CATALOG_SEARCH_LIMIT}곳까지 불러왔습니다. 검색 조건을 좁히거나 지도를 확대하고 ‘이 지역에서 검색’을 눌러 더 좁은 범위를 확인하세요.
+                        </p>}
                         <div id="explorer-results" className={`min-h-0 min-w-0 lg:flex-1 lg:overflow-y-auto ${ready && !listExpanded ? 'max-h-56 overflow-y-auto lg:max-h-none' : ''}`}>
                             {loading ? <LoadingSkeleton label="장소 검색 중" count={5} className="p-2" /> : (
                             <CatalogRegionList groups={groups} className="min-w-0"

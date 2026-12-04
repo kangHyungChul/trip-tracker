@@ -121,11 +121,12 @@ it.each([false, true])('접근 거부 또는 공유 종료에도 미동기화 �
     vi.spyOn(storage, 'tripMemberId').mockReturnValue(account);
     const { readTrip, setTripPermission, writeTrip } = await import('./tripStore');
     const { readMeta, writeMeta } = await import('./syncMetadata');
-    const { syncAll, syncOne } = await import('./sync');
+    const { discardBlockedTrip, syncAll, syncOne } = await import('./sync');
     const trip = createTrip('미동기화 여행');
     writeTrip(trip);
     setTripPermission(trip.id, editor ? 'editor' : 'owner');
     writeMeta(trip.id, { url, revision: editor ? 4 : 0, dirty: true });
+    expect(discardBlockedTrip(trip.id)).toBe(false);
 
     await syncOne(trip.id);
     await vi.waitFor(() => expect(readMeta(trip.id)?.accessBlocked).toBe(true));
@@ -134,6 +135,10 @@ it.each([false, true])('접근 거부 또는 공유 종료에도 미동기화 �
     expect(calls).toBe(editor ? 0 : 1);
     await syncAll();
     expect(request.mock.calls.filter(([input]) => input.includes('/rpc/'))).toHaveLength(calls);
+    const beforeDiscard = request.mock.calls.length;
+    expect(discardBlockedTrip(trip.id)).toBe(true);
+    expect(readTrip(trip.id).status).toBe('missing');
+    expect(request.mock.calls).toHaveLength(beforeDiscard);
 });
 
 it('전체 동기화에서 revision이 같은 여행의 본문은 조회하지 않는다', async () => {

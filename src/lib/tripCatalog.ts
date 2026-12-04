@@ -16,7 +16,7 @@ function candidateCatalogId(candidate?: Candidate) {
     return validId(id) ? id : undefined;
 }
 
-export function tripCatalogReferences(trip: Trip): TripCatalogReference[] {
+export function tripCatalogReferences(trip: Pick<Trip, 'days' | 'candidates'>): TripCatalogReference[] {
     const candidates = new Map(trip.candidates?.map(item => [item.id, item]));
     return [
         ...[...candidates.values()].map(item => ({ key: item.id, id: candidateCatalogId(item), name: item.name, localName: item.localQuery, lat: item.lat, lng: item.lng })),
@@ -55,12 +55,16 @@ export function matchTripCatalogPlaces(references: readonly TripCatalogReference
     return matched;
 }
 
-export async function fetchTripCatalogPlaces(references: readonly TripCatalogReference[]) {
-    if (!references.length) return new Map<string, CatalogPlace>();
+export function tripCatalogLookup(references: readonly TripCatalogReference[]): [string[], string[]] {
+    const ids = [...new Set(references.flatMap(ref => ref.id ? [ref.id] : []))].sort();
+    const names = [...new Set(references.flatMap(ref => !ref.id
+        ? [ref.name, ref.localName].filter((name): name is string => Boolean(name?.trim())) : []))].sort();
+    return [ids, names];
+}
+
+export async function fetchTripCatalogPlaces([ids, names]: ReturnType<typeof tripCatalogLookup>): Promise<CatalogPlace[]> {
+    if (!ids.length && !names.length) return [];
     const client = await getMemberClient();
-    const ids = [...new Set(references.flatMap(ref => ref.id ? [ref.id] : []))];
-    const names = [...new Set(references.flatMap(ref => !ref.id && ref.lat !== null
-        ? [ref.name, ref.localName].filter((name): name is string => Boolean(name?.trim())) : []))];
     const requests = (column: 'id' | 'name' | 'local_name', values: string[]) =>
         Array.from({ length: Math.ceil(values.length / 35) }, async (_, index) => {
             const { data, error } = await client.from('catalog_places').select('*').in(column, values.slice(index * 35, index * 35 + 35))
@@ -69,7 +73,7 @@ export async function fetchTripCatalogPlaces(references: readonly TripCatalogRef
             return data ?? [];
         });
     const rows = (await Promise.all([...requests('id', ids), ...requests('name', names), ...requests('local_name', names)])).flat();
-    return matchTripCatalogPlaces(references, [...new Map(rows.map(place => [place.id, place])).values()]);
+    return [...new Map(rows.map(place => [place.id, place])).values()];
 }
 
 export function catalogCandidateView(candidate: Candidate, place: CatalogPlace): Candidate {

@@ -319,6 +319,14 @@ export async function removeTrip(id: string): Promise<void> {
     await flushDeletes();
 }
 
+export function discardBlockedTrip(id: string): boolean {
+    if (!readMeta(id)?.accessBlocked || running.has(id)) return false;
+    deleteLocalTrip(id);
+    clearStatus(id);
+    emit({ type: 'remote', id, trip: null });
+    return true;
+}
+
 /** 충돌 중인 여행 ID 목록 (화면이 늦게 구독을 시작해도 놓치지 않도록) */
 export const pendingConflicts = () => [...conflicts];
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MapPin, ArrowLeft, Check, Cloud, Ellipsis, Plus, Settings, TriangleAlert, Users } from 'lucide-react';
+import { Dropdown } from '../components/Dropdown';
 import { MemberNavigationLinks } from '../components/MemberNavigation';
 import { AppHeader, headerButton, headerIconButton } from '../components/AppHeader';
 import type { SheetHeights, SheetSnap } from '../components/BottomSheet';
@@ -77,7 +78,6 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     /** 바텀시트 높이 단계. 처음에는 절반 높이로 목록 일부를 보여줍니다. */
     const [sheetSnap, updateSheetSnap] = useState<SheetSnap>('half');
     const [routePanelOpen, setRoutePanelOpen] = useState(false);
-    const phoneMenuRef = useRef<HTMLDetailsElement>(null);
     const setSheetSnap = (snap: SheetSnap) => {
         updateSheetSnap(snap);
         if (snap !== 'peek') setRoutePanelOpen(false);
@@ -500,21 +500,21 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
                         <TriangleAlert className="icon mr-0.5" />충돌
                     </button>
                 )}
-                <details ref={phoneMenuRef} className="relative z-20 shrink-0">
-                    <summary aria-label="여행 도구 및 회원 메뉴" className={PHONE_ICON_BUTTON + ' cursor-pointer list-none [&::-webkit-details-marker]:hidden'}><Ellipsis className="size-5" /></summary>
-                    <div className="absolute right-0 top-full grid min-w-44 rounded-lg border border-line bg-paper p-1 shadow-card">
+                <Dropdown label="여행 도구 및 회원 메뉴" className="relative z-30 shrink-0" triggerClassName={PHONE_ICON_BUTTON}
+                    panelClassName="grid min-w-44 rounded-lg border border-line bg-paper p-1 shadow-card" trigger={<Ellipsis className="size-5" />}>
+                    {close => <>
                         {owner && <button type="button" className="flex min-h-11 items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-bg"
-                            onClick={() => { if (phoneMenuRef.current) phoneMenuRef.current.open = false; openSharing(); }}><Users className="size-4" />여행 공유</button>}
+                            onClick={() => { close(); openSharing(); }}><Users className="size-4" />여행 공유</button>}
                         {([
                             ...(editable ? [['전체 동선 좌표 보정', MapPin, () => setDialog({ type: 'correction' })] as const] : []),
                             [editable ? '저장·백업' : '백업', Cloud, () => editable ? setDialog({ type: 'storage' }) : exportTrip(getTrip())],
                             ['설정', Settings, onOpenSettings],
                         ] as const).map(([label, Icon, action]) => <button key={label} type="button"
                             className="flex min-h-11 items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-bg"
-                            onClick={() => { if (phoneMenuRef.current) phoneMenuRef.current.open = false; action(); }}><Icon className="size-4" />{label}</button>)}
-                        <div className="mt-1 border-t border-line pt-1"><MemberNavigationLinks onNavigate={() => { if (phoneMenuRef.current) phoneMenuRef.current.open = false; }} /></div>
-                    </div>
-                </details>
+                            onClick={() => { close(); action(); }}><Icon className="size-4" />{label}</button>)}
+                        <div className="mt-1 border-t border-line pt-1"><MemberNavigationLinks onNavigate={close} /></div>
+                    </>}
+                </Dropdown>
             </header>
         );
 

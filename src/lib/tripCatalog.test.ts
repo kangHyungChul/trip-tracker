@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { createTrip, parseTrip } from './trip';
 import { createCatalogCandidate } from './placeCatalog';
 import type { CatalogPlace } from './placeCatalog';
-import { catalogCandidateView, matchTripCatalogPlaces, type TripCatalogReference } from './tripCatalog';
+import { catalogCandidateView, matchTripCatalogPlaces, tripCatalogLookup, type TripCatalogReference } from './tripCatalog';
 import { toTripPayload } from './tripPayload';
 
 const cafe: CatalogPlace = {
@@ -12,6 +12,14 @@ const cafe: CatalogPlace = {
 };
 const other = { ...cafe, id: '00000000-0000-0000-0000-000000000012' };
 const legacy: TripCatalogReference = { key: 'legacy', name: cafe.name, lat: 41.7701, lng: 140.73 };
+
+it('requests the same public rows when local coordinates, order, or linked snapshot names change', () => {
+    const linked = { ...legacy, key: 'linked', name: '기존 이름', id: cafe.id };
+    expect(tripCatalogLookup([legacy, linked])).toEqual(tripCatalogLookup([
+        { ...linked, name: '새 이름' }, { ...legacy, lat: null, lng: null },
+    ]));
+    expect(tripCatalogLookup([{ ...legacy, name: '다른 이름' }])).not.toEqual(tripCatalogLookup([legacy]));
+});
 
 it('uses the explicit published place and only links a legacy stop to a unique nearby name', () => {
     expect(matchTripCatalogPlaces([legacy], [cafe, { ...other, lat: 42 }]).get(legacy.key)).toEqual(cafe);

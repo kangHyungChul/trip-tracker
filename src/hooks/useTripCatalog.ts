@@ -1,23 +1,28 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Trip } from '../types';
 import { memberAuthConfigured } from '../lib/memberAuth';
 import type { CatalogPlace } from '../lib/placeCatalog';
-import { fetchTripCatalogPlaces, tripCatalogReferences, type TripCatalogReference } from '../lib/tripCatalog';
+import { fetchTripCatalogPlaces, matchTripCatalogPlaces, tripCatalogLookup, tripCatalogReferences } from '../lib/tripCatalog';
 
-const noPlaces = new Map<string, CatalogPlace>();
+const emptyRows: readonly CatalogPlace[] = [];
 
-export function useTripCatalog(trip: Trip) {
-    const key = JSON.stringify(tripCatalogReferences(trip));
-    const [loaded, setLoaded] = useState<{ key: string; places: ReadonlyMap<string, CatalogPlace> }>();
+export function useTripCatalog({ days, candidates }: Trip) {
+    const references = useMemo(() => tripCatalogReferences({ days, candidates }), [days, candidates]);
+    const lookupKey = useMemo(() => JSON.stringify(tripCatalogLookup(references)), [references]);
+    const [loaded, setLoaded] = useState<{ key: string; rows: readonly CatalogPlace[] }>();
+    const rows = loaded?.rows ?? emptyRows;
+    const places = useMemo(() => matchTripCatalogPlaces(references, rows), [references, rows]);
     useEffect(() => {
-        if (!memberAuthConfigured) return;
+        if (!memberAuthConfigured || lookupKey === '[[],[]]') return;
+        const request = JSON.parse(lookupKey) as ReturnType<typeof tripCatalogLookup>;
         let active = true;
-        const references = JSON.parse(key) as TripCatalogReference[];
-        void fetchTripCatalogPlaces(references).then(
-            places => { if (active) setLoaded({ key, places }); },
-            () => { if (active) setLoaded({ key, places: noPlaces }); },
-        );
-        return () => { active = false; };
-    }, [key]);
-    return { places: loaded?.key === key ? loaded.places : noPlaces, loading: memberAuthConfigured && loaded?.key !== key };
+        const timer = window.setTimeout(() => {
+            void fetchTripCatalogPlaces(request).then(
+                rows => { if (active) setLoaded({ key: lookupKey, rows }); },
+                () => { if (active) setLoaded(previous => ({ key: lookupKey, rows: previous?.rows ?? emptyRows })); },
+            );
+        }, 200);
+        return () => { active = false; window.clearTimeout(timer); };
+    }, [lookupKey]);
+    return { places, loading: memberAuthConfigured && lookupKey !== '[[],[]]' && loaded?.key !== lookupKey };
 }

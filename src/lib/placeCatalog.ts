@@ -37,6 +37,7 @@ export function catalogPlaceMarker(place: Pick<CatalogPlace, 'category' | 'icon'
 }
 
 export type PlaceDraft = CatalogPlace & { review_note: string };
+export const CATALOG_SEARCH_LIMIT = 100;
 export type PlaceResult = { place: CatalogPlace; distance_m: number | null };
 export type SearchArea =
     | { south: number; west: number; north: number; east: number }

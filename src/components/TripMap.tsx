@@ -123,6 +123,8 @@ function MapPlaceholder({ status, onOpenSettings, fill }: { status: ReturnType<t
 }
 
 /** Google 지도 본체 (스크립트 로드 완료 후에만 렌더링) */
+const mapItemGroupPosition = ([, [item]]: [string, MapItem[]]) => item.position;
+
 function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, onStopDetail, onCandidateDetail, variant = 'card', bottomInset = 0, searchPins, routePanelOpen, onRoutePanelChange, mapControlsHidden, route }: TripMapProps) {
     const fill = variant === 'fill';
     const desktop = variant === 'panel';
@@ -175,6 +177,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
     }, [stops, candidates, showCandidates, hiddenCategories, selectedId, searchPins]);
 
     const groups = useMemo(() => groupByPosition(items, item => item.position), [items]);
+    const groupEntries = useMemo(() => [...groups], [groups]);
 
     /** 모든 핀·배지가 보이도록 확대·이동 */
     const fitAll = useCallback(() => {
@@ -289,7 +292,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
                     className={`${fill || desktop ? 'h-full' : MAP_HEIGHT}`}
                 >
                     <RoutePolylines results={routeResults} color={routeColor} />
-                    <MapClusters items={[...groups]} positionOf={([, [item]]) => item.position}
+                    <MapClusters items={groupEntries} positionOf={mapItemGroupPosition}
                         countOf={([, group]) => group.length} render={([key, group]) => {
                         const active = group.find(member => member.id === selectedId);
                         const item = active ?? group[0];
