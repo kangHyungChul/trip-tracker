@@ -244,6 +244,11 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
+# 회원가입 확인 메일 (로컬 환경).
+[auth.email.template.confirmation]
+subject = "[Trip Tracker] 가입 이메일을 확인해 주세요"
+content_path = "./supabase/templates/confirmation.html"
+
 # Uncomment to customize email template
 # [auth.email.template.invite]
 # subject = "You have been invited"

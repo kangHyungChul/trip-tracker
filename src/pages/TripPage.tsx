@@ -20,7 +20,8 @@ import { effectiveStop } from '../lib/planning';
 import type { TripInfo } from '../components/TripInfoDialog';
 import { TripMap, type FocusRequest } from '../components/TripMap';
 import { TripCollaboratorsDialog } from '../components/TripCollaboratorsDialog';
-import { isTripOwner } from '../lib/tripStore';
+import { useTripPermission } from '../hooks/useTripPermission';
+import { exportTrip } from '../lib/backup';
 import { TripDialogs, type TripDialog } from '../components/TripDialogs';
 import { shortDate } from '../lib/datetime';
 import { scheduleCatalogPlace, type CatalogPlace } from '../lib/placeCatalog';
@@ -52,8 +53,12 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     const toast = useToast();
     const confirm = useConfirm(); // 앱 자체 확인창 (브라우저 confirm() 대신)
     const { trip, saveStatus, syncState, syncMessage, commit, update, replace, getTrip } = useTrip(initialTrip);
+    const permission = useTripPermission(trip.id);
+    const editable = permission !== 'viewer';
+    const owner = permission === 'owner';
     // 좌표 없는 후보가 있으면 지도 스크립트가 준비된 뒤 자동으로 위치를 찾아 채웁니다.
-    useAutoLocateCandidates(trip, update, useMapsReady(), toast);
+    const mapsReady = useMapsReady();
+    useAutoLocateCandidates(trip, update, editable && mapsReady, toast);
 
     // ── 화면 상태 ──
     const [selectedDayId, setSelectedDayId] = useState(() => readItem(lastDayKey(trip.id)) ?? '');
@@ -100,7 +105,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     const visibleStops = useMemo(() => day?.stops.map(stop => effectiveStop(stop, candidateMap)), [day, candidateMap]);
     const route = useRouteCalculation(visibleStops ?? []);
     const { view, setView, search, setSearch, categories, setCategories, category, searchPins }
-        = useTripListFilter(day, visibleStops, trip.candidates, reorder);
+        = useTripListFilter(day, visibleStops, trip.candidates, editable && reorder);
     const editDay = editDayId ? trip.days.find(item => item.id === editDayId) ?? null : null;
     const dateRange = formatDateRange(trip);
     // 휴대폰 + 날짜가 있을 때만 ‘전체화면 지도 + 바텀시트’ 구성 (날짜가 없으면 안내 화면이라 일반 구성)
@@ -316,11 +321,10 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
 
     /** 상단 바: 저장 상태 + 저장·백업 + 설정 */
     const [sharingOpen, setSharingOpen] = useState(false);
-    const owner = isTripOwner(trip.id);
     const openSharing = () => setSharingOpen(true);
     const header = (
         <AppHeader>
-            {syncState === 'conflict' ? (
+            {!editable ? <span className="rounded-full bg-light px-2 py-1 text-xs text-accent-ink">보기 전용</span> : syncState === 'conflict' ? (
                 // 충돌을 '나중에'로 미뤘다면 여기를 눌러 선택창을 다시 엽니다.
                 <button type="button" role="status" className="text-[11px] font-semibold text-danger underline max-tab:text-[10px]" onClick={() => requestConflictPrompt(trip.id)}>
                     {saveStatus}
@@ -334,8 +338,8 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
                 </span>
             )}
             {owner && <button type="button" className={headerButton} onClick={openSharing}><Users className="size-5 shrink-0" />여행 공유</button>}
-            <button type="button" className={headerButton} onClick={() => setDialog({ type: 'correction' })}><MapPin className="size-5 shrink-0" />좌표 보정</button>
-            <button type="button" className={headerButton} onClick={() => setDialog({ type: 'storage' })}><Cloud className="size-5 shrink-0" />저장·백업</button>
+            {editable && <button type="button" className={headerButton} onClick={() => setDialog({ type: 'correction' })}><MapPin className="size-5 shrink-0" />좌표 보정</button>}
+            <button type="button" className={headerButton} onClick={() => editable ? setDialog({ type: 'storage' }) : exportTrip(getTrip())}><Cloud className="size-5 shrink-0" />{editable ? '저장·백업' : '백업'}</button>
             <button type="button" className={headerIconButton} onClick={onOpenSettings} aria-label="설정" title="설정"><Settings className="size-5 shrink-0" /></button>
         </AppHeader>
     );
@@ -349,9 +353,9 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
                 <p className="eyebrow max-phone:text-[9px]">{[dateRange || '날짜 미정', trip.companion].filter(Boolean).join(' · ')}</p>
                 <h1 className="m-0 text-[clamp(25px,3vw,38px)] leading-[1.3] font-[550] tracking-[-1.8px] max-phone:text-[27px]">
                     {trip.title}
-                    <button type="button" className="btn btn-text ml-3 align-middle text-[11px] font-semibold print:hidden" onClick={() => setDialog({ type: 'info' })}>
+                    {editable && <button type="button" className="btn btn-text ml-3 align-middle text-[11px] font-semibold print:hidden" onClick={() => setDialog({ type: 'info' })}>
                         여행 정보 편집
-                    </button>
+                    </button>}
                 </h1>
                 {trip.tagline && <p className="mt-[13px] text-[13px] text-muted max-tab:text-[12px]">{trip.tagline}</p>}
             </div>
@@ -364,18 +368,18 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     );
 
     /** 날짜 탭 (날짜가 많으면 가로 스크롤). [scrollbar-width:none]: 가로 스크롤은 유지하되 스크롤 막대는 숨깁니다. */
-    const dayTabs = <DayTabs days={trip.days} selectedId={day?.id} activeRef={activeChipRef} onSelect={selectDay} onAdd={() => setDialog({ type: 'editDay', id: null })} />;
+    const dayTabs = <DayTabs days={trip.days} selectedId={day?.id} activeRef={activeChipRef} onSelect={selectDay} onAdd={editable ? () => setDialog({ type: 'editDay', id: null }) : undefined} />;
 
     const candidateList = <CandidateList trip={trip} stops={visibleStops} search={search} category={categories.candidates} selectedId={selectedId}
-        onFocus={focusItem} onEdit={id => setDialog({ type: 'editCandidate', id })}
-        onSchedule={id => setDialog({ type: 'scheduleCandidate', id })} />;
+        onFocus={focusItem} onEdit={editable ? id => setDialog({ type: 'editCandidate', id }) : undefined}
+        onSchedule={editable ? id => setDialog({ type: 'scheduleCandidate', id }) : undefined} />;
 
     /** 날짜가 하나도 없을 때도 여행 공통 후보는 관리할 수 있습니다. */
     const noDays = (
         <div className="my-10 rounded-xl border border-dashed border-line p-10 text-center">
             <p className="mb-4 text-muted">날짜를 정하기 전에도 장소 후보를 모아둘 수 있습니다.</p>
-            <button type="button" className="btn btn-primary" onClick={() => setDialog({ type: 'editDay', id: null })}><Plus className="icon" />첫 날짜 추가</button>
-            <button type="button" className="btn btn-outline ml-2" onClick={() => setDialog({ type: 'editCandidate', id: null })}><Plus className="icon" />후보 추가</button>
+            {editable && <><button type="button" className="btn btn-primary" onClick={() => setDialog({ type: 'editDay', id: null })}><Plus className="icon" />첫 날짜 추가</button>
+            <button type="button" className="btn btn-outline ml-2" onClick={() => setDialog({ type: 'editCandidate', id: null })}><Plus className="icon" />후보 추가</button></>}
             <div className="mt-5 text-left">
                 <PlaceCategoryChips ariaLabel="후보 카테고리" value={categories.candidates}
                     onChange={value => setCategories(current => ({ ...current, candidates: value }))} />
@@ -390,7 +394,8 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
         setFocusRequest(null);
     };
     const heading = (layout: 'desktop' | 'phone' | 'regular') => day && <PlannerHeading day={day} candidates={view === 'candidates'} tripTitle={trip.title} layout={layout}
-        onEditDay={() => setDialog({ type: 'editDay', id: day.id })} onAdd={() => view === 'candidates' ? setDialog({ type: 'editCandidate', id: null }) : setDialog({ type: 'addStop' })} />;
+        onEditDay={editable ? () => setDialog({ type: 'editDay', id: day.id }) : undefined}
+        onAdd={editable ? () => view === 'candidates' ? setDialog({ type: 'editCandidate', id: null }) : setDialog({ type: 'addStop' }) : undefined} />;
 
     /** 지도 (휴대폰: 영역을 꽉 채우는 fill 모드 + 바텀시트 높이만큼 아래 여백) */
     const tripMap = day && (
@@ -401,7 +406,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
             focusRequest={focusRequest}
             onSelect={onMapSelect}
             onStopDetail={openDetail}
-            onCandidateEdit={id => setDialog({ type: 'editCandidate', id: id })}
+            onCandidateEdit={editable ? id => setDialog({ type: 'editCandidate', id }) : undefined}
             onOpenSettings={onOpenSettings}
             variant={phoneLayout ? 'fill' : desktopLayout ? 'panel' : 'card'}
             bottomInset={bottomInset}
@@ -417,12 +422,12 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     );
 
     /** 비용 합계·주의 문구·여행 인원·안내 (넓은 화면은 지도 아래, 휴대폰은 바텀시트 목록 아래) */
-    const dayInfo = day && !searchPins && !reorder && <DayInfoPanel day={day} trip={trip}
-        onTravelersChange={actions.setTravelers} onEditInfo={() => setDialog({ type: 'info' })} />;
+    const dayInfo = day && !searchPins && (!editable || !reorder) && <DayInfoPanel day={day} trip={trip}
+        onTravelersChange={editable ? actions.setTravelers : undefined} onEditInfo={editable ? () => setDialog({ type: 'info' }) : undefined} />;
 
     const schedule = day && <ScheduleList day={day} stops={visibleStops ?? day.stops} candidateMap={candidateMap}
-        matchingIds={searchPins} routeResults={route.currentRoute?.results} selectedId={selectedId} timeZone={trip.timeZone} onFocus={focusItem} onToggleDone={toggleDone}
-        onDetail={openDetail} onChoose={(stopId, candidateId) => actions.chooseCandidate(day.id, stopId, candidateId)} />;
+        matchingIds={searchPins} routeResults={route.currentRoute?.results} selectedId={selectedId} timeZone={trip.timeZone} onFocus={focusItem} onToggleDone={editable ? toggleDone : undefined}
+        onDetail={openDetail} onChoose={editable ? (stopId, candidateId) => actions.chooseCandidate(day.id, stopId, candidateId) : undefined} />;
 
     const listSection = day && <TripListSection stops={day.stops} candidateCount={trip.candidates?.length ?? 0}
         layout={phoneLayout ? 'phone' : desktopLayout ? 'desktop' : 'regular'} view={view} onViewChange={next => { if (next !== view) { setView(next); setReorder(false); setSearch(''); setFocusRequest(null); } }}
@@ -430,7 +435,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
             setSearch(value);
             setFocusRequest(null);
             if (value.trim() && phoneLayout && sheetSnap === 'full') setSheetSnap('half');
-        }} reorder={reorder} toggleReorder={toggleReorder} reorderStops={reorderStops}
+        }} reorder={editable && reorder} toggleReorder={editable ? toggleReorder : undefined} reorderStops={reorderStops}
         category={category} onCategoryChange={changeCategory} onEditStop={openStopEdit} onDeleteStop={deleteStop} candidates={candidateList} schedule={schedule} />;
 
     /** 모달 모음 (두 구성 공통) */
@@ -441,7 +446,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
         closeDialog('correction');
         toast(`${result.applied}개 좌표를 저장했습니다.${result.applied < changes.length ? ' 조회 후 수정된 위치는 다시 조회해 주세요.' : ''}`);
     };
-    const dialogs = <>{sharingOpen && owner && <TripCollaboratorsDialog id={trip.id} onClose={() => setSharingOpen(false)} />}<TripDialogs onPickRegistered={() => setDialog({ type: 'pickStop' })} onBackToAddMode={() => setDialog({ type: 'addStop' })} onPickCandidate={id => setDialog({ type: 'scheduleCandidate', id })} onAddRegistered={addRegisteredStop} dialog={dialog} closeDialog={closeDialog} trip={trip} day={day}
+    const dialogs = <>{sharingOpen && owner && <TripCollaboratorsDialog id={trip.id} onClose={() => setSharingOpen(false)} />}<TripDialogs onPickRegistered={() => setDialog({ type: 'pickStop' })} onBackToAddMode={() => setDialog({ type: 'addStop' })} onPickCandidate={id => setDialog({ type: 'scheduleCandidate', id })} onAddRegistered={addRegisteredStop} dialog={editable || dialog?.type === 'detail' ? dialog : null} closeDialog={closeDialog} trip={trip} day={day}
         visibleStops={visibleStops}
         onApplyCoordinates={onApplyCoordinates} addCandidateToSchedule={addCandidateToSchedule}
         openStopEdit={openStopEdit} saveStop={saveStop} saveDay={saveDay} deleteDay={deleteDay}
@@ -462,7 +467,8 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
                 <a href="#/" aria-label="여행 목록으로" className={`${PHONE_ICON_BUTTON} text-ink no-underline`}><ArrowLeft className="size-5" /></a>
                 {/* min-w-0 + truncate: 남는 폭만큼만 차지하고 넘치면 … 으로 줄입니다. */}
                 <strong title={trip.title} className="line-clamp-2 min-w-0 flex-1 wrap-anywhere text-sm leading-tight font-semibold tracking-tight">{trip.title}</strong>
-                {syncState === 'conflict' && (
+                {!editable && <span className="shrink-0 rounded-full bg-light px-2 py-1 text-xs text-accent-ink">보기 전용</span>}
+                {editable && syncState === 'conflict' && (
                     // 충돌을 '나중에'로 미뤘을 때만 보이는 알림 (눌러서 선택창 다시 열기)
                     <button type="button" className="shrink-0 rounded-full px-2.5 py-1.5 text-[11px] font-semibold text-danger underline" onClick={() => requestConflictPrompt(trip.id)}>
                         <TriangleAlert className="icon mr-0.5" />충돌
@@ -474,8 +480,8 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
                         {owner && <button type="button" className="flex min-h-11 items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-bg"
                             onClick={() => { if (phoneMenuRef.current) phoneMenuRef.current.open = false; openSharing(); }}><Users className="size-4" />여행 공유</button>}
                         {([
-                            ['전체 동선 좌표 보정', MapPin, () => setDialog({ type: 'correction' })],
-                            ['저장·백업', Cloud, () => setDialog({ type: 'storage' })],
+                            ...(editable ? [['전체 동선 좌표 보정', MapPin, () => setDialog({ type: 'correction' })] as const] : []),
+                            [editable ? '저장·백업' : '백업', Cloud, () => editable ? setDialog({ type: 'storage' }) : exportTrip(getTrip())],
                             ['설정', Settings, onOpenSettings],
                         ] as const).map(([label, Icon, action]) => <button key={label} type="button"
                             className="flex min-h-11 items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-bg"

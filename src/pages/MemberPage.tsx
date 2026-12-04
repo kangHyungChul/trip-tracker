@@ -4,7 +4,7 @@ import { CatalogAdmin } from '../components/CatalogAdmin';
 import type { User } from '@supabase/supabase-js';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { AppHeader } from '../components/AppHeader';
-import { getMemberClient, memberAuthConfigured } from '../lib/memberAuth';
+import { getMemberClient, memberAuthConfigured, signupRedirectUrl } from '../lib/memberAuth';
 
 export function MemberPage({ admin }: { admin: boolean }) {
     const { user, sessionError } = useMemberAccount();
@@ -30,9 +30,8 @@ export function MemberPage({ admin }: { admin: boolean }) {
         try {
             const client = await getMemberClient();
             if (signup) {
-                const redirect = new URL(window.location.pathname, window.location.origin);
                 const { data, error } = await client.auth.signUp({
-                    email, password, options: { emailRedirectTo: redirect.href },
+                    email, password, options: { emailRedirectTo: signupRedirectUrl() },
                 });
                 if (error) {
                     const messages: Record<string, string> = {

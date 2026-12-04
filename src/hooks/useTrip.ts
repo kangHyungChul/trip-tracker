@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { tripStorageEventKey } from '../lib/storage';
 import { markDirty, onSyncEvent } from '../lib/sync';
-import { readTrip, writeTrip } from '../lib/tripStore';
+import { readTrip, tripPermission, writeTrip } from '../lib/tripStore';
 import { goHome } from './useHashRoute';
 import { SYNC_LABEL, useSyncStatus } from './useSyncStatus';
 import { useToast } from './useToast';
@@ -61,6 +61,10 @@ export function useTrip(initial: Trip) {
      * 다른 탭 변경으로 저장이 잠긴 상태면 화면만 바뀌고 저장은 하지 않습니다.
      */
     const commit = useCallback((next: Trip) => {
+        if (tripPermission(next.id) === 'viewer') {
+            toast('이 여행은 보기 권한만 있습니다.');
+            return;
+        }
         let value = next;
         if (externalRef.current) {
             toast('다른 탭의 변경을 보호하기 위해 저장을 멈췄습니다. 현재 내용을 백업한 뒤 새로고침하세요.');

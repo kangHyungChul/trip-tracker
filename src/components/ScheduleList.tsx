@@ -13,7 +13,7 @@ interface Props extends Pick<ComponentProps<typeof StopCard>, 'onFocus' | 'onTog
     routeResults?: RouteResult[];
     selectedId: string;
     timeZone?: string;
-    onChoose: (stopId: string, candidateId: string) => void;
+    onChoose?: (stopId: string, candidateId: string) => void;
 }
 
 export function ScheduleList({ day, stops, candidateMap, matchingIds, routeResults, selectedId, timeZone, onChoose, ...cardActions }: Props) {
@@ -37,7 +37,7 @@ export function ScheduleList({ day, stops, candidateMap, matchingIds, routeResul
             {previous && (!matchingIds || matchingIds.has(previous.id)) && <VehicleLeg origin={previous} destination={stop} durationMillis={duration} />}
             <StopCard {...cardActions} stop={stop} number={index + 1} selected={stop.id === selectedId}
                 extras={<ScheduleExtras stop={stop} original={original} date={day.date} timeZone={timeZone}
-                    candidates={linked} onChoose={id => onChoose(stop.id, id)} />} />
+                    candidates={linked} onChoose={onChoose && (id => onChoose(stop.id, id))} />} />
         </Fragment>;
     });
 }

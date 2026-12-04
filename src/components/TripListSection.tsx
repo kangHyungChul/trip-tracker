@@ -17,7 +17,7 @@ interface Props {
     category: string;
     onCategoryChange: (value: string) => void;
     reorder: boolean;
-    toggleReorder: () => void;
+    toggleReorder?: () => void;
     reorderStops: (stops: Stop[]) => void;
     onEditStop: (id: string) => void;
     onDeleteStop: (id: string) => void;
@@ -72,7 +72,7 @@ export function TripListSection({ stops, candidateCount, layout, view, onViewCha
                                 aria-label="검색어 지우기" onClick={() => { onSearchChange(''); searchInput.current?.focus(); }}><X className="size-4" aria-hidden="true" /></button>}
                         </div>
                     )}
-                    {view === 'route' && (
+                    {view === 'route' && toggleReorder && (
                         <button
                             type="button"
                             className={`inline-flex min-h-9 shrink-0 items-center gap-1 rounded-[10px] border border-line px-2 text-xs font-semibold whitespace-nowrap max-phone:min-h-11 ${reorder ? 'bg-green text-white' : 'bg-paper text-ink hover:bg-bg'}`}

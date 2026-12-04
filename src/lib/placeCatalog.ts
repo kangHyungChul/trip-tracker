@@ -6,7 +6,7 @@ import { safeURL } from './links';
 import { getMemberClient } from './memberAuth';
 import { scheduleCandidate } from './itinerary';
 import { markDirty } from './sync';
-import { readTrip, writeTrip } from './tripStore';
+import { readTrip, tripPermission, writeTrip } from './tripStore';
 import type { CandidateCategory, Trip } from '../types';
 import { catalogDetailText, catalogMenu, type CatalogDetails } from './catalogDetails';
 import { catalogRegionOf, type CatalogRegionFilter } from './catalogRegions';
@@ -60,6 +60,7 @@ export function findPlacesByRegion(keyword: string, category: string, region: Ca
 }
 
 export function addCatalogPlaceToTrip(place: CatalogPlace, tripId: string, dayId: string) {
+    if (tripPermission(tripId) === 'viewer') throw new Error('이 여행은 보기 권한만 있습니다.');
     const stored = readTrip(tripId);
     if (stored.status !== 'ok') throw new Error('여행을 불러오지 못했습니다.');
     const result = scheduleCatalogPlace(stored.trip, place, dayId);

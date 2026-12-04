@@ -9,7 +9,7 @@ interface Props {
     selectedId?: string;
     activeRef: RefObject<HTMLButtonElement | null>;
     onSelect: (id: string) => void;
-    onAdd: () => void;
+    onAdd?: () => void;
 }
 
 export function DayTabs({ days, selectedId, activeRef, onSelect, onAdd }: Props) {
@@ -26,6 +26,6 @@ export function DayTabs({ days, selectedId, activeRef, onSelect, onAdd }: Props)
                 <b className="font-semibold">{index + 1}일차</b><span className={active ? 'text-white/80' : 'text-muted'}> {label}</span>
             </button>;
         })}
-        <button type="button" onClick={onAdd} className="shrink-0 rounded-full border border-dashed border-line px-3 py-[7px] text-[12px] font-semibold whitespace-nowrap text-green" aria-label="날짜 추가"><Plus className="icon mr-0.5" />날짜</button>
+        {onAdd && <button type="button" onClick={onAdd} className="shrink-0 rounded-full border border-dashed border-line px-3 py-[7px] text-[12px] font-semibold whitespace-nowrap text-green" aria-label="날짜 추가"><Plus className="icon mr-0.5" />날짜</button>}
     </nav>;
 }

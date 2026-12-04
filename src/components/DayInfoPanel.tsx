@@ -8,8 +8,8 @@ import { dayCost } from '../lib/tripCost';
 export function DayInfoPanel({ day, trip, onTravelersChange, onEditInfo }: {
     day: Day;
     trip: Trip;
-    onTravelersChange: (travelers: number) => void;
-    onEditInfo: () => void;
+    onTravelersChange?: (travelers: number) => void;
+    onEditInfo?: () => void;
 }) {
     const toast = useToast();
     const [draft, setDraft] = useState<{ value: string; base: number } | null>(null);
@@ -18,7 +18,7 @@ export function DayInfoPanel({ day, trip, onTravelersChange, onEditInfo }: {
         const travelers = Number(value);
         if (Number.isInteger(travelers) && travelers >= 1 && travelers <= 20) {
             setDraft(null);
-            if (travelers !== trip.travelers) onTravelersChange(travelers);
+            if (travelers !== trip.travelers) onTravelersChange?.(travelers);
         } else {
             setDraft({ value, base: trip.travelers });
         }
@@ -58,6 +58,7 @@ export function DayInfoPanel({ day, trip, onTravelersChange, onEditInfo }: {
                     여행 인원
                     <input
                         type="number"
+                        readOnly={!onTravelersChange}
                         min={1}
                         max={20}
                         value={invalidDraft ?? String(trip.travelers)}
@@ -67,9 +68,9 @@ export function DayInfoPanel({ day, trip, onTravelersChange, onEditInfo }: {
                     />
                     명
                 </label>
-                <button type="button" className="btn btn-text" onClick={onEditInfo}>
+                {onEditInfo && <button type="button" className="btn btn-text" onClick={onEditInfo}>
                     여행 메모 편집<ArrowUpRight className="icon" />
-                </button>
+                </button>}
             </div>
 
             <details className="border-t border-line pt-3 text-[11px] text-muted">

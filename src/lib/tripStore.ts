@@ -22,8 +22,13 @@ export type StoredTrip =
     | { status: 'broken'; id: string; raw: string; error: string };
 
 const tripRoleKey = (id: string) => `trip-tracker:trip-role:${id}`;
-export const isTripOwner = (id: string) => readItem(tripRoleKey(id)) !== 'editor';
-export const setTripOwner = (id: string, owner: boolean) => writeItem(tripRoleKey(id), owner ? 'owner' : 'editor');
+export type TripPermission = 'owner' | 'editor' | 'viewer';
+export const tripPermission = (id: string): TripPermission => {
+    const role = readItem(tripRoleKey(id));
+    return role === 'editor' || role === 'viewer' ? role : 'owner';
+};
+export const isTripOwner = (id: string) => tripPermission(id) === 'owner';
+export const setTripPermission = (id: string, role: TripPermission) => writeItem(tripRoleKey(id), role);
 
 /** 여행 ID 목록 읽기. 형식이 깨졌으면 빈 목록 */
 export function listTripIds(): string[] {

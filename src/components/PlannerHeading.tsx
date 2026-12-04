@@ -6,8 +6,8 @@ interface Props {
     candidates: boolean;
     tripTitle: string;
     layout: 'desktop' | 'phone' | 'regular';
-    onEditDay: () => void;
-    onAdd: () => void;
+    onEditDay?: () => void;
+    onAdd?: () => void;
 }
 
 const layouts = {
@@ -27,11 +27,11 @@ export function PlannerHeading({ day, candidates, tripTitle, layout, onEditDay, 
             {subtitle && (layout !== 'phone' || !candidates) && <p className={styles.subtitle} title={subtitle}>{subtitle}</p>}
             <div className="flex min-w-0 items-center gap-1">
                 <Heading className={styles.title} title={title}>{title}</Heading>
-                {!candidates && <button type="button" className="grid h-8 w-8 shrink-0 place-items-center rounded-full max-phone:size-11" onClick={onEditDay} aria-label="날짜 편집" title="날짜 편집"><Pencil className="size-4" /></button>}
+                {!candidates && onEditDay && <button type="button" className="grid h-8 w-8 shrink-0 place-items-center rounded-full max-phone:size-11" onClick={onEditDay} aria-label="날짜 편집" title="날짜 편집"><Pencil className="size-4" /></button>}
             </div>
         </div>
-        <button type="button" className="btn btn-primary shrink-0 gap-1 whitespace-nowrap px-2.5 py-2 text-xs max-phone:min-h-11 print:hidden" onClick={onAdd}>
+        {onAdd && <button type="button" className="btn btn-primary shrink-0 gap-1 whitespace-nowrap px-2.5 py-2 text-xs max-phone:min-h-11 print:hidden" onClick={onAdd}>
             <Plus className="size-4" />{candidates ? '후보 추가' : '장소 추가'}
-        </button>
+        </button>}
     </div>;
 }

@@ -46,11 +46,11 @@ export function ScheduleExtras({ stop, original, date, timeZone, candidates, onC
     date: string;
     timeZone?: string;
     candidates: Candidate[];
-    onChoose: (id: string) => void;
+    onChoose?: (id: string) => void;
 }) {
     const selected = candidates.find(place => place.id === original.selectedCandidateId && place.lat !== null && place.lng !== null);
     return <div className="mt-2 space-y-1.5">
-        {!!candidates.length && <div className="flex flex-wrap items-center gap-2 text-xs">
+        {!!candidates.length && onChoose && <div className="flex flex-wrap items-center gap-2 text-xs">
             <label className="flex min-w-0 items-center gap-2"><span className="shrink-0">장소 후보</span>
                 <select className="min-w-0 max-w-full flex-1" value={selected?.id ?? ''} onChange={event => onChoose(event.target.value)}>
                     <option value="">기본 · {original.title}</option>

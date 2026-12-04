@@ -119,12 +119,12 @@ it.each([false, true])('접근 거부 또는 공유 종료에도 미동기화 �
     vi.stubGlobal('fetch', request);
     const storage = await import('./storage');
     vi.spyOn(storage, 'tripMemberId').mockReturnValue(account);
-    const { readTrip, setTripOwner, writeTrip } = await import('./tripStore');
+    const { readTrip, setTripPermission, writeTrip } = await import('./tripStore');
     const { readMeta, writeMeta } = await import('./syncMetadata');
     const { syncAll, syncOne } = await import('./sync');
     const trip = createTrip('미동기화 여행');
     writeTrip(trip);
-    setTripOwner(trip.id, !editor);
+    setTripPermission(trip.id, editor ? 'editor' : 'owner');
     writeMeta(trip.id, { url, revision: editor ? 4 : 0, dirty: true });
 
     await syncOne(trip.id);

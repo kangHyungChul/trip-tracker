@@ -6,6 +6,7 @@ import { getMemberClient, getMemberDataClient, memberAuthConfigured, memberProje
 import { tripMemberId } from './storage';
 import { toTripPayload } from './tripPayload';
 import { parseTrip } from './trip';
+import type { TripPermission } from './tripStore';
 import type { Trip } from '../types';
 
 /** 저장 시 DB revision 이 앱이 알던 값과 달라 거부됨 (다른 기기가 먼저 저장·삭제함) */
@@ -17,7 +18,7 @@ export class TripAccessError extends InvalidRequestError {}
 /** 클라우드 행 1개 */
 export interface CloudRow {
     id: string;
-    owner: boolean;
+    permission: TripPermission;
     revision: number;
     updatedAt: string;
     /** 휴지통에 있으면 삭제 시각, 아니면 null */
@@ -54,8 +55,8 @@ async function requireClient(): Promise<SupabaseClient> {
 }
 
 /** DB 행 → CloudRow (여행 ID 는 행 id 로 고정, 예전 형식 payload 도 자동 변환) */
-function toRow(row: { id: string; owner_id: string; payload: unknown; revision: number; updated_at: string; deleted_at: string | null }): CloudRow {
-    const base = { id: row.id, owner: row.owner_id === tripMemberId(), revision: row.revision, updatedAt: row.updated_at, deletedAt: row.deleted_at };
+function toRow(row: { id: string; owner_id: string; trip_access?: string | null; payload: unknown; revision: number; updated_at: string; deleted_at: string | null }): CloudRow {
+    const base = { id: row.id, permission: rowPermission(row), revision: row.revision, updatedAt: row.updated_at, deletedAt: row.deleted_at };
     try {
         return { ...base, trip: parseTrip(row.payload, { id: row.id }), error: '' };
     } catch (error) {
@@ -63,7 +64,12 @@ function toRow(row: { id: string; owner_id: string; payload: unknown; revision: 
     }
 }
 
-const METADATA_COLUMNS = 'id,owner_id,revision,updated_at,deleted_at';
+function rowPermission(row: { owner_id: string; trip_access?: string | null }): TripPermission {
+    if (row.owner_id === tripMemberId()) return 'owner';
+    return row.trip_access === 'viewer' ? 'viewer' : 'editor';
+}
+
+const METADATA_COLUMNS = 'id,owner_id,trip_access,revision,updated_at,deleted_at';
 const COLUMNS = `${METADATA_COLUMNS},payload` as const;
 const LIST_PAGE_SIZE = 250;
 
@@ -75,7 +81,7 @@ export async function listCloudTripVersions(): Promise<CloudRow[]> {
         const { data, error } = await client.from('trips').select(METADATA_COLUMNS).is('deleted_at', null)
             .gt('id', after).order('id').limit(LIST_PAGE_SIZE);
         if (error) throw new Error(error.message);
-        trips.push(...data.map(row => ({ id: row.id, owner: row.owner_id === tripMemberId(), revision: row.revision,
+        trips.push(...data.map(row => ({ id: row.id, permission: rowPermission(row), revision: row.revision,
             updatedAt: row.updated_at, deletedAt: row.deleted_at, trip: null, error: '' })));
         if (data.length < LIST_PAGE_SIZE) return trips;
         after = data[data.length - 1].id;
@@ -153,16 +159,28 @@ export const deleteCloudTrip = (id: string) => manageTrip(id, 'trash');
 export const restoreCloudTrip = (id: string) => manageTrip(id, 'restore');
 export const purgeCloudTrip = (id: string) => manageTrip(id, 'purge');
 
-export interface TripCollaborator { user_id: string; email: string }
+export type CollaboratorRole = 'viewer' | 'editor';
+export interface TripCollaborator { user_id: string; email: string; role: CollaboratorRole }
 
 export async function listTripCollaborators(id: string): Promise<TripCollaborator[]> {
-    const { data, error } = await (await requireClient()).rpc('trip_collaborators', { p_id: id });
+    const { data, error } = await (await requireClient()).rpc('trip_collaborator_permissions', { p_id: id });
     if (error) throw mapRpcError(error);
     return data ?? [];
 }
 
-export async function inviteTripEditor(id: string, email: string): Promise<void> {
-    const { error } = await (await requireClient()).rpc('invite_trip_editor', { p_id: id, p_email: email });
+export async function checkTripInvitee(id: string, email: string): Promise<'available' | 'existing' | 'unavailable'> {
+    const { data, error } = await (await requireClient()).rpc('check_trip_invitee', { p_id: id, p_email: email });
+    if (error) throw mapRpcError(error);
+    return data === 'available' || data === 'existing' ? data : 'unavailable';
+}
+
+export async function inviteTripCollaborator(id: string, email: string, role: CollaboratorRole): Promise<void> {
+    const { error } = await (await requireClient()).rpc('invite_trip_collaborator', { p_id: id, p_email: email, p_role: role });
+    if (error) throw mapRpcError(error);
+}
+
+export async function changeTripCollaboratorRole(id: string, userId: string, role: CollaboratorRole): Promise<void> {
+    const { error } = await (await requireClient()).rpc('change_trip_collaborator_role', { p_id: id, p_user: userId, p_role: role });
     if (error) throw mapRpcError(error);
 }
 

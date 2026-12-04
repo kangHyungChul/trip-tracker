@@ -58,7 +58,7 @@ export function HomePage({ onOpenSettings }: HomePageProps) {
     // 동기화로 기기 캐시가 바뀌거나(remote), 다른 탭에서 여행을 바꾸면(storage) 목록을 다시 읽습니다.
     useEffect(() => {
         const off = onSyncEvent(event => {
-            if (event.type === 'remote' || event.type === 'access-blocked') setEntries(readAllTrips());
+            if (event.type === 'remote' || event.type === 'access-blocked' || event.type === 'permission') setEntries(readAllTrips());
         });
         const onStorage = (event: StorageEvent) => {
             if (event.key === null || event.key.startsWith('trip-tracker:')) setEntries(readAllTrips());

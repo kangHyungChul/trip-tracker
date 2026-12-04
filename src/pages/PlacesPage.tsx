@@ -29,7 +29,7 @@ import { addCatalogPlaceToTrip, catalogPlaceMarker, type CatalogPlace, type Sear
 import { placeCategoryLabel } from '../lib/placeCategories';
 import { onSyncEvent, syncAll } from '../lib/sync';
 import { readMeta } from '../lib/syncMetadata';
-import { readAllTrips } from '../lib/tripStore';
+import { readAllTrips, tripPermission } from '../lib/tripStore';
 import { lastDayKey, writeItem } from '../lib/storage';
 
 type Bounds = Extract<SearchArea, { south: number }>;
@@ -61,7 +61,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
         if (!authenticated) return;
         let active = true;
         const refresh = () => { if (active) setTrips(readAvailableTrips()); };
-        const unsubscribe = onSyncEvent(event => { if (event.type === 'remote' || event.type === 'access-blocked') refresh(); });
+        const unsubscribe = onSyncEvent(event => { if (event.type === 'remote' || event.type === 'access-blocked' || event.type === 'permission') refresh(); });
         void syncAll().then(refresh, refresh);
         return () => { active = false; unsubscribe(); };
     }, [authenticated]);
@@ -324,7 +324,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
 }
 
 function readAvailableTrips() {
-    return readAllTrips().flatMap(item => item.status === 'ok' && !readMeta(item.id)?.accessBlocked ? [item.trip] : []);
+    return readAllTrips().flatMap(item => item.status === 'ok' && tripPermission(item.id) !== 'viewer' && !readMeta(item.id)?.accessBlocked ? [item.trip] : []);
 }
 
 function isPlaceInViewport(place: CatalogPlace, { south, north, west, east }: Bounds) {

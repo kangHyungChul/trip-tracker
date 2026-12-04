@@ -3,6 +3,15 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 const url = import.meta.env.VITE_SUPABASE_URL?.trim();
 const key = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY)?.trim();
 
+const publicAppUrl = 'https://trip-tracker-chi.vercel.app/';
+
+export function signupRedirectUrl(): string {
+    const configured = import.meta.env.VITE_PUBLIC_APP_URL?.trim();
+    const candidate = configured && URL.canParse(configured) ? new URL(configured) : new URL(publicAppUrl);
+    return candidate.protocol === 'https:' && !candidate.username && !candidate.password
+        && !['localhost', '127.0.0.1', '[::1]'].includes(candidate.hostname) ? new URL('/', candidate.origin).href : publicAppUrl;
+}
+
 export const memberProjectUrl = url ?? '';
 export const memberAuthConfigured = Boolean(url && key && /^https?:\/\//i.test(url) && URL.canParse(url));
 let client: Promise<SupabaseClient> | undefined;

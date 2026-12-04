@@ -12,8 +12,8 @@ export function CandidateList({ trip, stops = [], search, category = '', selecte
     category?: string;
     selectedId: string;
     onFocus: (id: string) => void;
-    onEdit: (id: string) => void;
-    onSchedule: (id: string) => void;
+    onEdit?: (id: string) => void;
+    onSchedule?: (id: string) => void;
 }) {
     const candidates = trip.candidates ?? [];
     const filtered = candidates.filter(candidate => categoryMatches(candidate.category, category) && candidateMatches(candidate, search));

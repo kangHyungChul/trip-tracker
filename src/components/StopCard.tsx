@@ -17,7 +17,7 @@ interface StopCardProps {
     selected: boolean;
     /** 번호 버튼: 지도에서 해당 핀으로 이동 */
     onFocus: (id: string) => void;
-    onToggleDone: (id: string, done: boolean) => void;
+    onToggleDone?: (id: string, done: boolean) => void;
     onDetail: (id: string) => void;
 }
 
@@ -59,13 +59,13 @@ export function StopCard({ stop, number, selected, onFocus, onToggleDone, onDeta
                         <span className={`min-w-0 wrap-anywhere ${stop.done ? 'line-through' : ''}`}>{stop.title}</span>
                     </h3>
                 </div>
-                <input
+                {onToggleDone && <input
                     type="checkbox"
                     checked={stop.done}
                     onChange={event => onToggleDone(stop.id, event.target.checked)}
                     aria-label={`${stop.title} 방문 완료`}
                     className="mt-1 h-[19px] w-[19px] shrink-0 cursor-pointer p-0 accent-green print:hidden"
-                />
+                />}
             </div>
             <div className="planner-card-content">
                 {stop.note && <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed whitespace-pre-wrap text-muted print:line-clamp-none">{stop.note}</p>}

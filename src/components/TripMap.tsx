@@ -43,7 +43,7 @@ interface TripMapProps {
     /** 핀·배지를 눌렀을 때 (목록에서 해당 카드 선택) */
     onSelect: (id: string) => void;
     onStopDetail: (id: string) => void;
-    onCandidateEdit: (id: string) => void;
+    onCandidateEdit?: (id: string) => void;
     /** 키가 없을 때 설정 화면 열기 */
     onOpenSettings: () => void;
     /**
@@ -417,7 +417,7 @@ function InfoTitle({ item }: { item: MapItem }) {
 }
 
 /** 정보창 본문: 한 줄 요약 + 링크·버튼 한 줄 */
-function InfoContent({ item, onStopDetail, onCandidateEdit }: { item: MapItem; onStopDetail: (id: string) => void; onCandidateEdit: (id: string) => void }) {
+function InfoContent({ item, onStopDetail, onCandidateEdit }: { item: MapItem; onStopDetail: (id: string) => void; onCandidateEdit?: (id: string) => void }) {
     if (item.type === 'stop') {
         const { stop } = item;
         return (
@@ -442,9 +442,9 @@ function InfoContent({ item, onStopDetail, onCandidateEdit }: { item: MapItem; o
             <div className="map-info-actions">
                 <ExternalLink href={gmaps(candidate.query, true)}>길찾기</ExternalLink>
                 <ExternalLink href={gmaps(candidate.query, true, 'walking')}>도보</ExternalLink>
-                <button type="button" className="btn btn-mini" onClick={() => onCandidateEdit(candidate.id)}>
+                {onCandidateEdit && <button type="button" className="btn btn-mini" onClick={() => onCandidateEdit(candidate.id)}>
                     편집
-                </button>
+                </button>}
             </div>
         </div>
     );

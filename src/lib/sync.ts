@@ -17,7 +17,7 @@ import {
 } from './cloudTrips';
 import { readMeta, writeMeta, syncedRevision, readPendingDeletes, writePendingDeletes } from './syncMetadata';
 import { ACCESS_BLOCKED_MESSAGE, clearStatus, setStatus } from './syncStatusStore';
-import { deleteTrip as deleteLocalTrip, isTripOwner, listTripIds, readTrip, setTripOwner, writeTrip } from './tripStore';
+import { deleteTrip as deleteLocalTrip, isTripOwner, listTripIds, readTrip, setTripPermission, tripPermission, writeTrip } from './tripStore';
 import type { Trip } from '../types';
 
 /** 편집 후 업로드까지 기다리는 시간 (연속 편집을 한 번에 모아 올림) */
@@ -75,7 +75,7 @@ export const sameTrip = (a: Trip, b: Trip) => JSON.stringify({ ...a, updatedAt: 
  *  - conflict: 사용자 선택이 필요한 충돌 발생
  *  - remote: 클라우드 내용으로 기기 캐시가 바뀜 (trip = 새 내용, null = 삭제됨)
  */
-export type SyncEvent = { type: 'conflict' | 'access-blocked'; id: string } | { type: 'remote'; id: string; trip: Trip | null };
+export type SyncEvent = { type: 'conflict' | 'access-blocked' | 'permission'; id: string } | { type: 'remote'; id: string; trip: Trip | null };
 const eventListeners = new Set<(event: SyncEvent) => void>();
 const emit = (event: SyncEvent) => eventListeners.forEach(listener => listener(event));
 
@@ -129,7 +129,7 @@ async function push(id: string): Promise<boolean> {
     const stored = readTrip(id);
     if (stored.status !== 'ok') return false; // 삭제됐거나 손상된 여행은 올리지 않음
     const meta = readMeta(id);
-    if (meta?.accessBlocked) return false;
+    if (meta?.accessBlocked || tripPermission(id) === 'viewer') return false;
     const base = syncedRevision(meta);
     if (meta && !meta.dirty && base !== null) {
         setStatus(id, 'saved'); // 이미 클라우드와 같음
@@ -197,6 +197,14 @@ function applyRow(id: string, row: CloudRow | null) {
         preserveUnsyncedTrip(id);
         return;
     }
+    if (row && tripPermission(id) !== row.permission) {
+        setTripPermission(id, row.permission);
+        emit({ type: 'permission', id });
+    }
+    if (row?.permission === 'viewer' && meta?.dirty) {
+        preserveUnsyncedTrip(id);
+        return;
+    }
     if (row && !row.deletedAt && meta?.accessBlocked) writeMeta(id, { ...meta, accessBlocked: false });
     if (!row && !isTripOwner(id)) {
         clearTimeout(timers.get(id));
@@ -207,7 +215,6 @@ function applyRow(id: string, row: CloudRow | null) {
         emit({ type: 'remote', id, trip: null });
         return;
     }
-    if (row) setTripOwner(id, row.owner);
     if (conflicts.has(id)) return;
     if (row && !row.deletedAt && !row.trip && !meta?.dirty && syncedRevision(meta) === row.revision) return;
     const stored = readTrip(id);
@@ -364,7 +371,7 @@ export async function resolveConflict(id: string, choice: 'mine' | 'cloud', revi
 /** 휴지통에서 복구한 여행을 기기 캐시에 넣고 동기화 기록을 맞춥니다. */
 export function adoptRestored(trip: Trip, revision: number) {
     writeTrip(trip);
-    setTripOwner(trip.id, true);
+    setTripPermission(trip.id, 'owner');
     writeMeta(trip.id, { url: cloudUrl(), revision, dirty: false });
     setStatus(trip.id, 'saved');
     emit({ type: 'remote', id: trip.id, trip });
