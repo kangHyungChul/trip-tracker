@@ -26,8 +26,9 @@ export function CatalogCoordinateCorrection({ drafts, onClose, onApply }: {
 }) {
     const [targets] = useState(() => drafts.map(draft => ({
         draft, key: draft.id, label: draft.name, lat: draft.lat, lng: draft.lng,
-        query: [draft.name, draft.address].filter(Boolean).join(' '),
-        localQuery: draft.local_name ? [draft.local_name, draft.address].filter(Boolean).join(' ') : undefined,
+        query: [draft.local_name.trim() || draft.name, draft.address].filter(Boolean).join(' '),
+        fallbackQuery: draft.local_name.trim() && draft.local_name.trim() !== draft.name.trim()
+            ? [draft.name, draft.address].filter(Boolean).join(' ') : undefined,
         bias: isLatLng(draft) && (draft.lat || draft.lng) ? { lat: draft.lat, lng: draft.lng } : undefined,
     })));
     const [saving, setSaving] = useState(false);
@@ -59,7 +60,7 @@ export function CatalogCoordinateCorrection({ drafts, onClose, onApply }: {
         for (const target of items) {
             if (running.current !== run) return;
             const input = (inputs[target.key] ?? target.query).trim();
-            const fallback = input === target.query ? target.localQuery : undefined;
+            const fallback = input === target.query ? target.fallbackQuery : undefined;
             const key = JSON.stringify([input, fallback, target.bias]);
             try {
                 if (!input) throw new Error('장소 이름, 지도 URL 또는 위도, 경도를 입력하세요.');
@@ -127,7 +128,7 @@ export function CatalogCoordinateCorrection({ drafts, onClose, onApply }: {
                             }} />
                         <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => void search([target])}>조회</button>
                     </div>
-                    {target.localQuery && <p className="text-muted">현지어 검색어 {target.localQuery}</p>}
+                    {target.fallbackQuery && <p className="text-muted">후속 검색어 {target.fallbackQuery}</p>}
                     <p className="text-muted">기존 {display(target.lat, target.lng)}</p>
                     {saveErrors[target.key] && <p role="alert" className="text-danger">{saveErrors[target.key]}</p>}
                     {typeof result === 'string' && <p className="text-danger">{result}</p>}
