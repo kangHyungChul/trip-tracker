@@ -28,12 +28,12 @@ export function StopCard({ stop, number, selected, onFocus, onToggleDone, onDeta
                 if (!isInteractiveTarget(event.target)) onDetail(stop.id);
             }}
             className={[
-                'planner-card min-w-0 cursor-pointer scroll-mt-4 wrap-anywhere print:break-inside-avoid print:shadow-none',
+                'planner-card schedule-card min-w-0 cursor-pointer scroll-mt-4 wrap-anywhere print:break-inside-avoid print:shadow-none',
                 selected ? 'planner-card-selected' : '',
                 stop.done && !selected ? 'opacity-[0.66]' : '',
             ].join(' ')}
         >
-            <div className="flex items-start gap-2.5">
+            <div className="flex items-center gap-2.5">
                 <button
                     type="button"
                     onClick={() => onFocus(stop.id)}
@@ -45,9 +45,9 @@ export function StopCard({ stop, number, selected, onFocus, onToggleDone, onDeta
                 </button>
                 <div className="min-w-0 flex-1">
                     <h3 className="m-0 text-base leading-snug font-semibold">
-                        <button type="button" className="flex min-w-0 items-start gap-2 text-left" onClick={() => onDetail(stop.id)}>
-                            {stop.start && <time className="shrink-0 text-xs font-medium text-muted">{stop.start}</time>}
-                            <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-sm" style={iconMarkerStyle(stop.iconColor ?? DEFAULT_CANDIDATE_COLOR)}>
+                        <button type="button" className="flex min-w-0 items-baseline gap-2 text-left" onClick={() => onDetail(stop.id)}>
+                            {stop.start && <time className="shrink-0 text-xs font-medium tabular-nums text-muted">{stop.start}</time>}
+                            <span className="grid size-5 shrink-0 place-items-center self-start rounded-sm" style={iconMarkerStyle(stop.iconColor ?? DEFAULT_CANDIDATE_COLOR)}>
                                 <StopIcon name={stopIconName(stop)} className="size-3.5" />
                             </span>
                             <span className={`min-w-0 wrap-anywhere ${stop.done ? 'line-through' : ''}`}>{stop.title}</span>
@@ -60,7 +60,7 @@ export function StopCard({ stop, number, selected, onFocus, onToggleDone, onDeta
                 </label>}
             </div>
             <div className="planner-card-content">
-                {stop.note && <p className="mt-1.5 line-clamp-1 text-sm leading-relaxed whitespace-pre-wrap text-muted print:line-clamp-none">{stop.note}</p>}
+                {stop.note && <p className="mt-0.5 line-clamp-1 text-sm leading-snug whitespace-pre-wrap text-muted print:line-clamp-none">{stop.note}</p>}
                 {extras}
             </div>
         </article>

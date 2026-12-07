@@ -3,9 +3,14 @@ import type { CatalogPlace } from '../lib/placeCatalog';
 import { gmaps } from '../lib/links';
 import { ExternalLink, SourceLink } from './common';
 import type { ReactNode } from 'react';
+import { CatalogImageGallery } from './CatalogImageGallery';
+import type { CatalogImage } from '../lib/catalogImages';
 
-export function CatalogPlaceDetail({ place, actions }: { place: CatalogPlace; actions?: ReactNode }) {
+export function CatalogPlaceDetail({ place, actions, images, hideImages = false }: {
+    place: CatalogPlace; actions?: ReactNode; images?: readonly CatalogImage[]; hideImages?: boolean;
+}) {
     return <>
+    {!hideImages && <CatalogImageGallery name={place.name} images={images ?? place.image_paths?.map(path => ({ path })) ?? []} />}
     <dl className="grid gap-4 text-sm">
         {([
             ['소개', place.description],

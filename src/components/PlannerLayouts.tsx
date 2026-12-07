@@ -12,8 +12,8 @@ interface PlannerSlots {
     detail?: { id: string; heading: ReactNode; body: ReactNode };
 }
 
-export function DesktopPlannerLayout({ header, dayTabs, heading, list, dayInfo, map, dialogs, detail, wideDetail, tagline, scrollerRef }: PlannerSlots & {
-    wideDetail: boolean;
+export function DesktopPlannerLayout({ header, dayTabs, heading, list, dayInfo, map, dialogs, detail, dockRef, tagline, scrollerRef }: PlannerSlots & {
+    dockRef: RefObject<HTMLElement | null>;
     tagline: string;
     scrollerRef: RefObject<HTMLDivElement | null>;
 }) {
@@ -23,16 +23,17 @@ export function DesktopPlannerLayout({ header, dayTabs, heading, list, dayInfo, 
             <main className="flex min-h-0 flex-1 overflow-hidden">
                 <aside aria-label="여행 일정 목록" className="flex min-w-0 w-[clamp(380px,35vw,496px)] shrink-0 flex-col overflow-hidden border-r border-line bg-paper">
                     {dayTabs}
-                    <div ref={scrollerRef} hidden={Boolean(detail && !wideDetail)} className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pb-5 wrap-anywhere">
+                    <div ref={scrollerRef} className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pb-5 wrap-anywhere">
                         {heading}
                         {list}
                         <div className="mt-5">{dayInfo}</div>
                         {tagline && <details className="mt-4 border-t border-line pt-3 text-xs"><summary className="cursor-pointer text-muted">여행 소개</summary><p className="mt-2 whitespace-pre-wrap">{tagline}</p></details>}
                     </div>
-                    {detail && !wideDetail && <DetailPane detail={detail} className="min-h-0 flex-1" />}
                 </aside>
-                <section aria-label="일별 여행 지도" className="min-h-0 min-w-0 flex-1">{map}</section>
-                {detail && wideDetail && <DetailPane detail={detail} className="w-80 shrink-0 border-l border-line" />}
+                <section aria-label="일별 여행 지도" className="relative min-h-0 min-w-0 flex-1">
+                    {map}
+                    {detail && <DetailPane dockRef={dockRef} detail={detail} className="absolute right-3 top-12 z-[4] max-h-[calc(100%_-_11rem)] w-[min(20rem,65%)] rounded-xl border border-line shadow-pop print:hidden" />}
+                </section>
             </main>
         </div>
         {dialogs}
@@ -115,8 +116,10 @@ export function RegularPlannerLayout({ header, intro, dayTabs, empty, heading, m
     );
 }
 
-function DetailPane({ detail, className }: { detail: NonNullable<PlannerSlots["detail"]>; className: string }) {
-    return <section aria-label="일정 장소 상세" className={"flex min-w-0 flex-col overflow-hidden bg-paper " + className}>
+function DetailPane({ detail, className, dockRef }: {
+    detail: NonNullable<PlannerSlots["detail"]>; className: string; dockRef?: RefObject<HTMLElement | null>;
+}) {
+    return <section ref={dockRef} aria-label="일정 장소 상세" className={"flex min-w-0 flex-col overflow-hidden bg-paper " + className}>
         {detail.heading}
         <div key={detail.id} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{detail.body}</div>
     </section>;

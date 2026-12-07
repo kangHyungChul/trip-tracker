@@ -18,6 +18,7 @@ export interface CatalogPlace {
     icon?: CandidateCategory | null;
     icon_color?: string | null;
     category_details?: CatalogDetails;
+    image_paths?: string[];
     region_id?: string | null;
     area_id?: string | null;
     lat: number | null;

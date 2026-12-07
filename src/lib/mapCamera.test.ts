@@ -15,12 +15,15 @@ class Bounds {
     getSouthWest() { const { lat, lng } = this.corner(values => Math.min(...values)); return { lat, lng }; }
     getCenter() { return { toJSON: () => this.points[0] }; }
 }
+class Point {
+    constructor(readonly x: number, readonly y: number) {}
+}
 
 function fakeMap(zoom: number) {
     return { getZoom: vi.fn(() => zoom), setZoom: vi.fn(), panTo: vi.fn(), setCenter: vi.fn(), fitBounds: vi.fn(), getProjection: () => undefined };
 }
 
-vi.stubGlobal('google', { maps: { LatLngBounds: Bounds, event: { addListenerOnce: vi.fn() } } });
+vi.stubGlobal('google', { maps: { LatLngBounds: Bounds, Point, event: { addListenerOnce: vi.fn() } } });
 afterEach(() => vi.clearAllMocks());
 
 describe('mapCamera', () => {
@@ -40,6 +43,18 @@ describe('mapCamera', () => {
         framePoints(map as unknown as google.maps.Map, [{ lat: 1, lng: 1 }, { lat: null, lng: null }, { lat: 2, lng: 3 }], { inset: 100 });
         expect(map.fitBounds).toHaveBeenCalledWith(expect.any(Bounds), { top: 32, right: 32, bottom: 132, left: 32 });
         expect(google.maps.event.addListenerOnce).toHaveBeenCalled();
+    });
+
+    it('지도 오른쪽과 아래가 가려지면 선택 위치를 왼쪽 위의 보이는 영역으로 맞춥니다', () => {
+        const map = {
+            ...fakeMap(4),
+            getProjection: () => ({
+                fromLatLngToPoint: () => new Point(20, 40),
+                fromPointToLatLng: (point: Point) => ({ toJSON: () => ({ lat: point.y, lng: point.x }) }),
+            }),
+        };
+        focusMapPoint(map as unknown as google.maps.Map, { lat: 40, lng: 20 }, { minZoom: 0, rightInset: 320, inset: 64 });
+        expect(map.panTo).toHaveBeenCalledWith({ lat: 42, lng: 30 });
     });
 
     it('framePoints는 한 지점뿐이면 기본 확대로 가운데 맞춥니다', () => {

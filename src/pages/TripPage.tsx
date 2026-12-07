@@ -61,8 +61,8 @@ export function TripPage({ initialTrip }: TripPageProps) {
     // ── 화면 구성: 바텀시트(768px 미만, 장소 탐색·관리자와 같은 기준) / PC(851px 이상) ──
     const isPhone = useMediaQuery(SHEET_QUERY);
     const isDesktop = useMediaQuery(DESKTOP_QUERY);
-    const wideDetail = useMediaQuery('(min-width: 80rem)');
     const desktopScrollerRef = useRef<HTMLDivElement>(null);
+    const detailDockRef = useRef<HTMLElement>(null);
     const sheet = usePlannerSheet();
     /** 휴대폰 날짜 칩 중 선택된 칩 (날짜가 바뀌면 가로 스크롤해서 보이게 하기 위해) */
     const activeChipRef = useRef<HTMLButtonElement>(null);
@@ -117,12 +117,12 @@ export function TripPage({ initialTrip }: TripPageProps) {
         if (!savedPosition) return;
         listPosition.current = null;
         if (savedPosition.dayId !== day?.id) return;
-        if (!desktopLayout || !wideDetail) {
+        if (!desktopLayout) {
             if (listScroller?.current) listScroller.current.scrollTop = savedPosition.top;
             else window.scrollTo({ top: savedPosition.top, behavior: 'instant' });
         }
         savedPosition.opener?.focus({ preventScroll: true });
-    }, [activeDetailId, day?.id, desktopLayout, listScroller, phoneLayout, wideDetail]);
+    }, [activeDetailId, day?.id, desktopLayout, listScroller, phoneLayout]);
 
     const closeDetail = () => {
         setDetailId(undefined);
@@ -349,6 +349,7 @@ export function TripPage({ initialTrip }: TripPageProps) {
             onSelect={onMapSelect}
             onStopDetail={openDetail}
             stopDetailOpen={Boolean(detailStop)}
+            detailDockRef={detailDockRef}
             onCandidateDetail={openCandidateDetail}
             variant={phoneLayout ? 'fill' : desktopLayout ? 'panel' : 'card'}
             bottomInset={bottomInset}
@@ -392,17 +393,17 @@ export function TripPage({ initialTrip }: TripPageProps) {
         getTrip={getTrip} replace={replace} saveStatus={saveStatus} />;
     const detail = detailStop && day ? {
         id: detailStop.id,
-        heading: <StopDetailHeading stop={detailStop} onBack={closeDetail} backRef={detailBackRef} />,
+        heading: <StopDetailHeading stop={detailStop} onBack={closeDetail} backRef={detailBackRef} compact={desktopLayout} />,
         body: <StopDetailPanel key={detailStop.id} stop={{ ...detailStop, note: tripStopNote(detailStop, trip.candidates) }}
             place={catalog.get(detailStop.id)} loading={catalogLoading}
             linked={Boolean(detailStop.catalogPlaceId || detailStop.sourceCandidateId?.startsWith('catalog-'))}
-            date={day.date} timeZone={trip.timeZone} checkedAt={trip.checkedAt}
+            date={day.date} timeZone={trip.timeZone} checkedAt={trip.checkedAt} compact={desktopLayout}
             onEdit={editable ? () => openStopEdit(detailStop.id) : undefined} />,
     } : undefined;
 
     // ── PC: 왼쪽 일정 목록 / 오른쪽 지도. 전체 탭 없이 날짜별로 선택합니다. ──
     if (desktopLayout && day) {
-        return <DesktopPlannerLayout header={header} dayTabs={dayTabs} scrollerRef={desktopScrollerRef} detail={detail} wideDetail={wideDetail}
+        return <DesktopPlannerLayout header={header} dayTabs={dayTabs} scrollerRef={desktopScrollerRef} detail={detail} dockRef={detailDockRef}
             heading={heading('desktop')} list={listSection} dayInfo={dayInfo} tagline={trip.tagline} map={tripMap} dialogs={dialogs} />;
     }
 

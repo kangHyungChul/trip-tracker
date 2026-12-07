@@ -1,4 +1,4 @@
-import { Fragment, type ComponentProps } from 'react';
+import type { ComponentProps } from 'react';
 import type { Stop } from '../types';
 import { HoursSummary, VehicleLeg } from './ScheduleExtras';
 import { EmptyList } from './common';
@@ -21,14 +21,16 @@ export function ScheduleList({ date, stops, matchingIds, routeResults, selectedI
         {stops.length ? '검색 결과가 없습니다.' : '아직 장소가 없습니다. ‘장소 추가’로 일정을 채우세요.'}
     </EmptyList>;
 
-    return matches.map(({ stop, index }) => {
-        const previous = stops[index - 1];
-        const leg = routeResults?.find(result => result.batch.start < index && result.batch.end >= index);
-        const duration = leg?.data?.legs[index - 1 - leg.batch.start]?.durationMillis;
-        return <Fragment key={stop.id}>
-            {previous && (!matchingIds || matchingIds.has(previous.id)) && <VehicleLeg origin={previous} destination={stop} durationMillis={duration} />}
-            <StopCard {...cardActions} stop={stop} number={index + 1} selected={stop.id === selectedId}
-                extras={<HoursSummary stop={stop} date={date} compact />} />
-        </Fragment>;
-    });
+    return <ol aria-label="날짜별 방문 순서" className="grid list-none gap-1.5 p-0">
+        {matches.map(({ stop, index }) => {
+            const previous = stops[index - 1];
+            const leg = routeResults?.find(result => result.batch.start < index && result.batch.end >= index);
+            const duration = leg?.data?.legs[index - 1 - leg.batch.start]?.durationMillis;
+            return <li key={stop.id} className="min-w-0">
+                {previous && (!matchingIds || matchingIds.has(previous.id)) && <VehicleLeg origin={previous} destination={stop} durationMillis={duration} />}
+                <StopCard {...cardActions} stop={stop} number={index + 1} selected={stop.id === selectedId}
+                    extras={<HoursSummary stop={stop} date={date} compact />} />
+            </li>;
+        })}
+    </ol>;
 }

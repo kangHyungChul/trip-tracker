@@ -3,7 +3,7 @@
 //  - 장소 후보: 카테고리 아이콘이 있는 별도 배지
 //  - API 키가 없거나 로드에 실패하면 지도 대신 안내를 보여줍니다.
 
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { AdvancedMarker, APILoadingStatus, InfoWindow, Map, useMap } from '@vis.gl/react-google-maps';
 import { Layers, LocateFixed, MapPinned } from 'lucide-react';
 import { gmaps } from '../lib/links';
@@ -49,6 +49,7 @@ interface TripMapProps {
     onSelect: (id: string) => void;
     onStopDetail: (id: string) => void;
     stopDetailOpen?: boolean;
+    detailDockRef?: RefObject<HTMLElement | null>;
     onCandidateDetail?: (id: string) => void;
     /**
      * 휴대폰 전체화면 모드: 부모 영역을 꽉 채우고, 한 손가락으로 지도를 움직이며(greedy),
@@ -126,7 +127,7 @@ function MapPlaceholder({ status, fill }: { status: ReturnType<typeof useMaps>['
 /** Google 지도 본체 (스크립트 로드 완료 후에만 렌더링) */
 const mapItemGroupPosition = ([, [item]]: [string, MapItem[]]) => item.position;
 
-function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, onStopDetail, stopDetailOpen, onCandidateDetail, variant = 'card', bottomInset = 0, searchPins, routePanelOpen, onRoutePanelChange, mapControlsHidden, route }: TripMapProps) {
+function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, onStopDetail, stopDetailOpen, detailDockRef, onCandidateDetail, variant = 'card', bottomInset = 0, searchPins, routePanelOpen, onRoutePanelChange, mapControlsHidden, route }: TripMapProps) {
     const fill = variant === 'fill';
     const desktop = variant === 'panel';
     const toast = useToast();
@@ -197,7 +198,8 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
         if (!focusRequest || !map) return;
         const item = items.find(entry => entry.id === focusRequest.id);
         if (!item) return; // 좌표가 없거나 필터로 숨겨진 항목
-        focusMapPoint(map, item.position, { inset: insetRef.current });
+        const dock = detailDockRef?.current;
+        focusMapPoint(map, item.position, { inset: insetRef.current, rightInset: dock ? dock.offsetWidth + 12 : 0 });
         // 좁은 화면에서는 지도가 목록 위에 있어 화면 밖일 수 있으므로 지도까지 스크롤합니다.
         // (넓은 화면은 지도가 sticky 로 고정돼 항상 보이고, fill 모드는 페이지가 스크롤되지 않으므로 제외)
         // 판단 기준: 지도 아래쪽 1/3 이 화면 위로 가려졌거나, 지도 위쪽이 화면 아래로 벗어난 경우

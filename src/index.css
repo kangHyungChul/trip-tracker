@@ -316,6 +316,7 @@
     }
     .planner-card + .planner-card { margin-top: 8px; }
     .planner-card-content { position: relative; margin-left: 40px; }
+    .schedule-card { padding-block: 8px; }
     /* 역 번호 배지: 일본 역 번호 표지처럼 굵은 테두리 사각형 */
     .stop-no {
         display: grid;
@@ -340,11 +341,11 @@
         grid-template-columns: 30px minmax(0, 1fr) auto;
         align-items: center;
         column-gap: 10px;
-        min-height: 40px;
+        min-height: 36px;
         margin: 0 12px;
         padding: 4px 0;
         color: var(--color-muted);
-        font-size: 14px;
+        font-size: 13px;
     }
     .itinerary-leg::before {
         content: '';
@@ -366,38 +367,40 @@
         background: var(--color-paper);
         color: var(--color-primary-ink);
     }
-    .planner-card + .itinerary-leg, .itinerary-leg + .planner-card { margin-top: 8px; }
+    .itinerary-leg + .schedule-card { margin-top: 4px; }
 
     /* ── 지도 표시 (Google 지도 AdvancedMarker 안의 HTML) ── */
+    .place-marker-target {
+        display: inline-grid;
+        place-items: center;
+    }
+    gmp-advanced-marker .place-marker-target {
+        min-width: 38px;
+        min-height: 38px;
+    }
     .pin, .candidate-badge {
         display: grid;
         place-items: center;
         line-height: 1;
-    }
-    /* 일정 핀: 장소 아이콘(사용자 색) + 오른쪽 위 역 번호 배지 */
-    .pin {
         position: relative;
+        width: 26px;
+        height: 26px;
+        border: 2px solid #fff;
+        border-radius: 8px;
+        background: var(--color-ink);
+        color: #fff;
+        box-shadow: 0 2px 6px #1c202433;
+    }
+    .pin-selected, .candidate-badge-selected {
         width: 34px;
         height: 34px;
-        border: 2px solid #fff;
-        border-radius: 8px;
-        background: var(--color-ink);
-        color: #fff;
-        box-shadow: 0 2px 6px #1c202433;
+        outline: 3px solid var(--color-primary);
+        outline-offset: 1px;
     }
-    .pin-selected { outline: 3px solid var(--color-primary); outline-offset: 1px; }
-    .candidate-badge {
-        position: relative;
+    .candidate-badge-grouped {
         width: 28px;
         height: 28px;
-        border: 2px solid #fff;
-        border-radius: 8px;
-        background: var(--color-ink);
-        color: #fff;
-        box-shadow: 0 2px 6px #1c202433;
-        font-size: 14px;
     }
-    .candidate-badge-selected { outline: 3px solid var(--color-primary); outline-offset: 1px; }
     .map-group-pin {
         display: inline-flex;
         min-height: 32px;
