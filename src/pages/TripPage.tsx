@@ -220,6 +220,10 @@ export function TripPage({ initialTrip }: TripPageProps) {
             openDetail(id, true);
             return;
         }
+        if (isCandidate && (!searchPins || view === 'candidates')) {
+            openCandidateDetail(id, true);
+            return;
+        }
         closeDetail();
         if (phoneLayout && sheet.snap === 'peek') {
             // 휴대폰에서 시트가 손잡이만 보이면 절반까지 올려 카드를 보여줍니다.

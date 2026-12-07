@@ -14,6 +14,7 @@ import { CatalogAdminList, publicationLabels } from './CatalogAdminList';
 import { CatalogPlaceEditor } from './CatalogPlaceEditor';
 import { Modal, ModalHead } from './Modal';
 import { PlaceMapLayout, usePlaceSheetLayout } from './PlaceMapLayout';
+import type { SheetSnap } from './BottomSheet';
 import { CatalogPlacesMap } from './CatalogPlacesMap';
 import { CatalogRegionFilters } from './CatalogRegionFilters';
 import { ManageCatalogRegions } from './ManageCatalogRegions';
@@ -33,6 +34,8 @@ export function CatalogAdmin() {
     const [selection, setSelection] = useState('');
     const [listReveal, setListReveal] = useState(0);
     const [focusVersion, setFocusVersion] = useState(0);
+    const [bottomInset, setBottomInset] = useState(0);
+    const [snap, setSnap] = useState<SheetSnap>('half');
     const [region, setRegion] = useState(ALL_CATALOG_REGIONS);
     const [filter, setFilter] = useState('');
     const [category, setCategory] = useState<string[]>([]);
@@ -158,8 +161,13 @@ export function CatalogAdmin() {
             {!compact && publicationFilters}
             {feedback && editor === null && <div className="mb-4 shrink-0 max-md:mx-3">{feedback}</div>}
 
-            <PlaceMapLayout label="관리할 장소 목록" map={<>
-                {loading ? <LoadingSkeleton label="관리 지도 불러오는 중" shape="map" className="h-full bg-bg p-3" /> : <CatalogPlacesMap places={visibleDrafts} selectedId={selection} onSelect={id => { setSelection(id); setListReveal(version => version + 1); }} focusVersion={focusVersion} label="관리 장소 지도" className="h-full" />}
+            <PlaceMapLayout label="관리할 장소 목록" onBottomInsetChange={setBottomInset} sheet={{ snap, onSnapChange: setSnap }} map={<>
+                {loading ? <LoadingSkeleton label="관리 지도 불러오는 중" shape="map" className="h-full bg-bg p-3" /> :
+                    <CatalogPlacesMap places={visibleDrafts} selectedId={selection} onSelect={id => {
+                        if (compact && snap === 'peek') setSnap('half');
+                        focusPlace(id);
+                        setListReveal(version => version + 1);
+                    }} focusVersion={focusVersion} bottomInset={bottomInset} label="관리 장소 지도" className="h-full" />}
             </>} heading={
                     <header className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-3 md:p-4">
                         <h2 className="font-semibold">장소 목록 <span className="text-sm font-normal text-muted">{loading ? '' : visibleDrafts.length}</span></h2>

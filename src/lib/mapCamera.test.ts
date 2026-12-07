@@ -55,6 +55,9 @@ describe('mapCamera', () => {
         };
         focusMapPoint(map as unknown as google.maps.Map, { lat: 40, lng: 20 }, { minZoom: 0, rightInset: 320, inset: 64 });
         expect(map.panTo).toHaveBeenCalledWith({ lat: 42, lng: 30 });
+        focusMapPoint(map as unknown as google.maps.Map, { lat: 40, lng: 20 }, { minZoom: 0, leftInset: 320, inset: 96 });
+        expect(map.panTo).toHaveBeenLastCalledWith({ lat: 43, lng: 10 });
+        expect(map.setZoom).not.toHaveBeenCalled();
     });
 
     it('framePoints는 한 지점뿐이면 기본 확대로 가운데 맞춥니다', () => {

@@ -159,6 +159,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
     const regionRef = useRef<HTMLDivElement>(null);
     /** 최신 아래쪽 가림 높이 (fitAll 처럼 나중에 실행되는 함수에서 읽기 위해 ref 로 보관) */
     const insetRef = useRef(bottomInset);
+    const previousFocus = useRef<FocusRequest | null>(null);
     // 아래 effect 들보다 먼저 실행되도록 맨 앞에서 갱신합니다.
     useLayoutEffect(() => {
         insetRef.current = bottomInset;
@@ -199,7 +200,9 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
         if (!focusRequest || !map) return;
         const item = items.find(entry => entry.id === focusRequest.id);
         if (!item) return; // 좌표가 없거나 필터로 숨겨진 항목
-        focusMapPoint(map, item.position, { inset: insetRef.current, leftInset: detailDockRef?.current?.offsetWidth ?? 0 });
+        const repeated = previousFocus.current === focusRequest;
+        previousFocus.current = focusRequest;
+        focusMapPoint(map, item.position, { minZoom: repeated ? 0 : undefined, inset: insetRef.current, leftInset: detailDockRef?.current?.offsetWidth ?? 0 });
         // 좁은 화면에서는 지도가 목록 위에 있어 화면 밖일 수 있으므로 지도까지 스크롤합니다.
         // (넓은 화면은 지도가 sticky 로 고정돼 항상 보이고, fill 모드는 페이지가 스크롤되지 않으므로 제외)
         // 판단 기준: 지도 아래쪽 1/3 이 화면 위로 가려졌거나, 지도 위쪽이 화면 아래로 벗어난 경우
@@ -211,7 +214,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
             }
         }
     });
-    useEffect(() => { showFocusedItem(); }, [focusRequest, map]);
+    useEffect(() => { showFocusedItem(); }, [focusRequest, map, bottomInset]);
 
     /** 브라우저 위치 권한으로 현재 위치 표시 */
     const locate = async () => {
@@ -321,7 +324,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
                             // headerContent: 제목을 닫기(X) 버튼과 같은 줄에 둡니다. (없으면 X 줄이 비어 위쪽 공간이 생김)
                             headerContent={<InfoTitle item={infoItem} />}
                             onCloseClick={() => setInfoId(null)}
-                            shouldFocus={false}
+                            shouldFocus={false} disableAutoPan={stopDetailOpen}
                         >
                             {infoGroup && infoGroup.length > 1 && <div className="mb-2 border-b border-line pb-2">
                                 <SamePlaceList selectedId={infoItem.id} onPick={id => { const item = infoGroup.find(entry => entry.id === id); if (item) openItem(item); }}

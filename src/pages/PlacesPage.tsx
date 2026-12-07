@@ -12,7 +12,7 @@ import { CatalogRegionList } from '../components/CatalogRegionList';
 import { useCatalogRegions } from '../hooks/useCatalogRegions';
 import { ALL_CATALOG_REGIONS, groupCatalogPlaces, type CatalogRegionFilter } from '../lib/catalogRegions';
 import { PlaceCategoryChips } from '../components/PlaceCategoryChips';
-import { useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AdvancedMarker, Map, type MapCameraChangedEvent, type MapEvent } from '@vis.gl/react-google-maps';
 import { AppHeader } from '../components/AppHeader';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
@@ -50,6 +50,9 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     const [mapFilter, setMapFilter] = useState<'region' | 'nearby'>();
     const [selected, setSelected] = useState<CatalogPlace>();
     const [snap, setSnap] = useState<SheetSnap>('half');
+    const [bottomInset, setBottomInset] = useState(0);
+    const [cameraPlace, setCameraPlace] = useState<CatalogPlace>();
+    const previousCameraPlace = useRef<CatalogPlace>(undefined);
     const listRef = useRef<HTMLDivElement>(null);
     const dockRef = useRef<HTMLElement>(null);
     const closeRef = useRef<HTMLButtonElement>(null);
@@ -63,7 +66,11 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     const target = useTripTarget({ authenticated, initialTripId, initialDayId });
     const initialPosition = target.initialPosition;
     const { places, initialized, nearbyArea, mode, searchedViewport, submittedKeyword, loading, status, error, setError, runSearch }
-        = usePlaceSearch(map, viewport, ready || mapLoading, initialPosition, setActivePlaceId);
+        = usePlaceSearch(map, viewport, ready || mapLoading, initialPosition, id => {
+            setActivePlaceId(id);
+            setCameraPlace(undefined);
+            setSelected(undefined);
+        });
     const field = 'place-field';
     const activeRegion = regions.find(item => item.key === region.region);
     const regionLabel = activeRegion?.areas.find(item => item.key === region.area)?.label
@@ -127,16 +134,21 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
             });
     }
 
+    useEffect(() => {
+        if (!ready || !map.current || !cameraPlace || cameraPlace.lat === null || cameraPlace.lng === null) return;
+        const repeated = previousCameraPlace.current === cameraPlace;
+        previousCameraPlace.current = cameraPlace;
+        focusMapPoint(map.current, { lat: cameraPlace.lat, lng: cameraPlace.lng }, {
+            minZoom: repeated ? 0 : undefined,
+            leftInset: dockRef.current?.offsetWidth ?? 0,
+            inset: bottomInset,
+        });
+    }, [ready, cameraPlace, bottomInset, compact, selected]);
+
     useLayoutEffect(() => {
         if (selected) {
             closeRef.current?.focus({ preventScroll: true });
             if (compact && listRef.current) listRef.current.scrollTop = 0;
-            if (map.current && selected.lat !== null && selected.lng !== null) {
-                focusMapPoint(map.current, { lat: selected.lat, lng: selected.lng }, {
-                    leftInset: dockRef.current?.offsetWidth ?? 0,
-                    inset: compact ? (listRef.current?.parentElement?.parentElement?.clientHeight ?? 0) / 2 : 0,
-                });
-            }
             return;
         }
         const previous = previousList.current;
@@ -150,6 +162,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
         if (!selected) previousList.current = { top: listRef.current?.scrollTop ?? 0, opener };
         if (compact && snap === 'peek') setSnap('half');
         setActivePlaceId(place.id);
+        setCameraPlace(place);
         setSelected(place);
     }
 
@@ -196,7 +209,8 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     return (
         <div className="flex h-dvh flex-col overflow-hidden">
             <AppHeader>{initialTripId && <a href={`#/trip/${initialTripId}`} className="btn btn-outline">일정으로</a>}</AppHeader>
-            <PlaceMapLayout label="장소 목록" workspace={{ scroller: listRef, dock: dockRef, snap, onSnapChange: setSnap, detail }} mapActions={ready && <>
+            <PlaceMapLayout label="장소 목록" onBottomInsetChange={setBottomInset} sheet={{ snap, onSnapChange: setSnap }}
+                workspace={{ scroller: listRef, dock: dockRef, detail }} mapActions={ready && <>
                 {viewportChanged && viewportSearch}
                 <div className="absolute right-0">{gpsButton}</div>
             </>} map={<>
@@ -232,7 +246,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                         </>}
                     </div>
                 )}
-                {compact && <div className="pointer-events-none absolute inset-x-3 top-2">{scopeControls}</div>}
+                {compact && snap !== 'full' && <div className="pointer-events-none absolute inset-x-3 top-2">{scopeControls}</div>}
             </>} heading={
                     <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line px-4 py-2">
                         <div>
@@ -274,7 +288,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                                         className="icon-btn mr-2 shrink-0" onClick={() => {
                                             closeDetails();
                                             setActivePlaceId(place.id);
-                                            if (map.current && place.lat !== null && place.lng !== null) focusMapPoint(map.current, { lat: place.lat, lng: place.lng });
+                                            setCameraPlace(place);
                                         }}><MapPin className="size-4" aria-hidden="true" /></button>
                                 )}
                             </li>} />)}

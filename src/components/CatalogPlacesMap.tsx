@@ -15,13 +15,14 @@ type MapPlace = Pick<CatalogPlace, 'id' | 'name' | 'lat' | 'lng' | 'category' | 
 const placePosition = ({ lat, lng }: MapPlace) => lat === null || lng === null ? null : { lat, lng };
 const groupPosition = ([, [place]]: [string, MapPlace[]]) => placePosition(place);
 
-export function CatalogPlacesMap({ places, selectedId, onSelect, label, className, focusVersion }: {
+export function CatalogPlacesMap({ places, selectedId, onSelect, label, className, focusVersion, bottomInset = 0 }: {
     places: MapPlace[];
     selectedId: string;
     onSelect: (id: string) => void;
     label: string;
     className: string;
     focusVersion?: number;
+    bottomInset?: number;
 }) {
     const { config, status } = useMaps();
     const id = useId();
@@ -40,7 +41,7 @@ export function CatalogPlacesMap({ places, selectedId, onSelect, label, classNam
         <div className={className + ' relative'} aria-label={label}>
             <GoogleMap id={id} mapId={config.mapId} defaultCenter={DEFAULT_MAP_CENTER} defaultZoom={DEFAULT_MAP_ZOOM} {...BASE_MAP_OPTIONS} fullscreenControl={false}
                 onClick={() => setGroupId(undefined)}>
-                <CatalogMapCamera places={places} latitude={selected?.lat} longitude={selected?.lng} focusVersion={focusVersion} />
+                <CatalogMapCamera places={places} latitude={selected?.lat} longitude={selected?.lng} focusVersion={focusVersion} bottomInset={bottomInset} />
                 <MapClusters items={groupEntries} positionOf={groupPosition}
                     countOf={([, group]) => group.length} render={([key, group]) => {
                     const activePlace = group.find(place => place.id === selectedId);
@@ -61,7 +62,7 @@ export function CatalogPlacesMap({ places, selectedId, onSelect, label, classNam
                     </AdvancedMarker>;
                 }} />
                 {openedGroup && openedGroup.length > 1 && openedGroup[0].lat !== null && openedGroup[0].lng !== null && (
-                    <InfoWindow position={{ lat: openedGroup[0].lat, lng: openedGroup[0].lng }} pixelOffset={[0, -18]} shouldFocus={false}
+                    <InfoWindow position={{ lat: openedGroup[0].lat, lng: openedGroup[0].lng }} pixelOffset={[0, -18]} shouldFocus={false} disableAutoPan={bottomInset > 0}
                         headerContent={<strong className="text-sm">같은 위치의 장소 {openedGroup.length}곳</strong>}
                         onCloseClick={() => setGroupId(undefined)}>
                         <SamePlaceList items={openedGroup.map(place => ({ id: place.id, label: place.name, icon: catalogPlaceMarker(place).category }))}
@@ -73,22 +74,23 @@ export function CatalogPlacesMap({ places, selectedId, onSelect, label, classNam
     );
 }
 
-function CatalogMapCamera({ places, latitude, longitude, focusVersion }: {
+function CatalogMapCamera({ places, latitude, longitude, focusVersion, bottomInset }: {
     places: MapPlace[];
     latitude?: number | null;
     longitude?: number | null;
     focusVersion?: number;
+    bottomInset: number;
 }) {
     const map = useMap();
 
     useEffect(() => {
         if (!map) return;
         if (latitude != null && longitude != null) {
-            focusMapPoint(map, { lat: latitude, lng: longitude });
+            focusMapPoint(map, { lat: latitude, lng: longitude }, { inset: bottomInset });
             return;
         }
-        framePoints(map, places);
-    }, [map, places, latitude, longitude, focusVersion]);
+        framePoints(map, places, { inset: bottomInset });
+    }, [map, places, latitude, longitude, focusVersion, bottomInset]);
 
     return null;
 }
