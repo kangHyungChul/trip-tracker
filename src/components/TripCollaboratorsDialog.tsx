@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 import {
     changeTripCollaboratorRole, checkTripInvitee, inviteTripCollaborator, listTripCollaborators, removeTripEditor,
     type CollaboratorRole, type TripCollaborator,
@@ -12,6 +12,7 @@ import { Modal, ModalHead } from './Modal';
 const roleLabels = { viewer: '보기만', editor: '편집 가능' };
 
 export function TripCollaboratorsDialog({ id, onClose }: { id: string; onClose: () => void }) {
+    const emailId = useId();
     const [email, setEmail] = useState('');
     const [verified, setVerified] = useState('');
     const [role, setRole] = useState<CollaboratorRole>('viewer');
@@ -74,12 +75,11 @@ export function TripCollaboratorsDialog({ id, onClose }: { id: string; onClose: 
         <div className="grid gap-4 px-5 py-4">
             <p className="text-sm text-muted">이메일 인증을 마친 회원에게 여행을 공유할 수 있습니다. 공유하면 상대방의 여행 목록에 표시되며 메일은 발송되지 않습니다.</p>
             <form className="grid gap-2" onSubmit={submit}>
-                <div className="flex flex-wrap items-end gap-2">
-                    <label className="field min-w-40 flex-1">회원 이메일
-                        <input type="email" autoComplete="email" required maxLength={320} disabled={!!pending} value={email}
-                            onChange={event => { setEmail(event.target.value); setVerified(''); setNotice(''); }} />
-                    </label>
-                    {!verified && <button type="submit" className="btn btn-outline min-h-10" disabled={!!pending || !email.trim()}>회원 확인</button>}
+                <label htmlFor={emailId} className="text-sm font-medium">회원 이메일</label>
+                <div className="flex items-center gap-2">
+                    <input id={emailId} type="email" className="h-11 min-w-0 flex-1" autoComplete="email" required maxLength={320}
+                        disabled={!!pending} value={email} onChange={event => { setEmail(event.target.value); setVerified(''); setNotice(''); }} />
+                    {!verified && <button type="submit" className="btn btn-outline h-11 shrink-0 px-3" disabled={!!pending || !email.trim()}>회원 확인</button>}
                 </div>
                 {verified && <div className="flex flex-wrap items-end gap-2">
                     <PermissionSelect label="공유 권한" value={role} disabled={!!pending} onChange={setRole} />
