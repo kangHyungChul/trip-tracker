@@ -13,7 +13,6 @@ import { categoryMatches } from '../lib/placeCategories';
 import { CandidateList } from '../components/CandidateList';
 import { ScheduleList } from '../components/ScheduleList';
 import { CandidateDetailHeading, CandidateDetailPanel, StopDetailHeading, StopDetailPanel } from '../components/StopDetailPanel';
-import type { SheetSnap } from '../components/BottomSheet';
 import { DayInfoPanel } from '../components/DayInfoPanel';
 import { TripListSection } from '../components/TripListSection';
 import { PlaceCategoryChips } from '../components/PlaceCategoryChips';
@@ -75,7 +74,7 @@ export function TripPage({ initialTrip }: TripPageProps) {
     const detailBackRef = useRef<HTMLButtonElement>(null);
     /** PC 장소 상세 패널 (지도 왼쪽). 지도가 이 너비만큼 피해서 위치를 보여 줍니다. */
     const detailDockRef = useRef<HTMLElement>(null);
-    const listPosition = useRef<{ top: number; dayId: string; snap: SheetSnap; opener: HTMLElement | null }>(null);
+    const listPosition = useRef<{ top: number; dayId: string; opener: HTMLElement | null }>(null);
     const closeDialog = (type: TripDialog['type']) => setDialog(current => current?.type === type ? null : current);
 
     // 브라우저 탭 제목을 여행 제목과 맞춥니다.
@@ -117,7 +116,9 @@ export function TripPage({ initialTrip }: TripPageProps) {
     useLayoutEffect(() => {
         if (activeDetailId) {
             if (phoneLayout && listScroller?.current) listScroller.current.scrollTop = 0;
-            detailBackRef.current?.focus({ preventScroll: true });
+            if (!document.activeElement?.matches('[data-detail-navigation]:enabled')) {
+                detailBackRef.current?.focus({ preventScroll: true });
+            }
             if (!phoneLayout && !desktopLayout) detailBackRef.current?.scrollIntoView({ block: 'nearest' });
             return;
         }
@@ -135,7 +136,6 @@ export function TripPage({ initialTrip }: TripPageProps) {
 
     const closeDetail = () => {
         setDetailRef(undefined);
-        if (phoneLayout && listPosition.current) sheet.setSnap(listPosition.current.snap);
     };
 
     // 휴대폰: 선택한 날짜 칩이 가로 스크롤 밖에 있으면 보이는 곳으로 옮깁니다. (날짜가 많을 때)
@@ -204,8 +204,7 @@ export function TripPage({ initialTrip }: TripPageProps) {
         closeDetail();
         setSelectedId(id);
         if (phoneLayout) {
-            // 휴대폰: 시트를 절반으로 내려 지도의 해당 위치가 보이게 하고, 누른 카드는 시트 위쪽에 남깁니다.
-            sheet.setSnap('half');
+            if (sheet.snap === 'peek') sheet.setSnap('half');
             revealCard(id);
         }
         setFocusRequest({ id, nonce: Date.now() });
@@ -239,13 +238,13 @@ export function TripPage({ initialTrip }: TripPageProps) {
     const showDetail = (kind: 'stop' | 'candidate', id: string, fromMap: boolean) => {
         if (!activeDetailId && day) {
             listPosition.current = {
-                dayId: day.id, top: listScroller?.current?.scrollTop ?? window.scrollY, snap: sheet.snap,
+                dayId: day.id, top: listScroller?.current?.scrollTop ?? window.scrollY,
                 opener: fromMap ? null : document.getElementById(`item-${id}`)?.querySelector('h3 button') ?? null,
             };
         }
         setSelectedId(id);
         setDetailRef({ kind, id });
-        if (phoneLayout) sheet.setSnap('half');
+        if (phoneLayout && sheet.snap === 'peek') sheet.setSnap('half');
         setFocusRequest({ id, nonce: Date.now(), showInfo: fromMap, scrollPage: false });
     };
     const openDetail = (id: string, fromMap = false) => showDetail('stop', id, fromMap);
@@ -391,7 +390,6 @@ export function TripPage({ initialTrip }: TripPageProps) {
         search={search} onSearchChange={value => {
             setSearch(value);
             setFocusRequest(null);
-            if (value.trim() && phoneLayout && sheet.snap === 'full') sheet.setSnap('half');
         }} reorder={editable && reorder} toggleReorder={editable ? toggleReorder : undefined} reorderStops={reorderStops}
         category={category} onCategoryChange={changeCategory} onEditStop={openStopEdit} onDeleteStop={editor.deleteStop} candidates={candidateList} schedule={schedule} />;
 

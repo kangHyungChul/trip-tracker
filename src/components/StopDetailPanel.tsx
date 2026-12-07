@@ -36,12 +36,12 @@ function DetailHeading({ label, title, meta, address, number, total, onBack, onP
 }) {
     return <header className="grid gap-1 border-b border-line px-4 pt-1 pb-4">
         <div className="flex items-center justify-between gap-2">
-            {total > 1 ? <div role="group" aria-label="다른 장소 보기" className="-ml-2 flex items-center text-sm tabular-nums text-muted">
-                <button type="button" className="icon-btn size-9" onClick={onPrev} disabled={!onPrev} aria-label="이전 장소">
+            {total > 1 ? <div role="group" aria-label="다른 장소 보기" className="inline-flex items-center gap-1 rounded-full border border-line bg-bg p-0.5 text-xs tabular-nums text-muted">
+                <button type="button" data-detail-navigation className="icon-btn size-9 rounded-full enabled:bg-paper enabled:text-ink enabled:hover:bg-primary-soft disabled:opacity-35" onClick={onPrev} disabled={!onPrev} aria-label="이전 장소">
                     <ChevronLeft className="size-4" aria-hidden="true" />
                 </button>
-                <span aria-label={`${total}곳 중 ${number}번째`}>{number} / {total}</span>
-                <button type="button" className="icon-btn size-9" onClick={onNext} disabled={!onNext} aria-label="다음 장소">
+                <span aria-label={`${total}곳 중 ${number}번째`} className="min-w-12 text-center"><strong className="font-semibold text-ink">{number}</strong><span className="mx-1 text-faint">/</span>{total}</span>
+                <button type="button" data-detail-navigation className="icon-btn size-9 rounded-full enabled:bg-paper enabled:text-ink enabled:hover:bg-primary-soft disabled:opacity-35" onClick={onNext} disabled={!onNext} aria-label="다음 장소">
                     <ChevronRight className="size-4" aria-hidden="true" />
                 </button>
             </div> : <span />}

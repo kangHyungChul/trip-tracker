@@ -53,7 +53,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     const listRef = useRef<HTMLDivElement>(null);
     const dockRef = useRef<HTMLElement>(null);
     const closeRef = useRef<HTMLButtonElement>(null);
-    const previousList = useRef<{ top: number; snap: SheetSnap; opener: HTMLElement | null }>(null);
+    const previousList = useRef<{ top: number; opener: HTMLElement | null }>(null);
     const [activePlaceId, setActivePlaceId] = useState<string>();
     const { user } = useMemberAccount();
     const authenticated = Boolean(user);
@@ -147,14 +147,13 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     }, [compact, selected]);
 
     function openDetails(place: CatalogPlace, opener: HTMLElement | null = null) {
-        if (!selected) previousList.current = { top: listRef.current?.scrollTop ?? 0, snap, opener };
-        if (compact) setSnap('half');
+        if (!selected) previousList.current = { top: listRef.current?.scrollTop ?? 0, opener };
+        if (compact && snap === 'peek') setSnap('half');
         setActivePlaceId(place.id);
         setSelected(place);
     }
 
     function closeDetails() {
-        if (compact && previousList.current) setSnap(previousList.current.snap);
         setSelected(undefined);
     }
 
