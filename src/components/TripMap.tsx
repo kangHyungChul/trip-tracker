@@ -35,6 +35,8 @@ import { type StopIcon as Category } from '../lib/stopIcons';
 export interface FocusRequest {
     id: string;
     nonce: number;
+    showInfo?: boolean;
+    scrollPage?: boolean;
 }
 
 interface TripMapProps {
@@ -46,6 +48,7 @@ interface TripMapProps {
     /** 핀·배지를 눌렀을 때 (목록에서 해당 카드 선택) */
     onSelect: (id: string) => void;
     onStopDetail: (id: string) => void;
+    stopDetailOpen?: boolean;
     onCandidateDetail?: (id: string) => void;
     /**
      * 휴대폰 전체화면 모드: 부모 영역을 꽉 채우고, 한 손가락으로 지도를 움직이며(greedy),
@@ -123,7 +126,7 @@ function MapPlaceholder({ status, fill }: { status: ReturnType<typeof useMaps>['
 /** Google 지도 본체 (스크립트 로드 완료 후에만 렌더링) */
 const mapItemGroupPosition = ([, [item]]: [string, MapItem[]]) => item.position;
 
-function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, onStopDetail, onCandidateDetail, variant = 'card', bottomInset = 0, searchPins, routePanelOpen, onRoutePanelChange, mapControlsHidden, route }: TripMapProps) {
+function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, onStopDetail, stopDetailOpen, onCandidateDetail, variant = 'card', bottomInset = 0, searchPins, routePanelOpen, onRoutePanelChange, mapControlsHidden, route }: TripMapProps) {
     const fill = variant === 'fill';
     const desktop = variant === 'panel';
     const toast = useToast();
@@ -132,7 +135,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
     const map = useMap(MAP_ID);
     /** 정보창을 열어 둔 항목 ID */
     const [infoOverride, setInfoOverride] = useState<{ request: FocusRequest | null; id: string | null } | null>(null);
-    const infoId = infoOverride?.request === focusRequest ? infoOverride.id : map ? focusRequest?.id : null;
+    const infoId = infoOverride?.request === focusRequest ? infoOverride.id : map && focusRequest?.showInfo !== false ? focusRequest?.id : null;
     const setInfoId = (id: string | null) => setInfoOverride({ request: focusRequest, id });
     const [showCandidates, setShowCandidates] = useState(false);
     const [filtersOpen, setFiltersOpen] = useState(false);
@@ -199,7 +202,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
         // (넓은 화면은 지도가 sticky 로 고정돼 항상 보이고, fill 모드는 페이지가 스크롤되지 않으므로 제외)
         // 판단 기준: 지도 아래쪽 1/3 이 화면 위로 가려졌거나, 지도 위쪽이 화면 아래로 벗어난 경우
         const region = regionRef.current;
-        if (region && !fill) {
+        if (region && !fill && focusRequest.scrollPage !== false) {
             const rect = region.getBoundingClientRect();
             if (rect.bottom < rect.height / 3 + 80 || rect.top > window.innerHeight - 80) {
                 region.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -308,7 +311,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
                         );
                     }} />
                     <MyLocationMarker position={myLocation.position} />
-                    {infoItem && (
+                    {infoItem && (!stopDetailOpen || (infoGroup?.length ?? 0) > 1) && (
                         // pixelOffset: 핀 위쪽에 정보창이 뜨도록 위로 18px
                         <InfoWindow
                             position={infoItem.position}
@@ -324,7 +327,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
                                         ? { id: item.id, label: `${item.number}. ${item.stop.title}`, icon: stopIconName(item.stop) }
                                         : { id: item.id, label: `후보 · ${item.candidate.name}`, icon: item.candidate.catalogIcon ?? item.candidate.category })} />
                             </div>}
-                            <InfoContent item={infoItem} onStopDetail={onStopDetail} onCandidateDetail={onCandidateDetail} />
+                            {!stopDetailOpen && <InfoContent item={infoItem} onStopDetail={onStopDetail} onCandidateDetail={onCandidateDetail} />}
                         </InfoWindow>
                     )}
                 </Map>

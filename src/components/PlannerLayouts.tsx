@@ -9,9 +9,11 @@ interface PlannerSlots {
     dayInfo: ReactNode;
     map: ReactNode;
     dialogs: ReactNode;
+    detail?: { id: string; heading: ReactNode; body: ReactNode };
 }
 
-export function DesktopPlannerLayout({ header, dayTabs, heading, list, dayInfo, map, dialogs, tagline, scrollerRef }: PlannerSlots & {
+export function DesktopPlannerLayout({ header, dayTabs, heading, list, dayInfo, map, dialogs, detail, wideDetail, tagline, scrollerRef }: PlannerSlots & {
+    wideDetail: boolean;
     tagline: string;
     scrollerRef: RefObject<HTMLDivElement | null>;
 }) {
@@ -21,21 +23,23 @@ export function DesktopPlannerLayout({ header, dayTabs, heading, list, dayInfo, 
             <main className="flex min-h-0 flex-1 overflow-hidden">
                 <aside aria-label="여행 일정 목록" className="flex min-w-0 w-[clamp(380px,35vw,496px)] shrink-0 flex-col overflow-hidden border-r border-line bg-paper">
                     {dayTabs}
-                    <div ref={scrollerRef} className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pb-5 wrap-anywhere">
+                    <div ref={scrollerRef} hidden={Boolean(detail && !wideDetail)} className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pb-5 wrap-anywhere">
                         {heading}
                         {list}
                         <div className="mt-5">{dayInfo}</div>
                         {tagline && <details className="mt-4 border-t border-line pt-3 text-xs"><summary className="cursor-pointer text-muted">여행 소개</summary><p className="mt-2 whitespace-pre-wrap">{tagline}</p></details>}
                     </div>
+                    {detail && !wideDetail && <DetailPane detail={detail} className="min-h-0 flex-1" />}
                 </aside>
                 <section aria-label="일별 여행 지도" className="min-h-0 min-w-0 flex-1">{map}</section>
+                {detail && wideDetail && <DetailPane detail={detail} className="w-80 shrink-0 border-l border-line" />}
             </main>
         </div>
         {dialogs}
     </>;
 }
 
-export function PhonePlannerLayout({ header, dayTabs, heading, list, dayInfo, map, dialogs, intro, snap, onSnapChange, onHeightsChange, scrollerRef }: PlannerSlots & {
+export function PhonePlannerLayout({ header, dayTabs, heading, list, dayInfo, map, dialogs, detail, intro, snap, onSnapChange, onHeightsChange, scrollerRef }: PlannerSlots & {
     intro: ReactNode;
     snap: SheetSnap;
     onSnapChange: (snap: SheetSnap) => void;
@@ -56,11 +60,13 @@ export function PhonePlannerLayout({ header, dayTabs, heading, list, dayInfo, ma
                         onSnapChange={onSnapChange}
                         onHeightsChange={onHeightsChange}
                         scrollerRef={scrollerRef}
-                        header={heading}
+                        header={detail?.heading ?? heading}
                     >
-                        {list}
-                        <div className="mt-6">{dayInfo}</div>
-                        <div className="mt-4 border-t border-line">{intro}</div>
+                        <div hidden={Boolean(detail)}>{list}
+                            <div className="mt-6">{dayInfo}</div>
+                            <div className="mt-4 border-t border-line">{intro}</div>
+                        </div>
+                        {detail && <section aria-label="일정 장소 상세" className="-mx-3">{detail.body}</section>}
                     </BottomSheet>
                 </div>
             </div>
@@ -69,7 +75,7 @@ export function PhonePlannerLayout({ header, dayTabs, heading, list, dayInfo, ma
     );
 }
 
-export function RegularPlannerLayout({ header, intro, dayTabs, empty, heading, map, dayInfo, list, dialogs }: PlannerSlots & {
+export function RegularPlannerLayout({ header, intro, dayTabs, empty, heading, map, dayInfo, list, dialogs, detail }: PlannerSlots & {
     intro: ReactNode;
     empty?: ReactNode;
 }) {
@@ -83,7 +89,7 @@ export function RegularPlannerLayout({ header, intro, dayTabs, empty, heading, m
 
                 {empty ?? (
                     <>
-                        {heading}
+                        {!detail && heading}
 
                         <section className="grid grid-cols-1 items-start gap-5 min-[680px]:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] print:block">
                             {/* ── 왼쪽: 지도·비용·안내 ── */}
@@ -93,7 +99,8 @@ export function RegularPlannerLayout({ header, intro, dayTabs, empty, heading, m
                             </aside>
 
                             {/* ── 오른쪽: 일정 / 장소 후보 목록 ── */}
-                            {list}
+                            <div hidden={Boolean(detail)}>{list}</div>
+                            {detail && <DetailPane detail={detail} className="min-w-0 rounded-xl border border-line" />}
                         </section>
                     </>
                 )}
@@ -106,4 +113,11 @@ export function RegularPlannerLayout({ header, intro, dayTabs, empty, heading, m
             {dialogs}
         </>
     );
+}
+
+function DetailPane({ detail, className }: { detail: NonNullable<PlannerSlots["detail"]>; className: string }) {
+    return <section aria-label="일정 장소 상세" className={"flex min-w-0 flex-col overflow-hidden bg-paper " + className}>
+        {detail.heading}
+        <div key={detail.id} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{detail.body}</div>
+    </section>;
 }
