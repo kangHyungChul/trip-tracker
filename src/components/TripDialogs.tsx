@@ -21,7 +21,7 @@ const DayEditDialog = lazy(() => import('./DayEditDialog').then(module => ({ def
 const StopEditDialog = lazy(() => import('./StopEditDialog').then(module => ({ default: module.StopEditDialog })));
 const CandidateScheduleDialog = lazy(() => import('./CandidateScheduleDialog').then(module => ({ default: module.CandidateScheduleDialog })));
 export type TripDialog =
-    | { type: 'candidateDetail' | 'scheduleCandidate'; id: string }
+    | { type: 'scheduleCandidate'; id: string }
     | { type: 'editStop' | 'editDay' | 'editCandidate'; id: string | null }
     | { type: 'info' | 'storage' | 'correction' | 'sharing' | 'pickStop' | 'pickCandidate' | 'overview' };
 
@@ -41,10 +41,9 @@ interface Props extends Pick<ComponentProps<typeof TripStorageDialog>, 'getTrip'
 
 /** 여행 화면의 모든 모달. 보기 전용 사용자에게는 상세 보기만 엽니다. */
 export function TripDialogs({ dialog: requested, open, close: closeDialog, trip, day, catalog, catalogLoading, editable, owner, editor, getTrip, replace, saveStatus, onOverviewDay }: Props) {
-    const dialog = editable || requested?.type === 'candidateDetail' || requested?.type === 'overview' ? requested : null;
+    const dialog = editable || requested?.type === 'overview' ? requested : null;
     const openStopEdit = (id: string | null) => open({ type: 'editStop', id });
     const editStopId = dialog?.type === 'editStop' ? dialog.id : undefined;
-    const detailCandidateId = dialog?.type === 'candidateDetail' ? dialog.id : undefined;
     const editCandidateId = dialog?.type === 'editCandidate' ? dialog.id : undefined;
     const scheduleCandidateId = dialog?.type === 'scheduleCandidate' ? dialog.id : null;
     const editDayId = dialog?.type === 'editDay' ? dialog.id : undefined;
@@ -56,7 +55,6 @@ export function TripDialogs({ dialog: requested, open, close: closeDialog, trip,
     const editStop = day && editStopId ? day.stops.find(stop => stop.id === editStopId) ?? null : null;
     const dayOptions = day && editStop ? { current: day.id, days: trip.days } : undefined;
     const editCandidate = editCandidateId ? trip.candidates?.find(candidate => candidate.id === editCandidateId) ?? null : null;
-    const detailCandidate = trip.candidates?.find(candidate => candidate.id === detailCandidateId);
     const schedulingItem = trip.candidates?.find(item => item.id === scheduleCandidateId);
     const schedulingPlace = schedulingItem && catalog.get(schedulingItem.id);
     const schedulingCandidate = schedulingItem && schedulingPlace ? catalogCandidateView(schedulingItem, schedulingPlace) : schedulingItem;
@@ -103,10 +101,7 @@ export function TripDialogs({ dialog: requested, open, close: closeDialog, trip,
                 onSave={editor.saveCandidate}
                 onDelete={editor.deleteCandidate}
             />
-            {detailCandidate && <TripCatalogPlaceDialog key={detailCandidate.id + ':detail'} item={detailCandidate}
-                place={catalog.get(detailCandidate.id)} linked={linkedCandidate(detailCandidate)} loading={catalogLoading}
-                onClose={() => closeDialog('candidateDetail')} onEdit={editable ? () => open({ type: 'editCandidate', id: detailCandidate.id }) : undefined} />}
-            {editStop && (editStopPlace || linkedStop(editStop)) && <TripCatalogPlaceDialog key={editStop.id + ':edit'} edit item={{ ...editStop, note: tripStopNote(editStop, trip.candidates) }}
+            {editStop && (editStopPlace || linkedStop(editStop)) && <TripCatalogPlaceDialog key={editStop.id + ':edit'} item={{ ...editStop, note: tripStopNote(editStop, trip.candidates) }}
                 place={editStopPlace} dayOptions={dayOptions} hasPrevious={(day?.stops.findIndex(item => item.id === editStop.id) ?? -1) > 0}
                 onClose={() => closeDialog('editStop')} onSave={(settings, targetDayId) => editor.saveStop({
                     ...editStop, ...settings, mode: settings.mode ?? editStop.mode,
@@ -114,7 +109,7 @@ export function TripDialogs({ dialog: requested, open, close: closeDialog, trip,
                     catalogPlaceId: editStop.catalogPlaceId ?? editStopPlace?.id,
                 }, targetDayId)} />}
             {editCandidate && (editCandidatePlace || linkedCandidate(editCandidate)) && <TripCatalogPlaceDialog key={editCandidate.id + ':edit'}
-                edit item={editCandidate} place={editCandidatePlace} onClose={() => closeDialog('editCandidate')}
+                item={editCandidate} place={editCandidatePlace} onClose={() => closeDialog('editCandidate')}
                 onSave={({ note, catalogIcon, catalogIconColor }) => editor.saveCandidate({
                     ...editCandidate, note, catalogIcon, catalogIconColor, catalogPlaceId: editCandidatePlace?.id ?? editCandidate.catalogPlaceId,
                 })} onDelete={() => void editor.deleteCandidate(editCandidate.id)} />}

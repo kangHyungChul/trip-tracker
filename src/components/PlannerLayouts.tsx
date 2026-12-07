@@ -90,7 +90,7 @@ export function RegularPlannerLayout({ header, intro, dayTabs, empty, heading, m
                 {intro}
                 {dayTabs}
 
-                {empty ?? (
+                {empty ? (detail ? <DetailPane detail={detail} className="min-w-0 rounded-xl border border-line" /> : empty) : (
                     <>
                         {!detail && heading}
 

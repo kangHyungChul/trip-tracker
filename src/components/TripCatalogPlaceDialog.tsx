@@ -1,64 +1,31 @@
 import { StopDaySelect, type StopDayOptions } from './StopDaySelect';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent } from 'react';
 import type { Candidate, CatalogPlaceOverrides, Stop, TravelMode } from '../types';
 import { catalogPlaceMarker, type CatalogPlace } from '../lib/placeCatalog';
 import { modeLabels } from '../lib/planning';
 import { Modal, ModalFooter, ModalHead } from './Modal';
-import { CatalogPlaceDetail } from './CatalogPlaceDetail';
-import { PlaceCategoryIcon } from './PlaceCategoryIcon';
-import { placeCategoryLabel } from '../lib/placeCategories';
 import { PlaceIconPicker } from './PlaceIconPicker';
-import { LoadingSkeleton } from './LoadingSkeleton';
 import type { StopIcon } from '../lib/stopIcons';
 import { stopIconName } from './StopIcon';
-import { ExternalLink, SourceLink } from './common';
-import { gmaps } from '../lib/links';
 
 type TripPlaceSettings = Pick<CatalogPlaceOverrides, 'catalogIcon' | 'catalogIconColor'> & { note: string; mode?: TravelMode };
 
-export function TripCatalogPlaceDialog({ item, place, loading, linked, edit, hasPrevious, dayOptions, scheduleDetails, onClose, onEdit, onSave, onDelete }: {
+/** 등록 장소에서 가져온 일정·후보의 여행 전용 설정 편집 (메모·날짜·이동수단·지도 아이콘). 보기는 장소 상세 패널에서 합니다. */
+export function TripCatalogPlaceDialog({ item, place, hasPrevious, dayOptions, onClose, onSave, onDelete }: {
     item: Candidate | Stop;
     place?: CatalogPlace;
-    loading?: boolean;
-    linked?: boolean;
-    edit?: boolean;
     hasPrevious?: boolean;
     dayOptions?: StopDayOptions;
-    scheduleDetails?: ReactNode;
     onClose: () => void;
-    onEdit?: () => void;
-    onSave?: (settings: TripPlaceSettings, targetDayId?: string) => void;
+    onSave: (settings: TripPlaceSettings, targetDayId?: string) => void;
     onDelete?: () => void;
 }) {
     const title = place?.name ?? ('title' in item ? item.title : item.name);
     const marker = place ? catalogPlaceMarker(place) : undefined;
     return <Modal open onClose={onClose} labelledBy="trip-catalog-place-heading">
-        <ModalHead id="trip-catalog-place-heading" title={edit ? '여행에서 편집' : title}
-            icon={edit ? undefined : <PlaceCategoryIcon {...(marker ?? { category: 'title' in item ? stopIconName(item) : item.catalogIcon ?? item.category, color: item.iconColor })} />}
-            subtitle={edit ? title : place ? [placeCategoryLabel(place.category), place.local_name].filter(Boolean).join(' · ') : undefined} onClose={onClose} />
-        {edit && onSave ? <TripPlaceSettingsForm item={item} marker={marker} hasPrevious={hasPrevious} dayOptions={dayOptions}
-            onSave={onSave} onClose={onClose} onDelete={onDelete} /> :
-            <>
-                <div className="grid gap-4 p-5">
-                    {place ? <CatalogPlaceDetail place={place} />
-                        : loading ? <LoadingSkeleton label="공개 장소 정보 불러오는 중" />
-                        : linked ? <p className="text-sm text-muted">공개 장소 정보를 가져오지 못했습니다. 여행에 저장된 이름과 메모를 표시합니다.</p>
-                        : !('title' in item) && <div className="grid gap-2 text-sm text-muted">
-                            {item.kind && <p>{item.kind}</p>}{item.hours && <p>{item.hours}</p>}
-                            {item.menu && <p>{item.menu}</p>}{item.budget && <p>{item.budget}</p>}{item.parking && <p>{item.parking}</p>}
-                            <div className="mt-1 flex flex-wrap gap-2">
-                                <ExternalLink href={gmaps(item.query, true, 'walking')} className="navlink">도보 길찾기</ExternalLink>
-                                {item.localQuery && <ExternalLink href={gmaps(item.localQuery)} className="navlink">현지어로 검색</ExternalLink>}
-                                <SourceLink url={item.source} label="정보 원문" className="navlink" />
-                            </div>
-                        </div>}
-                    {scheduleDetails}
-                    {item.note && <section className="rounded-lg bg-bg p-3 text-sm">
-                        <h3 className="mb-1 font-semibold">여행 메모</h3><p className="whitespace-pre-wrap wrap-anywhere">{item.note}</p>
-                    </section>}
-                </div>
-                {onEdit && !loading && <ModalFooter><button type="button" className="btn btn-outline min-h-10" onClick={onEdit}>편집</button></ModalFooter>}
-            </>}
+        <ModalHead id="trip-catalog-place-heading" title="여행에서 편집" subtitle={title} onClose={onClose} />
+        <TripPlaceSettingsForm item={item} marker={marker} hasPrevious={hasPrevious} dayOptions={dayOptions}
+            onSave={onSave} onClose={onClose} onDelete={onDelete} />
     </Modal>;
 }
 

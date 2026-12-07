@@ -7,10 +7,12 @@ import { TripToolsMenu } from '../components/TripToolsMenu';
 import { DesktopPlannerLayout, PhonePlannerLayout, RegularPlannerLayout } from '../components/PlannerLayouts';
 import { DayTabs } from '../components/DayTabs';
 import { PlannerHeading } from '../components/PlannerHeading';
-import { currentCandidateId } from '../lib/itinerary';
+import { currentCandidateId, isScheduledFrom } from '../lib/itinerary';
+import { candidateMatches } from '../lib/tripSearch';
+import { categoryMatches } from '../lib/placeCategories';
 import { CandidateList } from '../components/CandidateList';
 import { ScheduleList } from '../components/ScheduleList';
-import { StopDetailHeading, StopDetailPanel } from '../components/StopDetailPanel';
+import { CandidateDetailHeading, CandidateDetailPanel, StopDetailHeading, StopDetailPanel } from '../components/StopDetailPanel';
 import type { SheetSnap } from '../components/BottomSheet';
 import { DayInfoPanel } from '../components/DayInfoPanel';
 import { TripListSection } from '../components/TripListSection';
@@ -68,7 +70,8 @@ export function TripPage({ initialTrip }: TripPageProps) {
 
     // ── 모달 상태 ──
     const [dialog, setDialog] = useState<TripDialog | null>(null);
-    const [detailId, setDetailId] = useState<string>();
+    /** 상세를 연 장소 (일정 또는 후보). 일정·후보 모두 같은 자리(PC 패널·휴대폰 시트)에 엽니다. */
+    const [detailRef, setDetailRef] = useState<{ kind: 'stop' | 'candidate'; id: string }>();
     const detailBackRef = useRef<HTMLButtonElement>(null);
     /** PC 장소 상세 패널 (지도 왼쪽). 지도가 이 너비만큼 피해서 위치를 보여 줍니다. */
     const detailDockRef = useRef<HTMLElement>(null);
@@ -103,8 +106,11 @@ export function TripPage({ initialTrip }: TripPageProps) {
     // 지도 아래쪽이 바텀시트에 가려지는 높이. 지도에서 위치를 옮길 때 이만큼을 피해 보이는 영역 가운데에 맞춥니다.
     // (시트 단계를 바꾸는 것과 같은 렌더링에서 새 높이가 지도에 전달되도록 여기서 계산)
     const bottomInset = phoneLayout ? sheet.heights[sheet.snap] : 0;
-    const detailStop = view === 'route' ? visibleStops?.find(stop => stop.id === detailId) : undefined;
-    const activeDetailId = detailStop?.id;
+    const detailStop = detailRef?.kind === 'stop' ? visibleStops?.find(stop => stop.id === detailRef.id) : undefined;
+    const detailCandidate = detailRef?.kind === 'candidate' ? candidates.find(candidate => candidate.id === detailRef.id) : undefined;
+    /** 후보 목록에 보이는 순서 (이전·다음 이동용, 목록과 같은 검색·카테고리 조건) */
+    const listedCandidates = candidates.filter(candidate => categoryMatches(candidate.category, categories.candidates) && candidateMatches(candidate, search));
+    const activeDetailId = (detailStop ?? detailCandidate)?.id;
     const detailIndex = detailStop && visibleStops ? visibleStops.indexOf(detailStop) : -1;
     const listScroller = phoneLayout ? sheet.scrollerRef : desktopLayout ? desktopScrollerRef : null;
 
@@ -128,7 +134,7 @@ export function TripPage({ initialTrip }: TripPageProps) {
     }, [activeDetailId, day?.id, desktopLayout, listScroller, phoneLayout]);
 
     const closeDetail = () => {
-        setDetailId(undefined);
+        setDetailRef(undefined);
         if (phoneLayout && listPosition.current) sheet.setSnap(listPosition.current.snap);
     };
 
@@ -229,7 +235,8 @@ export function TripPage({ initialTrip }: TripPageProps) {
     };
 
     // ── 장소 동작 (데이터 변경은 editor, 여기서는 화면 상태만) ──
-    const openDetail = (id: string, fromMap = false) => {
+    /** 일정·후보 상세 열기 (같은 동작): 목록 위치 기억 → 선택 → 지도 이동 */
+    const showDetail = (kind: 'stop' | 'candidate', id: string, fromMap: boolean) => {
         if (!activeDetailId && day) {
             listPosition.current = {
                 dayId: day.id, top: listScroller?.current?.scrollTop ?? window.scrollY, snap: sheet.snap,
@@ -237,14 +244,12 @@ export function TripPage({ initialTrip }: TripPageProps) {
             };
         }
         setSelectedId(id);
-        setDetailId(id);
+        setDetailRef({ kind, id });
         if (phoneLayout) sheet.setSnap('half');
         setFocusRequest({ id, nonce: Date.now(), showInfo: fromMap, scrollPage: false });
     };
-    const openCandidateDetail = (id: string) => {
-        setSelectedId(id);
-        setDialog({ type: 'candidateDetail', id });
-    };
+    const openDetail = (id: string, fromMap = false) => showDetail('stop', id, fromMap);
+    const openCandidateDetail = (id: string, fromMap = false) => showDetail('candidate', id, fromMap);
     const openStopEdit = (id: string | null) => setDialog({ type: 'editStop', id });
 
     /** 순서 편집 모드에서 드래그로 바뀐 순서 저장 */
@@ -316,7 +321,7 @@ export function TripPage({ initialTrip }: TripPageProps) {
     const dayTabs = <DayTabs days={trip.days} selectedId={day?.id} activeRef={activeChipRef} onSelect={selectDay} onAdd={editable ? () => setDialog({ type: 'editDay', id: null }) : undefined} />;
 
     const candidateList = <CandidateList trip={{ ...trip, candidates }} stops={visibleStops} search={search} category={categories.candidates} selectedId={selectedId}
-        onFocus={focusItem} onDetail={openCandidateDetail}
+        onFocus={focusItem} onDetail={id => openCandidateDetail(id)}
         onSchedule={editable ? id => setDialog({ type: 'scheduleCandidate', id }) : undefined} />;
 
     /** 날짜가 하나도 없을 때도 여행 공통 후보는 관리할 수 있습니다. */
@@ -351,9 +356,9 @@ export function TripPage({ initialTrip }: TripPageProps) {
             focusRequest={focusRequest}
             onSelect={onMapSelect}
             onStopDetail={openDetail}
-            stopDetailOpen={Boolean(detailStop)}
+            stopDetailOpen={Boolean(activeDetailId)}
             detailDockRef={detailDockRef}
-            onCandidateDetail={openCandidateDetail}
+            onCandidateDetail={id => openCandidateDetail(id, true)}
             variant={phoneLayout ? 'fill' : desktopLayout ? 'panel' : 'card'}
             bottomInset={bottomInset}
             routePanelOpen={sheet.routePanelOpen}
@@ -394,6 +399,7 @@ export function TripPage({ initialTrip }: TripPageProps) {
     const dialogs = <TripDialogs onOverviewDay={selectDay} dialog={dialog} open={setDialog} close={closeDialog} trip={trip} day={day}
         catalog={catalog} catalogLoading={catalogLoading} editable={editable} owner={owner} editor={editor}
         getTrip={getTrip} replace={replace} saveStatus={saveStatus} />;
+    const candidateIndex = detailCandidate ? listedCandidates.indexOf(detailCandidate) : -1;
     const detail = detailStop && day ? {
         id: detailStop.id,
         heading: <StopDetailHeading stop={detailStop} number={detailIndex + 1} total={visibleStops?.length ?? 0} date={day.date}
@@ -405,6 +411,16 @@ export function TripPage({ initialTrip }: TripPageProps) {
             linked={Boolean(detailStop.catalogPlaceId || detailStop.sourceCandidateId?.startsWith('catalog-'))}
             date={day.date} timeZone={trip.timeZone} checkedAt={trip.checkedAt}
             onEdit={editable ? () => openStopEdit(detailStop.id) : undefined} />,
+    } : detailCandidate ? {
+        id: detailCandidate.id,
+        heading: <CandidateDetailHeading candidate={detailCandidate} scheduled={trip.days.some(item => isScheduledFrom(item.stops, detailCandidate.id))}
+            number={candidateIndex + 1} total={listedCandidates.length} onBack={closeDetail} backRef={detailBackRef}
+            onPrev={candidateIndex > 0 ? () => openCandidateDetail(listedCandidates[candidateIndex - 1].id) : undefined}
+            onNext={candidateIndex >= 0 && candidateIndex < listedCandidates.length - 1 ? () => openCandidateDetail(listedCandidates[candidateIndex + 1].id) : undefined} />,
+        body: <CandidateDetailPanel key={detailCandidate.id} candidate={detailCandidate} place={catalog.get(detailCandidate.id)} loading={catalogLoading}
+            linked={Boolean(detailCandidate.catalogPlaceId || detailCandidate.id.startsWith('catalog-'))}
+            onSchedule={editable ? () => setDialog({ type: 'scheduleCandidate', id: detailCandidate.id }) : undefined}
+            onEdit={editable ? () => setDialog({ type: 'editCandidate', id: detailCandidate.id }) : undefined} />,
     } : undefined;
 
     // ── PC: 왼쪽 일정 목록 / 오른쪽 지도. 전체 탭 없이 날짜별로 선택합니다. ──
