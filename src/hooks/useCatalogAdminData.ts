@@ -87,8 +87,11 @@ export function useCatalogAdminData({ onLoadError }: { onLoadError: (message: st
     }
 
     async function correctCoordinates(place: PlaceDraft, point: LatLng) {
-        const working = await updateCatalogDraftCoordinates(place, point);
-        setDrafts(items => items.map(item => item.id === working.id ? working : item));
+        const { draft, published: live } = await updateCatalogDraftCoordinates(place, point);
+        setDrafts(items => items.map(item => item.id === draft.id ? draft : item));
+        setPublished(items => live
+            ? [...items.filter(item => item.id !== draft.id), live]
+            : items.filter(item => item.id !== draft.id));
     }
 
     return { drafts, loading, publications, counts, save, unpublish, remove, importFromTrip, correctCoordinates };

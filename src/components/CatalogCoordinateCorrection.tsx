@@ -90,7 +90,7 @@ export function CatalogCoordinateCorrection({ drafts, onClose, onApply }: {
         setSaved(previous => new Set([...previous, ...success]));
         setSaveErrors(failures);
         const failed = Object.keys(failures).length;
-        setStatus('초안 ' + success.size + '곳 저장 완료' + (failed ? ' · ' + failed + '곳 저장 실패' : ''));
+        setStatus(success.size + '곳 저장 완료' + (failed ? ' · ' + failed + '곳 저장 실패' : ''));
         setSaving(false);
     }
 
@@ -98,7 +98,7 @@ export function CatalogCoordinateCorrection({ drafts, onClose, onApply }: {
     return <Modal open onClose={close} onCancel={close} labelledBy="coordinate-heading">
         <ModalHead id="coordinate-heading" title="장소 좌표 일괄 보정" onClose={close} />
         <div className="space-y-3 p-5">
-            <p className="text-sm text-muted">현재 목록 필터에 해당하는 {targets.length}곳을 대상으로 합니다. 검색 결과를 확인한 뒤 저장할 장소를 선택하세요. 좌표는 초안으로 저장되며 공개 후 사용자 화면에 반영됩니다.</p>
+            <p className="text-sm text-muted">현재 목록 필터에 해당하는 {targets.length}곳을 대상으로 합니다. 검색 결과를 확인한 뒤 저장할 장소를 선택하세요. 공개 중인 장소의 좌표는 저장 즉시 사용자 지도에 반영됩니다.</p>
             <div className="flex flex-wrap items-center gap-3">
                 <button type="button" className="btn btn-outline" disabled={busy || !visible.length} onClick={() => void search(visible)}>{searching ? '좌표 조회 중…' : '전체 좌표 조회'}</button>
                 {!!available.length && <button type="button" className="btn btn-outline" disabled={busy} onClick={() => {
@@ -137,7 +137,7 @@ export function CatalogCoordinateCorrection({ drafts, onClose, onApply }: {
         </div>
         <ModalFooter>
             <button type="button" className="btn btn-outline" disabled={saving} onClick={close}>닫기</button>
-            <button type="button" className="btn btn-primary" disabled={busy || !changes.length} onClick={() => void save()}>{saving ? '저장 중…' : changes.length + '곳 초안 저장'}</button>
+            <button type="button" className="btn btn-primary" disabled={busy || !changes.length} onClick={() => void save()}>{saving ? '저장 중…' : changes.length + '곳 좌표 저장'}</button>
         </ModalFooter>
     </Modal>;
 }

@@ -21,14 +21,19 @@ export async function saveCatalogDraft(place: PlaceDraft) {
 
 export async function updateCatalogDraftCoordinates(place: PlaceDraft, point: LatLng) {
     const client = await getMemberClient();
-    let update = client.from('catalog_place_drafts').update({ lat: point.lat, lng: point.lng })
-        .eq('id', place.id).eq('name', place.name).eq('local_name', place.local_name).eq('address', place.address);
-    update = place.lat === null ? update.is('lat', null) : update.eq('lat', place.lat);
-    update = place.lng === null ? update.is('lng', null) : update.eq('lng', place.lng);
-    const { data, error } = await update.select().maybeSingle<PlaceDraft>();
+    const { data, error } = await client.rpc('correct_catalog_place_coordinates', {
+        place_id: place.id,
+        original_name: place.name,
+        original_local_name: place.local_name,
+        original_address: place.address,
+        original_lat: place.lat,
+        original_lng: place.lng,
+        corrected_lat: point.lat,
+        corrected_lng: point.lng,
+    });
     if (error) throw error;
     if (!data) throw new Error('장소가 변경됐거나 저장할 수 없습니다. 화면을 새로고침하고 다시 조회해 주세요.');
-    return data;
+    return data as { draft: PlaceDraft; published: CatalogPlace | null };
 }
 
 export async function publishCatalogDraft(id: string) {

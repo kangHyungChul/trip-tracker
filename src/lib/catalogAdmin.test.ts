@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const rpc = vi.fn();
-const from = vi.fn();
-vi.mock('./memberAuth', () => ({ getMemberClient: async () => ({ rpc, from }) }));
+vi.mock('./memberAuth', () => ({ getMemberClient: async () => ({ rpc }) }));
 const { deleteCatalogPlace, updateCatalogDraftCoordinates } = await import('./catalogAdmin');
 import type { PlaceDraft } from './placeCatalog';
 
@@ -32,16 +31,13 @@ it('좌표만 수정하고 조회 이후 장소가 바뀐 경우 저장을 거�
     const draft = { id: 'place-1', name: '카페', local_name: '喫茶店', address: '', lat: null, lng: 140.7 } as PlaceDraft;
     const point = { lat: 41.8, lng: 140.8 };
     const updated = { ...draft, ...point };
-    const query = {
-        update: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), is: vi.fn().mockReturnThis(),
-        select: vi.fn().mockReturnThis(), maybeSingle: vi.fn().mockResolvedValueOnce({ data: updated, error: null })
-            .mockResolvedValueOnce({ data: null, error: null }),
-    };
-    from.mockReturnValue(query);
-    await expect(updateCatalogDraftCoordinates(draft, point)).resolves.toEqual(updated);
-    expect(from).toHaveBeenCalledWith('catalog_place_drafts');
-    expect(query.update).toHaveBeenCalledWith(point);
-    expect(query.eq.mock.calls).toEqual([['id', draft.id], ['name', draft.name], ['local_name', draft.local_name], ['address', draft.address], ['lng', draft.lng]]);
-    expect(query.is).toHaveBeenCalledWith('lat', null);
+    const data = { draft: updated, published: { ...updated, name: '공개 이름' } };
+    rpc.mockReset().mockResolvedValueOnce({ data, error: null }).mockResolvedValueOnce({ data: null, error: null });
+    await expect(updateCatalogDraftCoordinates(draft, point)).resolves.toEqual(data);
+    expect(rpc).toHaveBeenCalledWith('correct_catalog_place_coordinates', {
+        place_id: draft.id, original_name: draft.name, original_local_name: draft.local_name,
+        original_address: draft.address, original_lat: draft.lat, original_lng: draft.lng,
+        corrected_lat: point.lat, corrected_lng: point.lng,
+    });
     await expect(updateCatalogDraftCoordinates(draft, point)).rejects.toThrow('장소가 변경');
 });
