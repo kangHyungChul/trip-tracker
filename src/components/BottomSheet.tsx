@@ -1,8 +1,7 @@
 // 휴대폰 화면용 바텀시트: 지도 위에 겹쳐 아래에서 올라오는 목록 패널 (네이버지도 방식).
 //  - 높이 3단계: peek(손잡이·제목만) / half(절반) / full(거의 전체)
 //  - 손잡이·제목 영역을 쓸어올리거나 내리면 높이가 바뀌고, 손을 떼면 가장 가까운 단계(빠르게 튕기면 그 방향 다음 단계)에 멈춥니다.
-//  - 목록 부분: full 이 아닐 때는 쓸어올리면 시트가 커지고, full 일 때는 목록이 스크롤됩니다.
-//    full 에서 목록이 맨 위일 때 아래로 쓸면 시트가 내려갑니다.
+//  - 목록 부분: 절반·전체 높이 모두 브라우저 기본 스크롤을 사용합니다.
 //  - 손잡이를 탭하면 peek → half → full → peek 순으로 바뀝니다.
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
@@ -93,10 +92,10 @@ export function BottomSheet({ snap, onSnapChange, onHeightsChange, label = '일�
     // ── 터치로 끌기 ──
     // touchmove 에서 preventDefault(목록 스크롤 막기)를 하려면 passive:false 가 필요해 React 이벤트 대신 직접 등록합니다.
     useEffect(() => {
-        const sheet = sheetRef.current;
-        if (!sheet) return;
+        const head = headerRef.current;
+        if (!head) return;
         /** 이번 터치 시작 정보. null 이면 이번 터치는 무시 */
-        let start: { x: number; y: number; height: number; fromHeader: boolean; atTop: boolean } | null = null;
+        let start: { x: number; y: number; height: number } | null = null;
         /** undecided: 아직 판단 전 / drag: 시트 끌기 / scroll: 목록 스크롤(브라우저 기본 동작) */
         let mode: 'undecided' | 'drag' | 'scroll' = 'undecided';
         let lastY = 0;
@@ -116,8 +115,6 @@ export function BottomSheet({ snap, onSnapChange, onHeightsChange, label = '일�
                 x: touch.clientX,
                 y: touch.clientY,
                 height: heights[current],
-                fromHeader: !!headerRef.current?.contains(target),
-                atTop: (scrollerRef.current?.scrollTop ?? 0) <= 0,
             };
             mode = 'undecided';
             lastY = touch.clientY;
@@ -132,10 +129,7 @@ export function BottomSheet({ snap, onSnapChange, onHeightsChange, label = '일�
             const dy = touch.clientY - start.y; // 양수 = 아래로
             if (mode === 'undecided') {
                 if (Math.abs(dx) < DRAG_SLOP && Math.abs(dy) < DRAG_SLOP) return;
-                const vertical = Math.abs(dy) > Math.abs(dx);
-                // 시트를 끄는 경우: 세로 이동이면서 ① 손잡이·제목에서 시작 ② 아직 full 이 아님 ③ full 인데 목록 맨 위에서 아래로
-                const drag = vertical && (start.fromHeader || live.current.snap !== 'full' || (start.atTop && dy > 0));
-                mode = drag ? 'drag' : 'scroll';
+                mode = Math.abs(dy) > Math.abs(dx) ? 'drag' : 'scroll';
             }
             if (mode !== 'drag') return;
             event.preventDefault(); // 목록 스크롤·당겨서 새로고침 막기
@@ -160,17 +154,17 @@ export function BottomSheet({ snap, onSnapChange, onHeightsChange, label = '일�
             mode = 'undecided';
         };
 
-        sheet.addEventListener('touchstart', onStart, { passive: true });
-        sheet.addEventListener('touchmove', onMove, { passive: false });
-        sheet.addEventListener('touchend', onEnd);
-        sheet.addEventListener('touchcancel', onEnd);
+        head.addEventListener('touchstart', onStart, { passive: true });
+        head.addEventListener('touchmove', onMove, { passive: false });
+        head.addEventListener('touchend', onEnd);
+        head.addEventListener('touchcancel', onEnd);
         return () => {
-            sheet.removeEventListener('touchstart', onStart);
-            sheet.removeEventListener('touchmove', onMove);
-            sheet.removeEventListener('touchend', onEnd);
-            sheet.removeEventListener('touchcancel', onEnd);
+            head.removeEventListener('touchstart', onStart);
+            head.removeEventListener('touchmove', onMove);
+            head.removeEventListener('touchend', onEnd);
+            head.removeEventListener('touchcancel', onEnd);
         };
-    }, [scrollerRef]);
+    }, []);
 
     return (
         <div
