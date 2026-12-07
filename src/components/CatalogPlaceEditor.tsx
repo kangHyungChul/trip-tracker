@@ -12,17 +12,13 @@ import { errorMessage } from '../lib/errors';
 import type { CatalogPublication } from '../lib/catalogPublication';
 import type { LatLng } from '../lib/coordinates';
 import type { CatalogPlace, PlaceDraft } from '../lib/placeCatalog';
-import { MAX_CATALOG_IMAGES, uploadCatalogImage, validateCatalogImages, type CatalogImage } from '../lib/catalogImages';
-import { CatalogImageGallery } from './CatalogImageGallery';
+import { uploadCatalogImage, validateCatalogImages, type CatalogImage } from '../lib/catalogImages';
+import { CatalogImageManager } from './CatalogImageGallery';
 
 const blank = { name: '', local_name: '', aliases: '', category: 'sightseeing', lat: null, lng: null,
     address: '', description: '', hours: '', website: '', review_note: '' } satisfies Omit<PlaceDraft, 'id'>;
 
-const publicationHelp = {
-    draft: '초안이 저장되어 있습니다. 공개하면 사용자 화면에 표시됩니다.',
-    published: '저장된 내용이 사용자 화면에 반영되어 있습니다.',
-    pending: '사용자 화면에는 이전 내용이 표시됩니다. 저장한 변경사항을 공개할 수 있습니다.',
-};
+const TAB = '-mb-px min-h-10 border-b-2 border-transparent px-3 text-sm font-semibold text-muted hover:text-ink aria-selected:border-primary aria-selected:text-primary-ink';
 
 const field = 'place-field min-w-0 text-sm text-ink';
 
@@ -84,20 +80,23 @@ export function CatalogPlaceEditor({ editorId, draft, status, bias, busy: saving
         requestAnimationFrame(() => form.current?.querySelector<HTMLInputElement>('input[name="name"]')?.focus());
     }
 
-    // 미리보기·초안 저장·공개는 입력 검사를 거쳐야 하므로 제출 버튼으로 두고, 어떤 버튼인지에 따라 나눕니다.
+    /** 미리보기 탭: 입력 검사를 통과해야 공개 화면 모양으로 보여 줍니다. */
+    function showPreview() {
+        const element = form.current;
+        if (!element || preview || !element.reportValidity()) return;
+        try {
+            setPreview(readCatalogPlaceForm(new FormData(element), draft?.id ?? 'preview'));
+            onNotice('');
+        } catch (problem) {
+            onNotice(errorMessage(problem, '미리보기를 열지 못했습니다.'));
+        }
+    }
+
+    // 초안 저장·공개는 입력 검사를 거쳐야 하므로 제출 버튼으로 두고, 어떤 버튼인지에 따라 나눕니다.
     async function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         const mode = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value');
         const data = new FormData(event.currentTarget);
-        if (mode === 'preview') {
-            try {
-                setPreview(readCatalogPlaceForm(data, draft?.id ?? 'preview'));
-                onNotice('');
-            } catch (problem) {
-                onNotice(errorMessage(problem, '미리보기를 열지 못했습니다.'));
-            }
-            return;
-        }
         if (busy) return;
         if (!staged.current || (draft && staged.current.id !== draft.id)) {
             staged.current = { id: draft?.id ?? crypto.randomUUID(), uploads: new WeakMap() };
@@ -148,42 +147,28 @@ export function CatalogPlaceEditor({ editorId, draft, status, bias, busy: saving
         <Modal open={editorId !== null} onClose={close} onCancel={close} labelledBy="catalog-editor-title">
             <form ref={form} key={`${editorId}:${revision}`} onChange={() => setDirty(true)} onSubmit={submit}>
                 <ModalHead id="catalog-editor-title" title={draft?.name ?? '새 장소'} subtitle={status ? <PublicationStatus state={status} /> : '아직 저장되지 않은 장소'} onClose={close} />
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-bg px-4 py-3 text-sm sm:px-5">
-                    <p className="text-muted">{dirty ? '편집 중인 변경사항이 있습니다.' : status ? publicationHelp[status] : '초안으로 보관하거나 사용자 화면에 공개할 수 있습니다.'}</p>
-                    <button type="button" className="btn btn-text" onClick={reset} disabled={busy || !dirty}>변경사항 초기화</button>
+                <div role="tablist" aria-label="편집 화면" className="flex gap-1 border-b border-line px-3 sm:px-4">
+                    <button type="button" role="tab" aria-selected={!preview} className={TAB} onClick={() => setPreview(undefined)}>편집</button>
+                    <button type="button" role="tab" aria-selected={Boolean(preview)} className={TAB} onClick={showPreview}>미리보기</button>
                 </div>
+                {/* 고친 내용이 있을 때만 안내와 되돌리기를 보여 줍니다. */}
+                {dirty && !preview && <div role="status" className="flex items-center justify-between gap-2 border-b border-line bg-primary-soft px-4 py-2 text-sm text-primary-ink sm:px-5">
+                    <p>저장하지 않은 변경사항이 있습니다.</p>
+                    <button type="button" className="btn btn-text shrink-0" onClick={reset} disabled={busy}>되돌리기</button>
+                </div>}
                 <div hidden={Boolean(preview)}>
                     <fieldset disabled={busy} className="grid gap-6 p-4 sm:p-5">
                         <CatalogPlaceFields place={place} bias={bias} onChange={() => setDirty(true)} />
-                        <section aria-label="장소 이미지 관리" className="grid gap-3">
-                            <h3 className="font-semibold">장소 이미지 <span className="text-sm text-muted">{images.length} / {MAX_CATALOG_IMAGES}</span></h3>
-                            <CatalogImageGallery images={images} name={place.name || '새 장소'} />
-                            <label className="place-field-label">이미지 추가
-                                <input type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={images.length >= MAX_CATALOG_IMAGES}
-                                    onChange={event => {
-                                        const files = Array.from(event.currentTarget.files ?? []);
-                                        event.currentTarget.value = '';
-                                        if (files.length) addImages(files);
-                                    }} />
-                            </label>
-                            <p className="text-xs text-muted">JPEG, PNG, WebP · 한 장당 최대 5MB</p>
-                            {images.length > 0 && <ol className="grid gap-1">
-                                {images.map((image, index) => <li key={'path' in image ? image.path : image.preview} className="flex items-center gap-2 border-b border-line py-1">
-                                    <span className="min-w-0 flex-1 truncate text-sm" title={'file' in image ? image.file.name : undefined}>
-                                        사진 {index + 1}{index === 0 && ' · 대표'}{'file' in image && ' · ' + image.file.name}
-                                    </span>
-                                    {index > 0 && <button type="button" className="btn btn-text" onClick={() => {
-                                        setImages(current => [image, ...current.filter(item => item !== image)]);
-                                        setDirty(true);
-                                    }}>대표로 지정</button>}
-                                    <button type="button" className="btn btn-text text-danger" aria-label={`사진 ${index + 1} 삭제`} onClick={() => {
-                                        if ('preview' in image) { URL.revokeObjectURL(image.preview); objectUrls.current.delete(image.preview); }
-                                        setImages(current => current.filter(item => item !== image));
-                                        setDirty(true);
-                                    }}>삭제</button>
-                                </li>)}
-                            </ol>}
-                        </section>
+                        <CatalogImageManager images={images} name={place.name || '새 장소'} disabled={busy} onAdd={addImages}
+                            onCover={image => {
+                                setImages(current => [image, ...current.filter(item => item !== image)]);
+                                setDirty(true);
+                            }}
+                            onRemove={image => {
+                                if ('preview' in image) { URL.revokeObjectURL(image.preview); objectUrls.current.delete(image.preview); }
+                                setImages(current => current.filter(item => item !== image));
+                                setDirty(true);
+                            }} />
                         <Disclosure title="추가 정보">
                             <div className="mt-4 grid gap-3">
                                 <div className="grid gap-3 sm:grid-cols-2">
@@ -200,23 +185,27 @@ export function CatalogPlaceEditor({ editorId, draft, status, bias, busy: saving
                                 ))}
                             </div>
                         </Disclosure>
+                        {draft && <section aria-labelledby="catalog-manage-title" className="grid gap-2 border-t border-line pt-4">
+                            <h3 id="catalog-manage-title" className="text-sm font-semibold">장소 관리</h3>
+                            <p className="text-xs text-muted">공개 중단은 사용자 화면에서만 숨기고 초안은 남깁니다. 삭제하면 되돌릴 수 없습니다.</p>
+                            <div className="flex flex-wrap gap-2">
+                                {published && <button type="button" className="btn btn-outline" onClick={onArchive}>공개 중단</button>}
+                                <button type="button" className="btn btn-outline border-danger/30 text-danger hover:bg-danger-soft" onClick={onDelete}>장소 삭제</button>
+                            </div>
+                        </section>}
                     </fieldset>
                 </div>
                 {preview && <section aria-label="공개 미리보기" className="grid gap-4 p-5">
                     <h3 className="font-semibold">{preview.name} · 공개 미리보기</h3>
                     <CatalogPlaceDetail place={preview} images={images} />
                 </section>}
-                <footer className="sticky bottom-0 z-10 flex flex-wrap justify-end gap-2 rounded-b-xl border-t border-line bg-paper p-3 sm:p-4 [&>button]:min-h-10">
+                <footer className="sticky bottom-0 z-10 flex flex-wrap justify-end gap-2 rounded-b-xl border-t border-line bg-paper p-3 sm:p-4">
                     {feedback && <div className="w-full">{feedback}</div>}
-                    {preview ? <button type="button" className="btn btn-outline" onClick={() => setPreview(undefined)}>편집으로 돌아가기</button> : <>
+                    {/* 휴대폰: 두 버튼을 반씩 / 넓은 화면: 오른쪽 정렬 */}
+                    <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto [&>button]:min-h-10">
                         <button className="btn btn-outline" value="draft" disabled={busy}>초안 저장</button>
-                        <button className="btn btn-outline" value="preview" disabled={busy}>미리보기</button>
                         <button className="btn btn-primary" value="publish" disabled={busy}>{uploading ? '저장 중…' : published ? '변경사항 공개' : '공개하기'}</button>
-                        {draft && <div className="mr-auto flex flex-wrap gap-1 sm:order-first">
-                            <button type="button" className="btn btn-ghost text-danger hover:bg-danger-soft" disabled={busy} onClick={onDelete}>삭제</button>
-                            {published && <button type="button" className="btn btn-ghost text-muted" disabled={busy} onClick={onArchive}>공개 중단</button>}
-                        </div>}
-                    </>}
+                    </div>
                 </footer>
             </form>
         </Modal>

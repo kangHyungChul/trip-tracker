@@ -49,6 +49,7 @@ interface TripMapProps {
     onSelect: (id: string) => void;
     onStopDetail: (id: string) => void;
     stopDetailOpen?: boolean;
+    /** PC: 지도 왼쪽을 덮는 장소 상세 패널. 위치를 옮길 때 이 너비만큼 피해 보이는 영역에 맞춥니다. */
     detailDockRef?: RefObject<HTMLElement | null>;
     onCandidateDetail?: (id: string) => void;
     /**
@@ -198,8 +199,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
         if (!focusRequest || !map) return;
         const item = items.find(entry => entry.id === focusRequest.id);
         if (!item) return; // 좌표가 없거나 필터로 숨겨진 항목
-        const dock = detailDockRef?.current;
-        focusMapPoint(map, item.position, { inset: insetRef.current, rightInset: dock ? dock.offsetWidth + 12 : 0 });
+        focusMapPoint(map, item.position, { inset: insetRef.current, leftInset: detailDockRef?.current?.offsetWidth ?? 0 });
         // 좁은 화면에서는 지도가 목록 위에 있어 화면 밖일 수 있으므로 지도까지 스크롤합니다.
         // (넓은 화면은 지도가 sticky 로 고정돼 항상 보이고, fill 모드는 페이지가 스크롤되지 않으므로 제외)
         // 판단 기준: 지도 아래쪽 1/3 이 화면 위로 가려졌거나, 지도 위쪽이 화면 아래로 벗어난 경우

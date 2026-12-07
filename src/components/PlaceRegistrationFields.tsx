@@ -24,6 +24,8 @@ export function PlaceRegistrationFields({ initial, bias, showAddress, regionFiel
     const [lat, setLat] = useState(initial?.lat?.toString() ?? '');
     const [lng, setLng] = useState(initial?.lng?.toString() ?? '');
     const [mapStatus, setMapStatus] = useState<{ loading: boolean; message: string }>();
+    /** 주소를 받아오지 못했을 때의 안내 (주소는 직접 입력받지 않고 찾은 장소에서 가져옵니다) */
+    const [addressNote, setAddressNote] = useState<string>();
     const mapRequest = useRef(0);
     useEffect(() => () => { mapRequest.current += 1; }, []);
     const field = 'place-field min-w-0 text-sm';
@@ -36,6 +38,17 @@ export function PlaceRegistrationFields({ initial, bias, showAddress, regionFiel
         setLat(String(place.lat));
         setLng(String(place.lng));
         onLocated?.();
+    }
+
+    /** 찾은 장소(위치 가져오기·지도의 장소 이름)의 주소를 그대로 씁니다. */
+    function applyAddress(value: string) {
+        if (!showAddress) {
+            // 주소를 보여 주지 않는 화면(일정·후보)은 비어 있을 때만 채웁니다.
+            setAddress(current => current.trim() ? current : value.slice(0, 500));
+            return;
+        }
+        setAddress(value.slice(0, 500));
+        setAddressNote(value ? undefined : '이 링크에서는 주소를 찾지 못했습니다. 장소 이름으로 다시 가져오거나 지도에서 장소 이름을 눌러 주세요.');
     }
 
     async function selectMapPlace(point: LatLng | null, placeId: string | null) {
@@ -51,7 +64,7 @@ export function PlaceRegistrationFields({ initial, bias, showAddress, regionFiel
             if (request !== mapRequest.current) return;
             selectPosition(place);
             setName(place.name.slice(0, 250));
-            setAddress(place.address.slice(0, 500));
+            applyAddress(place.address);
             setMapStatus({ loading: false, message: 'Google 지도에서 이름과 위치를 가져왔습니다.' });
         } catch {
             if (request !== mapRequest.current) return;
@@ -78,23 +91,26 @@ export function PlaceRegistrationFields({ initial, bias, showAddress, regionFiel
                     </select>
                 </label>
             </div>
-            {showAddress ? <label className={label}>주소
-                <input className={field} name="address" value={address} onChange={event => setAddress(event.target.value)} maxLength={500} />
-            </label> : <input type="hidden" name="address" value={address} />}
+            <input type="hidden" name="address" value={address} />
             {regionFields}
             <section aria-label="지도 위치" className="grid min-w-0 gap-3 rounded-xl border border-line bg-bg/50 p-3">
                 <h3 className="text-sm font-semibold">지도 위치</h3>
                 <PlacePositionMap position={position} bias={bias} icon={mapIcon ?? { category }} onSelect={selectMapPlace} />
                 {mapStatus && <p role="status" className="text-sm text-muted">{mapStatus.message}</p>}
                 {mapStatus?.loading && <input type="hidden" name="location_pending" value="1" />}
-                <PlaceLocator lat={latitude} lng={longitude} bias={bias} query={name}
+                <PlaceLocator lat={latitude} lng={longitude} bias={bias} query={name} withAddress={showAddress}
                     onFound={place => {
                         ++mapRequest.current;
                         setMapStatus(undefined);
                         selectPosition(place);
                         setName(value => value.trim() ? value : place.name.slice(0, 250));
-                        setAddress(value => value.trim() ? value : place.address.slice(0, 500));
+                        applyAddress(place.address);
                     }} />
+                {showAddress && <div className="grid gap-0.5 text-sm" aria-live="polite">
+                    <span className="font-semibold">주소</span>
+                    <p className={address ? 'wrap-anywhere text-ink' : 'text-muted'}>{address || addressNote || '아직 주소가 없습니다.'}</p>
+                    <p className="text-xs text-muted">‘위치 가져오기’나 지도의 장소 이름을 누르면 주소가 채워집니다.</p>
+                </div>}
             </section>
             <details className="text-sm">
                 <summary className="cursor-pointer font-medium text-muted">좌표 직접 입력</summary>

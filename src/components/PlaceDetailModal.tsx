@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { Bookmark } from 'lucide-react';
 import { Modal, ModalHead } from './Modal';
 import { PlaceCategoryIcon } from './PlaceCategoryIcon';
-import { CatalogPlaceDetail } from './CatalogPlaceDetail';
+import { CatalogPlaceDetail, PLACE_ACTION } from './CatalogPlaceDetail';
 import type { TripTarget } from '../hooks/useTripTarget';
 import { distanceKilometers } from '../lib/coordinates';
 import { errorMessage } from '../lib/errors';
@@ -60,8 +60,10 @@ function PlaceDetail({ place, onClose, target, saving }: Props & { place: Catalo
             icon={<PlaceCategoryIcon {...catalogPlaceMarker(place)} />}
             subtitle={[placeCategoryLabel(place.category), place.local_name].filter(Boolean).join(' · ')} />
         <div className="grid min-w-0 gap-4 p-4 sm:gap-5 sm:p-6">
-            <CatalogPlaceDetail place={place} actions={saving && <button type="button" className="btn btn-outline"
-                disabled={saving.busy} onClick={() => void toggleSaved()}><Bookmark className="size-4" aria-hidden="true" />{saving.saved ? '저장 취소' : '장소 저장'}</button>} />
+            <CatalogPlaceDetail place={place} actions={saving && <button type="button" className={PLACE_ACTION} aria-pressed={saving.saved}
+                disabled={saving.busy} onClick={() => void toggleSaved()}>
+                <Bookmark className={`size-5 ${saving.saved ? 'fill-current text-primary' : ''}`} aria-hidden="true" />{saving.saved ? '저장됨' : '저장'}
+            </button>} />
             {days.length > 0 ? <form className="grid min-w-0 gap-2 rounded-xl border border-line bg-bg/50 p-3 sm:grid-cols-2" onSubmit={add}>
                 {fixedDay ? <p className="text-sm text-muted sm:col-span-2">{trip?.title} · {fixedDay.title}</p> : <>
                     <label className="grid gap-1 text-sm">여행

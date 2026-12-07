@@ -21,9 +21,11 @@ interface PlaceLocatorProps {
     label?: string;
     query?: string;
     localQuery?: string;
+    /** 주소도 받아오기 (장소 관리 화면) */
+    withAddress?: boolean;
 }
 
-export function PlaceLocator({ lat, lng, onFound, bias, query, localQuery, label = '구글지도 URL 또는 장소 이름' }: PlaceLocatorProps) {
+export function PlaceLocator({ lat, lng, onFound, bias, query, localQuery, withAddress, label = '구글지도 URL 또는 장소 이름' }: PlaceLocatorProps) {
     const inputId = useId();
     const [input, setInput] = useState('');
     const [busy, setBusy] = useState(false);
@@ -37,8 +39,8 @@ export function PlaceLocator({ lat, lng, onFound, bias, query, localQuery, label
         try {
             const search = input.trim() || query?.trim() || '';
             const place = localQuery && search === query?.trim()
-                ? await resolveLocationWithFallback(search, localQuery, bias)
-                : await resolveLocation(search, bias);
+                ? await resolveLocationWithFallback(search, localQuery, bias, { withAddress })
+                : await resolveLocation(search, bias, { withAddress });
             if (!place) throw new Error('한글과 현지어 검색어로 장소를 찾지 못했습니다.');
             onFound(place);
             setMessage({ text: `위치를 가져왔습니다${place.name ? ` · ${place.name}` : ''}`, ok: true });

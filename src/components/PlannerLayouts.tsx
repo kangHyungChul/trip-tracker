@@ -32,7 +32,9 @@ export function DesktopPlannerLayout({ header, dayTabs, heading, list, dayInfo, 
                 </aside>
                 <section aria-label="일별 여행 지도" className="relative min-h-0 min-w-0 flex-1">
                     {map}
-                    {detail && <DetailPane dockRef={dockRef} detail={detail} className="absolute right-3 top-12 z-[4] max-h-[calc(100%_-_11rem)] w-[min(20rem,65%)] rounded-xl border border-line shadow-pop print:hidden" />}
+                    {/* 장소 상세: 목록 바로 옆, 지도 왼쪽에 붙는 패널 (네이버·구글 지도 방식). 목록과 지도 오른쪽은 계속 보입니다. */}
+                    {detail && <DetailPane dockRef={dockRef} detail={detail}
+                        className="absolute inset-y-0 left-0 z-[4] w-[min(25rem,calc(100%-6rem))] border-r border-line pt-2 shadow-pop print:hidden" />}
                 </section>
             </main>
         </div>

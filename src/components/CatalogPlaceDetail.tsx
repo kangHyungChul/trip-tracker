@@ -1,21 +1,27 @@
 import { catalogDetailText, catalogMenu, catalogMenuPhoto, categoryPlaceFields, hasCatalogMenu } from '../lib/catalogDetails';
 import type { CatalogPlace } from '../lib/placeCatalog';
 import { gmaps } from '../lib/links';
-import { ExternalLink, SourceLink } from './common';
+import { Globe, MapPin } from 'lucide-react';
+import { safeURL } from '../lib/links';
 import type { ReactNode } from 'react';
 import { CatalogImageGallery } from './CatalogImageGallery';
 import type { CatalogImage } from '../lib/catalogImages';
 
-export function CatalogPlaceDetail({ place, actions, images, hideImages = false }: {
-    place: CatalogPlace; actions?: ReactNode; images?: readonly CatalogImage[]; hideImages?: boolean;
+/** 장소 상세의 바로가기 버튼 모양 (지도 열기·공식 사이트·저장) */
+export const PLACE_ACTION = 'flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-lg border border-line bg-paper px-1 py-2 text-xs font-semibold text-ink hover:bg-bg disabled:opacity-50';
+
+/** embedded: 일정 상세 안에 넣을 때. 주소·영업·바로가기는 바깥 정보 목록에 이미 있으므로 생략합니다. */
+export function CatalogPlaceDetail({ place, actions, images, hideImages = false, embedded = false }: {
+    place: CatalogPlace; actions?: ReactNode; images?: readonly CatalogImage[]; hideImages?: boolean; embedded?: boolean;
 }) {
+    const website = safeURL(place.website);
     return <>
     {!hideImages && <CatalogImageGallery name={place.name} images={images ?? place.image_paths?.map(path => ({ path })) ?? []} />}
     <dl className="grid gap-4 text-sm">
         {([
             ['소개', place.description],
-            ['주소', place.address],
-            ['영업 정보', place.hours],
+            ['주소', embedded ? '' : place.address],
+            ['영업 정보', embedded ? '' : place.hours],
             ...categoryPlaceFields(place.category).map(([key, label]) => [label, catalogDetailText(place.category_details, key)] as const),
         ] as const).filter(([, value]) => value).map(([label, value]) => (
             <div key={label}>
@@ -25,11 +31,17 @@ export function CatalogPlaceDetail({ place, actions, images, hideImages = false 
         ))}
     </dl>
     {hasCatalogMenu(place.category) && <PlaceMenu details={place.category_details} />}
-        <div className="flex flex-wrap gap-2">
-            <ExternalLink className="btn btn-outline" href={gmaps(place.lat !== null && place.lng !== null ? `${place.lat},${place.lng}` : place.local_name || place.name)}>지도 열기</ExternalLink>
-            <SourceLink className="btn btn-outline" url={place.website} label="공식 사이트" />
+        {/* 아이콘 위·글자 아래의 같은 폭 버튼 한 줄 (휴대폰에서도 줄바꿈 없이) */}
+        {!embedded && <div className="grid grid-flow-col auto-cols-fr gap-2 sm:w-fit sm:auto-cols-[7.5rem]">
+            <a className={PLACE_ACTION} target="_blank" rel="noopener noreferrer"
+                href={gmaps(place.lat !== null && place.lng !== null ? `${place.lat},${place.lng}` : place.local_name || place.name)}>
+                <MapPin className="size-5" aria-hidden="true" />지도 열기<span className="sr-only"> (새 창)</span>
+            </a>
+            {website && <a className={PLACE_ACTION} target="_blank" rel="noopener noreferrer" href={website}>
+                <Globe className="size-5" aria-hidden="true" />공식 사이트<span className="sr-only"> (새 창)</span>
+            </a>}
             {actions}
-        </div>
+        </div>}
     </>;
 }
 

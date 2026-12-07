@@ -62,7 +62,6 @@ export function TripPage({ initialTrip }: TripPageProps) {
     const isPhone = useMediaQuery(SHEET_QUERY);
     const isDesktop = useMediaQuery(DESKTOP_QUERY);
     const desktopScrollerRef = useRef<HTMLDivElement>(null);
-    const detailDockRef = useRef<HTMLElement>(null);
     const sheet = usePlannerSheet();
     /** 휴대폰 날짜 칩 중 선택된 칩 (날짜가 바뀌면 가로 스크롤해서 보이게 하기 위해) */
     const activeChipRef = useRef<HTMLButtonElement>(null);
@@ -71,6 +70,8 @@ export function TripPage({ initialTrip }: TripPageProps) {
     const [dialog, setDialog] = useState<TripDialog | null>(null);
     const [detailId, setDetailId] = useState<string>();
     const detailBackRef = useRef<HTMLButtonElement>(null);
+    /** PC 장소 상세 패널 (지도 왼쪽). 지도가 이 너비만큼 피해서 위치를 보여 줍니다. */
+    const detailDockRef = useRef<HTMLElement>(null);
     const listPosition = useRef<{ top: number; dayId: string; snap: SheetSnap; opener: HTMLElement | null }>(null);
     const closeDialog = (type: TripDialog['type']) => setDialog(current => current?.type === type ? null : current);
 
@@ -104,6 +105,7 @@ export function TripPage({ initialTrip }: TripPageProps) {
     const bottomInset = phoneLayout ? sheet.heights[sheet.snap] : 0;
     const detailStop = view === 'route' ? visibleStops?.find(stop => stop.id === detailId) : undefined;
     const activeDetailId = detailStop?.id;
+    const detailIndex = detailStop && visibleStops ? visibleStops.indexOf(detailStop) : -1;
     const listScroller = phoneLayout ? sheet.scrollerRef : desktopLayout ? desktopScrollerRef : null;
 
     useLayoutEffect(() => {
@@ -117,6 +119,7 @@ export function TripPage({ initialTrip }: TripPageProps) {
         if (!savedPosition) return;
         listPosition.current = null;
         if (savedPosition.dayId !== day?.id) return;
+        // 상세를 보는 동안 목록이 가려지는 화면(휴대폰 시트·중간 폭)은 돌아오면 보던 위치로 되돌립니다. (PC는 목록이 계속 보임)
         if (!desktopLayout) {
             if (listScroller?.current) listScroller.current.scrollTop = savedPosition.top;
             else window.scrollTo({ top: savedPosition.top, behavior: 'instant' });
@@ -393,11 +396,14 @@ export function TripPage({ initialTrip }: TripPageProps) {
         getTrip={getTrip} replace={replace} saveStatus={saveStatus} />;
     const detail = detailStop && day ? {
         id: detailStop.id,
-        heading: <StopDetailHeading stop={detailStop} onBack={closeDetail} backRef={detailBackRef} compact={desktopLayout} />,
+        heading: <StopDetailHeading stop={detailStop} number={detailIndex + 1} total={visibleStops?.length ?? 0} date={day.date}
+            onBack={closeDetail} backRef={detailBackRef}
+            onPrev={detailIndex > 0 ? () => openDetail(visibleStops![detailIndex - 1].id) : undefined}
+            onNext={visibleStops && detailIndex < visibleStops.length - 1 ? () => openDetail(visibleStops[detailIndex + 1].id) : undefined} />,
         body: <StopDetailPanel key={detailStop.id} stop={{ ...detailStop, note: tripStopNote(detailStop, trip.candidates) }}
             place={catalog.get(detailStop.id)} loading={catalogLoading}
             linked={Boolean(detailStop.catalogPlaceId || detailStop.sourceCandidateId?.startsWith('catalog-'))}
-            date={day.date} timeZone={trip.timeZone} checkedAt={trip.checkedAt} compact={desktopLayout}
+            date={day.date} timeZone={trip.timeZone} checkedAt={trip.checkedAt}
             onEdit={editable ? () => openStopEdit(detailStop.id) : undefined} />,
     } : undefined;
 
