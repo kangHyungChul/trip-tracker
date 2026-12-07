@@ -160,40 +160,42 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
 
 
     return (
-        <>
+        <div className="max-md:flex max-md:h-dvh max-md:flex-col max-md:overflow-hidden">
             <AppHeader>{initialTripId && <a href={`#/trip/${initialTripId}`} className="btn btn-outline">일정으로</a>}</AppHeader>
-            <main className="mx-auto max-w-[1520px] px-4 py-5 sm:px-6 lg:px-8">
-                <h1 className="mb-4 text-2xl font-bold">장소 탐색</h1>
-                {!memberAuthConfigured && <p role="alert">장소 데이터 연결 설정이 필요합니다.</p>}
-                <div className="mb-4 grid min-w-0 gap-3">
-                    <form id="place-search" onSubmit={search} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-                        <label className="relative min-w-0">
-                            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint" aria-hidden="true" />
-                            <input className={field + ' pl-9'} aria-label="장소 검색" placeholder={initialTripId ? '등록된 장소 이름 검색' : '장소 이름·현지어·주소'} value={keyword} onChange={event => setKeyword(event.target.value)} />
-                        </label>
-
-                        <button className="btn btn-primary shrink-0" disabled={!memberAuthConfigured || loading}>검색</button>
-                    </form>
-                    <PlaceCategoryChips value={category} onChange={selectCategory} disabled={!memberAuthConfigured || !initialized} scroll className="-mx-4 px-4 sm:mx-0 sm:px-0" />
-                    <div className="grid min-w-0 gap-2 border-t border-line pt-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-                        <fieldset disabled={!memberAuthConfigured || !initialized || loading} className="min-w-0 max-w-xl">
-                            <legend className="mb-1 text-xs font-semibold text-muted">지역별 검색</legend>
-                            <CatalogRegionFilters value={region} onChange={selectRegion} />
-                        </fieldset>
-                        <div className="flex min-w-0 items-end gap-2">
-                            <label className="grid min-w-0 flex-1 gap-1 text-xs font-semibold text-muted sm:flex-none">내 위치 반경
-                                <select className="place-field min-w-0" value={radius} onChange={event => setRadius(Number(event.target.value))}>
-                                    {distances.map(value => <option key={value} value={value}>{value === 1000 ? '1km' : value + 'm'}</option>)}
-                                </select>
+            <main className="mx-auto w-full max-w-[1520px] max-md:flex max-md:min-h-0 max-md:flex-1 max-md:flex-col md:px-6 md:py-5 lg:px-8">
+                <div className="shrink-0 px-3 pt-3 md:px-0 md:pt-0">
+                    <h1 className="mb-2 text-xl font-bold md:mb-4 md:text-2xl">장소 탐색</h1>
+                    {!memberAuthConfigured && <p role="alert">장소 데이터 연결 설정이 필요합니다.</p>}
+                    <div className="mb-2 grid min-w-0 gap-2 md:mb-4 md:gap-3">
+                        <form id="place-search" onSubmit={search} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+                            <label className="relative min-w-0">
+                                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint" aria-hidden="true" />
+                                <input className={field + ' pl-9'} aria-label="장소 검색" placeholder={initialTripId ? '등록된 장소 이름 검색' : '장소 이름·현지어·주소'} value={keyword} onChange={event => setKeyword(event.target.value)} />
                             </label>
-                            <button type="button" className="btn btn-outline min-h-11 shrink-0" disabled={!memberAuthConfigured || loading || locating}
-                                onClick={() => void runSearch({ mode: 'nearby', radius }, keyword, category, region)}>
-                                <LocateFixed className="size-4" aria-hidden="true" />내 주변 검색
-                            </button>
+
+                            <button className="btn btn-primary shrink-0" disabled={!memberAuthConfigured || loading}>검색</button>
+                        </form>
+                        <PlaceCategoryChips value={category} onChange={selectCategory} disabled={!memberAuthConfigured || !initialized} scroll className="-mx-3 px-3 md:mx-0 md:px-0" />
+                        <div className="grid min-w-0 gap-2 border-t border-line pt-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                            <fieldset disabled={!memberAuthConfigured || !initialized || loading} className="min-w-0 max-w-xl">
+                                <legend className="mb-1 text-xs font-semibold text-muted">지역별 검색</legend>
+                                <CatalogRegionFilters value={region} onChange={selectRegion} />
+                            </fieldset>
+                            <div className="flex min-w-0 items-end gap-2">
+                                <label className="grid min-w-0 flex-1 gap-1 text-xs font-semibold text-muted sm:flex-none">내 위치 반경
+                                    <select className="place-field h-11 min-h-11 min-w-0" value={radius} onChange={event => setRadius(Number(event.target.value))}>
+                                        {distances.map(value => <option key={value} value={value}>{value === 1000 ? '1km' : value + 'm'}</option>)}
+                                    </select>
+                                </label>
+                                <button type="button" className="btn btn-outline h-11 min-h-11 shrink-0" disabled={!memberAuthConfigured || loading || locating}
+                                    onClick={() => void runSearch({ mode: 'nearby', radius }, keyword, category, region)}>
+                                    <LocateFixed className="size-4" aria-hidden="true" />내 주변 검색
+                                </button>
+                            </div>
                         </div>
                     </div>
+                    {error && <p role="alert" className="mb-3 rounded-lg border border-danger/20 bg-paper p-3 text-sm text-danger">{error}</p>}
                 </div>
-                {error && <p role="alert" className="mb-3 rounded-lg border border-danger/20 bg-paper p-3 text-sm text-danger">{error}</p>}
 
                 <PlaceMapLayout label="장소 목록" map={<>
                     {mapLoading && <LoadingSkeleton label="지도 불러오는 중" shape="map" className="h-full bg-bg p-3" />}
@@ -311,7 +313,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                     </div>
                 </>}
             </Modal>
-        </>
+        </div>
     );
 }
 

@@ -7,7 +7,7 @@ import { AppHeader } from '../components/AppHeader';
 import { getMemberClient, memberAuthConfigured, signupRedirectUrl } from '../lib/memberAuth';
 
 export function MemberPage({ admin }: { admin: boolean }) {
-    const { user, sessionError } = useMemberAccount();
+    const { user, sessionError, role } = useMemberAccount();
     const [actionError, setError] = useState('');
     const error = actionError || sessionError;
     const [busy, setBusy] = useState(false);
@@ -75,7 +75,7 @@ export function MemberPage({ admin }: { admin: boolean }) {
     }
 
     return (
-        <>
+        <div className={admin && user && role === 'admin' ? "max-md:flex max-md:h-dvh max-md:flex-col max-md:overflow-hidden" : undefined}>
             <AppHeader />
             {admin && user ? <AccountDetails key={user.id} user={user} admin busy={busy} onSignOut={signOut} error={error} /> : (
             <main className="mx-auto w-full max-w-md px-5 py-12 max-phone:py-6">
@@ -112,7 +112,7 @@ export function MemberPage({ admin }: { admin: boolean }) {
                 </section>
             </main>
             )}
-        </>
+        </div>
     );
 }
 
@@ -127,11 +127,11 @@ function AccountDetails({ user, admin, busy, onSignOut, error }: {
 
     if (admin && role === 'admin') {
         return (
-            <main className="mx-auto w-full max-w-[1680px] px-4 py-6 sm:px-7 lg:px-9">
-                <header className="mb-5 flex flex-wrap items-end justify-between gap-4">
+            <main className="mx-auto w-full max-w-[1680px] max-md:flex max-md:min-h-0 max-md:flex-1 max-md:flex-col md:px-7 md:py-6 lg:px-9">
+                <header className="mb-3 flex shrink-0 flex-wrap items-end justify-between gap-2 px-3 pt-3 md:mb-5 md:gap-4 md:px-0 md:pt-0">
                     <div>
-                        <h1 className="text-2xl font-bold sm:text-3xl">장소 관리</h1>
-                        {user.email && <p className="mt-1 break-all text-sm text-muted">{user.email}</p>}
+                        <h1 className="text-xl font-bold md:text-3xl">장소 관리</h1>
+                        {user.email && <p className="mt-1 hidden break-all text-sm text-muted md:block">{user.email}</p>}
                     </div>
                     <div className="flex flex-wrap gap-2">
                         <a className="btn btn-outline" href="#/places">사용자 화면에서 보기</a>

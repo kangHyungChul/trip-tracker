@@ -214,7 +214,7 @@ export function CatalogAdmin() {
 
     return (
         <>
-            <div role="group" aria-label="공개 상태 필터" className="mb-3 grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">
+            <div role="group" aria-label="공개 상태 필터" className="mb-3 grid min-w-0 shrink-0 grid-cols-2 gap-2 max-md:mx-3 sm:grid-cols-4">
                 {(['all', 'draft', 'published', 'pending'] as const).map(value => (
                     <button key={value} type="button" aria-pressed={publication === value} disabled={loading}
                         className={`flex min-w-0 items-center justify-between gap-2 rounded-xl border px-2.5 py-2.5 text-left hover:bg-bg sm:px-4 ${publication === value ? 'border-primary bg-primary-soft' : 'border-line bg-paper'}`}
@@ -225,7 +225,7 @@ export function CatalogAdmin() {
                 ))}
             </div>
 
-            {feedback && editor === null && <div className="mb-4">{feedback}</div>}
+            {feedback && editor === null && <div className="mb-4 shrink-0 max-md:mx-3">{feedback}</div>}
 
             <PlaceMapLayout label="관리할 장소 목록" map={<>
                 {loading ? <LoadingSkeleton label="관리 지도 불러오는 중" shape="map" className="h-full bg-bg p-3" /> : <CatalogPlacesMap places={visibleDrafts} selectedId={selection} onSelect={id => { setSelection(id); setListReveal(version => version + 1); }} focusVersion={focusVersion} label="관리 장소 지도" className="h-full" />}

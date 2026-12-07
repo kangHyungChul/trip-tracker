@@ -222,6 +222,8 @@ function TripCard({ entry, onDelete, onEdit }: { entry: StoredTrip; onDelete: (i
     }
     const { trip } = entry;
     const accessBlocked = readMeta(trip.id)?.accessBlocked;
+    const canEdit = !accessBlocked && tripPermission(trip.id) !== 'viewer';
+    const canDelete = isTripOwner(trip.id) || accessBlocked;
     const range = formatDateRange(trip);
     const counts = countItems(trip);
     return (
@@ -242,18 +244,21 @@ function TripCard({ entry, onDelete, onEdit }: { entry: StoredTrip; onDelete: (i
                     </div>
                 </div>
             </a>
-            {!accessBlocked && tripPermission(trip.id) !== 'viewer' && <div className="px-5 pb-4">
-                <button type="button" className="btn btn-outline min-h-11" aria-label={trip.title + ' 여행 편집'} onClick={() => onEdit(trip.id)}><Pencil className="size-4" aria-hidden="true" />여행 편집</button>
-            </div>}
             {accessBlocked && <div className="px-5 pb-5"><button type="button" className="btn btn-outline btn-sm" onClick={() => exportTrip(trip)}>미동기화 여행 백업</button></div>}
-            {(isTripOwner(trip.id) || accessBlocked) && <Dropdown label={trip.title + ' 더보기'} className="absolute top-3 right-3 z-20"
+            {(canEdit || canDelete) && <Dropdown label={trip.title + ' 더보기'} className="absolute top-3 right-3 z-20"
                 triggerClassName="icon-btn"
                 panelClassName="mt-1 w-44 rounded-xl border border-line bg-paper p-1.5 shadow-pop"
                 trigger={<Ellipsis className="size-5" aria-hidden="true" />}>
-                {close => <button type="button" className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium text-danger hover:bg-danger-soft" onClick={() => {
+                {close => <>
+                    {canEdit && <button type="button" className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium hover:bg-bg" onClick={() => {
+                        close();
+                        onEdit(trip.id);
+                    }}><Pencil className="size-4" aria-hidden="true" />여행 편집</button>}
+                    {canDelete && <button type="button" className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium text-danger hover:bg-danger-soft" onClick={() => {
                     close();
                     void onDelete(trip.id, trip.title);
                 }}><Trash2 className="size-4" aria-hidden="true" />{accessBlocked ? '기기 사본 삭제' : '휴지통으로'}</button>}
+                </>}
             </Dropdown>}
         </article>
     );
