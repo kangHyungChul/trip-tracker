@@ -4,7 +4,7 @@ import { useSavedPlaces } from '../hooks/useSavedPlaces';
 import { stopPosition } from '../lib/itinerary';
 import { distanceKilometers } from '../lib/coordinates';
 import { CatalogPlaceDetail } from '../components/CatalogPlaceDetail';
-import { PlaceMapLayout } from '../components/PlaceMapLayout';
+import { PlaceMapLayout, usePlaceSheetLayout } from '../components/PlaceMapLayout';
 import { CatalogRegionFilters } from '../components/CatalogRegionFilters';
 import { CatalogRegionList } from '../components/CatalogRegionList';
 import { useCatalogRegions } from '../hooks/useCatalogRegions';
@@ -20,7 +20,7 @@ import { CatalogMapPin } from '../components/CatalogMapPin';
 import { MapClusters } from '../components/MapClusters';
 import { focusMapPoint } from '../lib/mapCamera';
 import { MAP_DETAIL_ZOOM } from '../lib/mapClusters';
-import { Bookmark, ChevronRight, LocateFixed, MapPin, Search } from 'lucide-react';
+import { Bookmark, ChevronDown, ChevronRight, LocateFixed, MapPin, Search } from 'lucide-react';
 import { isMapsLoading, useMaps, useMapsReady } from '../hooks/useMaps';
 import { PHONE_QUERY, useMediaQuery } from '../hooks/useMediaQuery';
 import { errorMessage } from '../lib/errors';
@@ -35,12 +35,14 @@ import { lastDayKey, writeItem } from '../lib/storage';
 
 type Bounds = Extract<SearchArea, { south: number }>;
 const distances = [100, 300, 500, 1000];
+const radiusLabel = (radius: number) => radius === 1000 ? '1km' : radius + 'm';
 const placeResultPosition = ({ place }: PlaceResult) => place.lat === null || place.lng === null ? null : { lat: place.lat, lng: place.lng };
 
 export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: string; initialDayId?: string }) {
     const ready = useMapsReady();
     const { regions } = useCatalogRegions();
     const isPhone = useMediaQuery(PHONE_QUERY);
+    const compact = usePlaceSheetLayout();
     const { config, status: mapsStatus } = useMaps();
     const mapLoading = isMapsLoading(mapsStatus);
     const [viewport, setViewport] = useState<Bounds>();
@@ -51,6 +53,9 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     const [category, setCategory] = useState('');
     const [region, setRegion] = useState<CatalogRegionFilter>({ region: '', area: '' });
     const [radius, setRadius] = useState(500);
+    const [mapFilter, setMapFilter] = useState<'region' | 'nearby'>();
+    const [draftRegion, setDraftRegion] = useState(region);
+    const [draftRadius, setDraftRadius] = useState(radius);
     const [selected, setSelected] = useState<CatalogPlace>();
     const [activePlaceId, setActivePlaceId] = useState<string>();
     const { user } = useMemberAccount();
@@ -78,13 +83,21 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     const initialStop = originTrip?.days.find(day => day.id === initialDayId)?.stops[0]
         ?? originTrip?.days.find(day => day.stops.length)?.stops[0];
     const initialPosition = initialStop && stopPosition(initialStop);
-    const { places, initialized, nearbyArea, mode, submittedKeyword, loading, status, error, setError, runSearch }
+    const { places, initialized, nearbyArea, mode, searchedViewport, submittedKeyword, loading, status, error, setError, runSearch }
         = usePlaceSearch(map, viewport, ready || mapLoading, initialPosition, setActivePlaceId);
     const targetStops = days.find(day => day.id === targetDayId)?.stops ?? [];
     const pickedPosition = selected?.lat != null && selected.lng != null ? { lat: selected.lat, lng: selected.lng } : undefined;
     const nearestDistance = pickedPosition && targetStops.length
         ? Math.min(...targetStops.map(stop => distanceKilometers(pickedPosition, stopPosition(stop)))) : undefined;
     const field = 'place-field';
+    const activeRegion = regions.find(item => item.key === region.region);
+    const regionLabel = activeRegion?.areas.find(item => item.key === region.area)?.label
+        ?? (region.area === 'other' ? '소지역 미지정' : activeRegion?.label)
+        ?? (region.region === 'other' ? '미분류 지역' : '전체 지역');
+    const viewportChanged = viewport && searchedViewport && (['north', 'south', 'east', 'west'] as const)
+        .some(edge => Math.abs(viewport[edge] - searchedViewport[edge]) > 0.00001);
+    const categoryFilters = <PlaceCategoryChips value={category} onChange={selectCategory}
+        disabled={!memberAuthConfigured || !initialized} scroll />;
 
     const visible = useMemo(() => {
         const filtered = authenticated && savedOnly ? places.filter(result => saved.includes(result.place.id)) : places;
@@ -164,7 +177,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
             <AppHeader>{initialTripId && <a href={`#/trip/${initialTripId}`} className="btn btn-outline">일정으로</a>}</AppHeader>
             <main className="mx-auto w-full max-w-[1520px] max-md:flex max-md:min-h-0 max-md:flex-1 max-md:flex-col md:px-6 md:py-5 lg:px-8">
                 <div className="shrink-0 px-3 pt-3 md:px-0 md:pt-0">
-                    <h1 className="mb-2 text-xl font-bold md:mb-4 md:text-2xl">장소 탐색</h1>
+                    <h1 className="sr-only md:not-sr-only md:mb-4 md:text-2xl md:font-bold">장소 탐색</h1>
                     {!memberAuthConfigured && <p role="alert">장소 데이터 연결 설정이 필요합니다.</p>}
                     <div className="mb-2 grid min-w-0 gap-2 md:mb-4 md:gap-3">
                         <form id="place-search" onSubmit={search} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
@@ -175,8 +188,8 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
 
                             <button className="btn btn-primary shrink-0" disabled={!memberAuthConfigured || loading}>검색</button>
                         </form>
-                        <PlaceCategoryChips value={category} onChange={selectCategory} disabled={!memberAuthConfigured || !initialized} scroll className="-mx-3 px-3 md:mx-0 md:px-0" />
-                        <div className="grid min-w-0 gap-2 border-t border-line pt-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                        {!compact && categoryFilters}
+                        {!compact && <div className="grid min-w-0 gap-2 border-t border-line pt-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
                             <fieldset disabled={!memberAuthConfigured || !initialized || loading} className="min-w-0 max-w-xl">
                                 <legend className="mb-1 text-xs font-semibold text-muted">지역별 검색</legend>
                                 <CatalogRegionFilters value={region} onChange={selectRegion} />
@@ -184,7 +197,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                             <div className="flex min-w-0 items-end gap-2">
                                 <label className="grid min-w-0 flex-1 gap-1 text-xs font-semibold text-muted sm:flex-none">내 위치 반경
                                     <select className="place-field h-11 min-h-11 min-w-0" value={radius} onChange={event => setRadius(Number(event.target.value))}>
-                                        {distances.map(value => <option key={value} value={value}>{value === 1000 ? '1km' : value + 'm'}</option>)}
+                                        {distances.map(value => <option key={value} value={value}>{radiusLabel(value)}</option>)}
                                     </select>
                                 </label>
                                 <button type="button" className="btn btn-outline h-11 min-h-11 shrink-0" disabled={!memberAuthConfigured || loading || locating}
@@ -192,7 +205,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                                     <LocateFixed className="size-4" aria-hidden="true" />내 주변 검색
                                 </button>
                             </div>
-                        </div>
+                        </div>}
                     </div>
                     {error && <p role="alert" className="mb-3 rounded-lg border border-danger/20 bg-paper p-3 text-sm text-danger">{error}</p>}
                 </div>
@@ -200,7 +213,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                 <PlaceMapLayout label="장소 목록" map={<>
                     {mapLoading && <LoadingSkeleton label="지도 불러오는 중" shape="map" className="h-full bg-bg p-3" />}
                     {!mapLoading && !ready && (
-                        <div className="grid h-full min-h-28 place-items-center max-md:content-start max-md:pt-6 border-b border-line bg-bg px-4 text-center text-sm text-muted lg:border-r lg:border-b-0">
+                        <div className="grid h-full min-h-28 place-items-center max-md:content-start max-md:pt-16 border-b border-line bg-bg px-4 text-center text-sm text-muted lg:border-r lg:border-b-0">
                             지도에 연결할 수 없습니다. 목록에서 장소를 찾을 수 있습니다.
                         </div>
                     )}
@@ -222,17 +235,27 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                                     );
                                 }} />
                             </Map>
-                            <div className="pointer-events-none absolute inset-x-2 top-3 flex items-start justify-center">
+                            {(!compact || viewportChanged) && <div className="pointer-events-none absolute inset-x-2 top-3 flex items-start justify-center max-md:top-16">
                                 <button form="place-search" type="submit" data-viewport-search className="btn btn-sm pointer-events-auto rounded-full border-line bg-paper text-ink shadow-pop hover:bg-bg" disabled={!memberAuthConfigured || loading}>
                                     <Search className="size-4" aria-hidden="true" />이 지역에서 검색
                                 </button>
-                            </div>
-                            <button type="button" className="icon-btn absolute right-3 top-3 border border-line bg-paper text-ink shadow-pop"
+                            </div>}
+                            <button type="button" className="icon-btn absolute right-3 top-3 border border-line bg-paper text-ink shadow-pop max-md:top-16"
                                 aria-label="내 위치로 이동" title="내 위치로 이동" disabled={locating} onClick={locate}>
                                 <LocateFixed className="size-5" aria-hidden="true" />
                             </button>
                         </div>
                     )}
+                    {compact && <div className="pointer-events-none absolute inset-x-3 top-2 flex items-start gap-2">
+                        <button type="button" aria-haspopup="dialog" className="btn btn-outline pointer-events-auto min-h-11 min-w-0 rounded-full px-3 shadow-pop"
+                            disabled={!memberAuthConfigured || !initialized || loading} onClick={() => { setDraftRegion(region); setMapFilter('region'); }}>
+                            <span className="truncate">{regionLabel}</span><ChevronDown className="size-4 shrink-0" aria-hidden="true" />
+                        </button>
+                        <button type="button" aria-haspopup="dialog" className="btn btn-outline pointer-events-auto min-h-11 shrink-0 rounded-full px-3 shadow-pop"
+                            disabled={!memberAuthConfigured || loading || locating} onClick={() => { setDraftRadius(radius); setMapFilter('nearby'); }}>
+                            <LocateFixed className="size-4" aria-hidden="true" />내 주변 · {radiusLabel(radius)}
+                        </button>
+                    </div>}
                 </>} heading={
                         <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line px-4 py-2">
                             <div>
@@ -242,6 +265,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                             {authenticated && <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={savedOnly} onChange={event => setSavedOnly(event.target.checked)} />저장한 장소만</label>}
                         </div>
                 }>
+                        {compact && <div className="border-b border-line py-2">{categoryFilters}</div>}
                         {authenticated && savedError && <p role="alert" className="px-4 py-2 text-sm text-danger">저장한 장소를 불러오지 못했습니다. <button type="button" className="underline" onClick={retry}>다시 불러오기</button></p>}
                         {!loading && places.length >= CATALOG_SEARCH_LIMIT && <p role="status" className="shrink-0 border-b border-line bg-primary-soft px-4 py-2 text-xs text-primary-ink">
                             검색 한도인 {CATALOG_SEARCH_LIMIT}곳까지 불러왔습니다. 검색 조건을 좁히거나 지도를 확대하고 ‘이 지역에서 검색’을 눌러 더 좁은 범위를 확인하세요.
@@ -283,6 +307,26 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                         </div>
                 </PlaceMapLayout>
             </main>
+            <Modal open={compact && Boolean(mapFilter)} onClose={() => setMapFilter(undefined)} labelledBy="place-map-filter-title">
+                <ModalHead id="place-map-filter-title" title={mapFilter === 'region' ? '지역별 검색' : '내 주변 검색'} onClose={() => setMapFilter(undefined)} />
+                <form className="grid gap-4 p-4" onSubmit={event => {
+                    event.preventDefault();
+                    setMapFilter(undefined);
+                    if (mapFilter === 'region') selectRegion(draftRegion);
+                    if (mapFilter === 'nearby') {
+                        setRadius(draftRadius);
+                        void runSearch({ mode: 'nearby', radius: draftRadius }, submittedKeyword, category, region);
+                    }
+                }}>
+                    {mapFilter === 'region' ? <CatalogRegionFilters value={draftRegion} onChange={setDraftRegion} />
+                        : <label className="place-field-label">내 위치 반경
+                            <select className={field} value={draftRadius} onChange={event => setDraftRadius(Number(event.target.value))}>
+                                {distances.map(value => <option key={value} value={value}>{radiusLabel(value)}</option>)}
+                            </select>
+                        </label>}
+                    <button type="submit" className="btn btn-primary min-h-11 justify-self-end" disabled={loading}>검색</button>
+                </form>
+            </Modal>
             <Modal open={Boolean(selected)} onClose={() => setSelected(undefined)} labelledBy="catalog-place-title">
                 {selected && <>
                     <ModalHead id="catalog-place-title" title={selected.name}

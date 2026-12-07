@@ -15,7 +15,7 @@ import { useToast } from '../hooks/useToast';
 import { useConfirm } from '../hooks/useConfirm';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { CatalogAdminList, PublicationStatus, publicationLabels } from './CatalogAdminList';
-import { PlaceMapLayout } from './PlaceMapLayout';
+import { PlaceMapLayout, usePlaceSheetLayout } from './PlaceMapLayout';
 import { CatalogPlacesMap } from './CatalogPlacesMap';
 import { CatalogRegionFilters } from './CatalogRegionFilters';
 import { ManageCatalogRegions } from './ManageCatalogRegions';
@@ -33,6 +33,7 @@ const publicationHelp = {
 };
 
 export function CatalogAdmin() {
+    const compact = usePlaceSheetLayout();
     const { regions } = useCatalogRegions();
     const [manageRegions, setManageRegions] = useState(false);
     const toast = useToast();
@@ -212,38 +213,49 @@ export function CatalogAdmin() {
         </div>
     );
 
-    return (
-        <>
-            <div role="group" aria-label="공개 상태 필터" className="mb-3 grid min-w-0 shrink-0 grid-cols-2 gap-2 max-md:mx-3 sm:grid-cols-4">
+    const publicationFilters = (
+            <div role="group" aria-label="공개 상태 필터" className={compact
+                ? 'flex min-w-0 gap-2 overflow-x-auto'
+                : 'mb-3 grid min-w-0 shrink-0 grid-cols-4 gap-2'}>
                 {(['all', 'draft', 'published', 'pending'] as const).map(value => (
                     <button key={value} type="button" aria-pressed={publication === value} disabled={loading}
-                        className={`flex min-w-0 items-center justify-between gap-2 rounded-xl border px-2.5 py-2.5 text-left hover:bg-bg sm:px-4 ${publication === value ? 'border-primary bg-primary-soft' : 'border-line bg-paper'}`}
+                        className={`flex items-center justify-between gap-2 border text-left hover:bg-bg ${compact ? 'min-h-11 shrink-0 rounded-full px-3' : 'min-w-0 rounded-xl px-4 py-2.5'} ${publication === value ? 'border-primary bg-primary-soft' : 'border-line bg-paper'}`}
                         onClick={() => setPublication(value)}>
                         <span className="min-w-0 text-xs font-semibold wrap-anywhere sm:text-sm">{value === 'all' ? '전체 장소' : publicationLabels[value]}</span>
-                        <span className="shrink-0 text-base font-semibold tabular-nums sm:text-lg">{loading ? '–' : counts[value]}</span>
+                        <span className={`shrink-0 font-semibold tabular-nums ${compact ? 'text-xs' : 'text-lg'}`}>{loading ? '–' : counts[value]}</span>
                     </button>
                 ))}
             </div>
+    );
 
+    return (
+        <>
+            {!compact && publicationFilters}
             {feedback && editor === null && <div className="mb-4 shrink-0 max-md:mx-3">{feedback}</div>}
 
             <PlaceMapLayout label="관리할 장소 목록" map={<>
                 {loading ? <LoadingSkeleton label="관리 지도 불러오는 중" shape="map" className="h-full bg-bg p-3" /> : <CatalogPlacesMap places={visibleDrafts} selectedId={selection} onSelect={id => { setSelection(id); setListReveal(version => version + 1); }} focusVersion={focusVersion} label="관리 장소 지도" className="h-full" />}
             </>} heading={
-                    <header className="grid shrink-0 gap-3 border-b border-line p-3 sm:p-4">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                            <h2 className="font-semibold">장소 목록 <span className="text-sm font-normal text-muted">{loading ? '' : visibleDrafts.length}</span></h2>
-                            <button type="button" className="btn btn-primary min-h-10 shrink-0 px-3" disabled={busy || loading} onClick={() => openEditor('')}>
-                                <Plus className="size-4" aria-hidden="true" />새 장소
-                            </button>
-                        </div>
+                    <header className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-3 md:p-4">
+                        <h2 className="font-semibold">장소 목록 <span className="text-sm font-normal text-muted">{loading ? '' : visibleDrafts.length}</span></h2>
+                        <button type="button" className="btn min-h-11 shrink-0 px-2 text-primary-ink max-md:hover:underline md:bg-primary md:px-3 md:text-white md:hover:bg-primary-hover" disabled={busy || loading} onClick={() => openEditor('')}>
+                            <Plus className="size-4" aria-hidden="true" />새 장소
+                        </button>
                     </header>
             }>
-<div className="grid gap-3 border-b border-line p-3 sm:p-4">
-                        <div className="flex flex-wrap gap-2">
-                            <button type="button" className="btn btn-text min-h-10" onClick={() => setManageRegions(true)}>지역 관리</button>
+                    <div className="grid gap-3 border-b border-line py-3 md:p-4">
+                        <label className="relative">
+                            <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-muted" aria-hidden="true" />
+                            <input type="search" aria-label="장소 검색" placeholder="이름·현지어·주소 검색"
+                                className={field + ' pl-8'} value={filter} onChange={event => setFilter(event.target.value)} />
+                        </label>
+                        {compact && publicationFilters}
+                        <CatalogRegionFilters value={region} onChange={value => { setRegion(value); setSelection(''); }} />
+                        <PlaceCategoryChips value={category} onChange={setCategory} scroll />
+                        <div className="flex flex-wrap gap-x-4">
+                            <button type="button" className="btn btn-text min-h-11" onClick={() => setManageRegions(true)}>지역 관리</button>
                             <label className="relative inline-flex rounded-lg focus-within:ring-2 focus-within:ring-primary">
-                                <span className="btn btn-text min-h-10 pointer-events-none">JSON 가져오기</span>
+                                <span className="btn btn-text min-h-11 pointer-events-none">JSON 가져오기</span>
                                 <input className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed" aria-label="여행 JSON에서 장소 가져오기"
                                     type="file" accept=".json,application/json" disabled={busy || loading}
                                     onChange={event => {
@@ -253,17 +265,7 @@ export function CatalogAdmin() {
                                     }} />
                             </label>
                         </div>
-                        <div className="grid gap-3">
-                            <label className="relative">
-                                <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-muted" aria-hidden="true" />
-                                <input type="search" aria-label="장소 검색" placeholder="이름·현지어·주소 검색"
-                                    className={field + ' pl-8'} value={filter} onChange={event => setFilter(event.target.value)} />
-                            </label>
-                            <CatalogRegionFilters value={region} onChange={value => { setRegion(value); setSelection(''); }} />
-                            <PlaceCategoryChips value={category} onChange={setCategory} scroll />
-                        </div>
-</div>
-
+                    </div>
 
                     {loading ? <LoadingSkeleton label="관리자 장소 목록 불러오는 중" count={6} className="p-2" /> : (
                         <CatalogAdminList groups={groupedDrafts} selection={selection} publications={publications} busy={busy} reveal={listReveal}

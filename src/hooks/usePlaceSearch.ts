@@ -20,6 +20,7 @@ export function usePlaceSearch(map: RefObject<google.maps.Map | undefined>, view
     const sequence = useRef(0);
     const [initialized, setInitialized] = useState(false);
     const [mode, setMode] = useState<SearchMode['mode']>('viewport');
+    const [searchedViewport, setSearchedViewport] = useState<Bounds>();
     const [submittedKeyword, setSubmittedKeyword] = useState('');
     const [nearbyArea, setNearbyArea] = useState<(LatLng & { radius: number })>();
     const [places, setPlaces] = useState<PlaceResult[]>([]);
@@ -36,7 +37,10 @@ export function usePlaceSearch(map: RefObject<google.maps.Map | undefined>, view
             : undefined);
         const request = ++sequence.current;
         void findCatalogPlaces('', '', area).then(results => {
-            if (sequence.current === request) setPlaces(results);
+            if (sequence.current === request) {
+                setPlaces(results);
+                setSearchedViewport(viewport);
+            }
         }).catch(() => {
             if (sequence.current === request) setError('공개 장소를 불러오지 못했습니다.');
         }).finally(() => {
@@ -63,6 +67,7 @@ export function usePlaceSearch(map: RefObject<google.maps.Map | undefined>, view
             const results = await findCatalogPlaces(keyword, category, area, region);
             if (request !== sequence.current) return;
             setPlaces(results);
+            if (search.mode === 'viewport' && area && 'south' in area) setSearchedViewport(area);
             setMode(search.mode);
             setSubmittedKeyword(keyword);
             if (search.mode !== 'viewport' && map.current) framePlacePoints(map.current, results.map(({ place }) => place));
@@ -80,5 +85,5 @@ export function usePlaceSearch(map: RefObject<google.maps.Map | undefined>, view
             if (request === sequence.current) setLoading(false);
         }
     }
-    return { places, initialized, nearbyArea, mode, submittedKeyword, loading, status, error, setError, runSearch };
+    return { places, initialized, nearbyArea, mode, searchedViewport, submittedKeyword, loading, status, error, setError, runSearch };
 }

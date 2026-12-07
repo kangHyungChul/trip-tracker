@@ -4,10 +4,14 @@ import { BottomSheet, type SheetSnap } from './BottomSheet';
 
 const PLACE_SHEET_QUERY = 'not all and (min-width: 48rem)';
 
+export function usePlaceSheetLayout() {
+    return useMediaQuery(PLACE_SHEET_QUERY);
+}
+
 export function PlaceMapLayout({ map, heading, children, label }: {
     map: ReactNode; heading: ReactNode; children: ReactNode; label: string;
 }) {
-    const compact = useMediaQuery(PLACE_SHEET_QUERY);
+    const compact = usePlaceSheetLayout();
     const [snap, setSnap] = useState<SheetSnap>('half');
     const scroller = useRef<HTMLDivElement>(null);
     return <div className={`relative isolate min-w-0 overflow-hidden bg-paper ${compact
