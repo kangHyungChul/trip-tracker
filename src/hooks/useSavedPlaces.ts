@@ -1,12 +1,28 @@
 import { useEffect, useState } from 'react';
+import { fetchTripCatalogPlaces } from '../lib/tripCatalog';
+import type { CatalogPlace } from '../lib/placeCatalog';
 import { listSavedPlaces, updateSavedPlace } from '../lib/savedPlaces';
 
-export function useSavedPlaces(memberId?: string) {
+const EMPTY_PLACES: CatalogPlace[] = [];
+
+export function useSavedPlaces(memberId?: string, includeDetails = false) {
     const [bookmarks, setBookmarks] = useState<{ owner: string; ids: string[] }>();
     const [saving, setSaving] = useState(false);
     const [failedOwner, setFailedOwner] = useState<string>();
     const [reload, setReload] = useState(0);
     const saved = bookmarks?.owner === memberId ? bookmarks?.ids ?? [] : [];
+    const detailKey = includeDetails && memberId && saved.length ? JSON.stringify([memberId, saved, reload]) : '';
+    const [details, setDetails] = useState<{ key: string; places: CatalogPlace[]; error?: boolean }>();
+    useEffect(() => {
+        if (!detailKey) return;
+        let active = true;
+        const [, ids] = JSON.parse(detailKey) as [string, string[]];
+        void fetchTripCatalogPlaces([ids, []]).then(
+            places => { if (active) setDetails({ key: detailKey, places }); },
+            () => { if (active) setDetails({ key: detailKey, places: [], error: true }); },
+        );
+        return () => { active = false; };
+    }, [detailKey]);
     useEffect(() => {
         if (!memberId) return;
         let active = true;
@@ -32,5 +48,8 @@ export function useSavedPlaces(memberId?: string) {
             setSaving(false);
         }
     }
-    return { saved, saving, toggle, savedError: Boolean(memberId && failedOwner === memberId), retry: () => setReload(value => value + 1) };
+    return { saved, saving, toggle,
+        savedDetails: details?.key === detailKey ? details.places : EMPTY_PLACES,
+        savedLoading: Boolean(includeDetails && memberId && failedOwner !== memberId && (bookmarks?.owner !== memberId || (detailKey && detailKey !== details?.key))),
+        savedError: Boolean(memberId && (failedOwner === memberId || (detailKey && detailKey === details?.key && details.error))), retry: () => setReload(value => value + 1) };
 }

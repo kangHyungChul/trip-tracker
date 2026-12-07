@@ -13,6 +13,7 @@ import { createTripActions, type TripActionResult } from '../lib/tripActions';
 import type { Candidate, Day, Stop, Trip } from '../types';
 import { useConfirm } from './useConfirm';
 import { useToast } from './useToast';
+import { useEffect, useRef } from 'react';
 
 export interface TripEditorUi {
     /** 목록·지도에서 이 항목을 선택 */
@@ -36,6 +37,11 @@ export function useTripEditor({ trip, day, getTrip, commit, update, ui }: {
     ui: TripEditorUi;
 }) {
     const toast = useToast();
+    const mounted = useRef(true);
+    useEffect(() => {
+        mounted.current = true;
+        return () => { mounted.current = false; };
+    }, []);
     const confirm = useConfirm();
     const actions = createTripActions({ getTrip, commit, update });
     function report<T>(result: TripActionResult<T>): T | undefined {
@@ -49,22 +55,33 @@ export function useTripEditor({ trip, day, getTrip, commit, update, ui }: {
         toggleDone: (id: string, done: boolean) => day && actions.toggleDone(day.id, id, done),
         reorderStops: (stops: Stop[]) => day && actions.reorderStops(day.id, stops),
 
-        async deleteStop(id: string) {
-            const title = day?.stops.find(stop => stop.id === id)?.title ?? '이 장소';
-            if (!(await confirm({ title: `'${title}'을(를) 일정에서 삭제할까요?`, message: '삭제한 장소는 되돌릴 수 없습니다.', confirmLabel: '삭제', danger: true }))) return;
-            if (!day) return;
-            actions.deleteStop(day.id, id);
+        deleteStop(id: string) {
+            const currentDay = getTrip().days.find(item => item.id === day?.id);
+            const index = currentDay?.stops.findIndex(stop => stop.id === id) ?? -1;
+            if (!currentDay || index < 0) return;
+            const stop = currentDay.stops[index];
+            actions.deleteStop(currentDay.id, id);
             ui.deselect(id);
-            toast('일정에서 장소를 삭제했습니다.');
+            toast('일정에서 장소를 삭제했습니다.', { label: '실행 취소', run: () => {
+                if (!mounted.current) { toast('여행 화면에서 실행을 취소할 수 있습니다.'); return; }
+                if (report(actions.restoreStop(currentDay.id, stop, index, currentDay.stops[index - 1]?.id, currentDay.stops[index + 1]?.id))) {
+                    toast('장소를 일정에 복원했습니다.');
+                }
+            } });
         },
 
         /** 장소 편집 저장. id 가 없으면 새 장소로 이 날짜 끝에 추가합니다. */
-        saveStop(input: Omit<Stop, 'id'> & { id?: string }) {
+        saveStop(input: Omit<Stop, 'id'> & { id?: string }, targetDayId?: string) {
             if (!day) return;
-            const stop = report(actions.saveStop(day.id, input));
+            const stop = report(actions.saveStop(day.id, input, targetDayId));
             if (!stop) return;
             ui.select(stop.id);
             ui.close('editStop');
+            if (targetDayId && targetDayId !== day.id) {
+                ui.showStop(targetDayId, stop.id);
+                toast('다른 날로 옮겼습니다. 변경된 구간의 이동수단을 확인해 주세요.');
+                return;
+            }
             toast(input.id ? '일정 변경 내용을 저장했습니다.' : '일정을 추가했습니다.');
         },
 

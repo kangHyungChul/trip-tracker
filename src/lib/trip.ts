@@ -5,7 +5,7 @@ import { isRecord as isObject } from './record';
 import { iconColor, isIconColor } from './iconColors';
 import { inferStopIcon, isStopIcon } from './stopIcons';
 import { CURRENCY_PATTERN, DEFAULT_CURRENCY } from './currency';
-import { isValidISODate, isValidTime } from './datetime';
+import { addDays, isValidISODate, isValidTime } from './datetime';
 import { BUSINESS_HOURS_KEYS, TRANSPORT_KEYS } from '../types';
 import type { CostUnit, Day, Candidate, CandidateCategory, Stop, TravelMode, Trip } from '../types';
 
@@ -272,9 +272,22 @@ export function blankDay(date = ''): Omit<Day, 'id'> {
 }
 
 /** 이름만으로 새 여행 만들기 (날짜는 나중에 하나씩 추가) */
-export function createTrip(title: string, baseRegion?: Trip['baseRegion']): Trip {
+export function tripDateCount(start: string, end: string): number | undefined {
+    if (!start && !end) return 0;
+    if (!isValidISODate(start) || !isValidISODate(end)) return undefined;
+    const count = (Date.parse(end) - Date.parse(start)) / 86_400_000 + 1;
+    return count >= 1 && count <= MAX_DAYS ? count : undefined;
+}
+
+export function createTrip(title: string, baseRegion?: Trip['baseRegion'], start = '', end = ''): Trip {
+    const count = tripDateCount(start, end);
+    if (count === undefined) throw new Error('여행 기간은 1~' + MAX_DAYS + '일로 지정해 주세요.');
+    const days = Array.from({ length: count }, (_, index): Day => ({
+        id: newId(), date: addDays(start, index), title: (index + 1) + '일차',
+        dateNote: '', subtitle: '', hotel: '', pace: '', warning: '', tight: false, costNote: '', stops: [],
+    }));
     return validateTrip({
         version: 3, id: newId(), title: title.trim(), companion: '', tagline: '', highlight: '', highlightSub: '',
-        travelers: 2, currency: DEFAULT_CURRENCY, notes: '', days: [], baseRegion,
+        travelers: 2, currency: DEFAULT_CURRENCY, notes: '', days, baseRegion,
     });
 }

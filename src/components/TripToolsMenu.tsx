@@ -1,27 +1,28 @@
 // 여행 화면의 "여행 도구" 메뉴. PC 상단 바와 휴대폰 상단 바가 같은 항목을 씁니다.
 // 휴대폰은 공간이 좁아 '여행 공유'와 주 메뉴(나의 여행·장소 탐색 등)도 이 메뉴 안에 넣습니다.
 
-import { Cloud, Ellipsis, MapPin, Pencil, Users, type LucideIcon } from 'lucide-react';
+import { Cloud, Ellipsis, List, Pencil, Users, type LucideIcon } from 'lucide-react';
 import { Dropdown } from './Dropdown';
 import { MemberNavigationLinks } from './MemberNavigation';
 
 const ITEM = 'flex min-h-10 items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium hover:bg-sunken';
 
-export function TripToolsMenu({ variant, triggerClassName, editable, owner, onShare, onEditInfo, onCorrect, onStorage, onExport }: {
+export function TripToolsMenu({ variant, triggerClassName, editable, owner, onShare, onEditInfo, onOverview, onStorage, onExport }: {
     variant: 'desktop' | 'phone';
     triggerClassName: string;
     editable: boolean;
     owner: boolean;
     onShare: () => void;
     onEditInfo: () => void;
-    onCorrect: () => void;
+    onOverview: () => void;
     onStorage: () => void;
     onExport: () => void;
 }) {
     const phone = variant === 'phone';
     const items: [string, LucideIcon, () => void][] = [
         ...(phone && owner ? [['여행 공유', Users, onShare] as [string, LucideIcon, () => void]] : []),
-        ...(editable ? [['여행 편집', Pencil, onEditInfo], ['전체 동선 좌표 보정', MapPin, onCorrect]] as [string, LucideIcon, () => void][] : []),
+        ['여행 전체 보기', List, onOverview],
+        ...(editable ? [['여행 편집', Pencil, onEditInfo]] as [string, LucideIcon, () => void][] : []),
         editable ? ['저장·백업', Cloud, onStorage] : ['백업 내려받기', Cloud, onExport],
     ];
     return (

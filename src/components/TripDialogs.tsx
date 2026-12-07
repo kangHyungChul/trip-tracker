@@ -19,6 +19,7 @@ import { StopWeather } from './StopWeather';
 import { ExternalLink, Fact } from './common';
 import { gmaps } from '../lib/links';
 import { stopDestination } from '../lib/itinerary';
+import { TripOverviewDialog } from './TripOverviewDialog';
 import { TripStorageDialog } from './TripStorageDialog';
 
 const DayEditDialog = lazy(() => import('./DayEditDialog').then(module => ({ default: module.DayEditDialog })));
@@ -27,9 +28,10 @@ const CandidateScheduleDialog = lazy(() => import('./CandidateScheduleDialog').t
 export type TripDialog =
     | { type: 'detail' | 'candidateDetail' | 'scheduleCandidate'; id: string }
     | { type: 'editStop' | 'editDay' | 'editCandidate'; id: string | null }
-    | { type: 'info' | 'storage' | 'correction' | 'sharing' | 'pickStop' | 'pickCandidate' };
+    | { type: 'info' | 'storage' | 'correction' | 'sharing' | 'pickStop' | 'pickCandidate' | 'overview' };
 
 interface Props extends Pick<ComponentProps<typeof TripStorageDialog>, 'getTrip' | 'replace' | 'saveStatus'> {
+    onOverviewDay: (id: string) => void;
     dialog: TripDialog | null;
     open: (dialog: TripDialog) => void;
     close: (type: TripDialog['type']) => void;
@@ -44,8 +46,8 @@ interface Props extends Pick<ComponentProps<typeof TripStorageDialog>, 'getTrip'
 }
 
 /** 여행 화면의 모든 모달. 보기 전용 사용자에게는 상세 보기만 엽니다. */
-export function TripDialogs({ dialog: requested, open, close: closeDialog, trip, day, visibleStops, catalog, catalogLoading, editable, owner, editor, getTrip, replace, saveStatus }: Props) {
-    const dialog = editable || requested?.type === 'detail' || requested?.type === 'candidateDetail' ? requested : null;
+export function TripDialogs({ dialog: requested, open, close: closeDialog, trip, day, visibleStops, catalog, catalogLoading, editable, owner, editor, getTrip, replace, saveStatus, onOverviewDay }: Props) {
+    const dialog = editable || requested?.type === 'detail' || requested?.type === 'candidateDetail' || requested?.type === 'overview' ? requested : null;
     const openStopEdit = (id: string | null) => open({ type: 'editStop', id });
     const detailId = dialog?.type === 'detail' ? dialog.id : null;
     const editStopId = dialog?.type === 'editStop' ? dialog.id : undefined;
@@ -60,6 +62,7 @@ export function TripDialogs({ dialog: requested, open, close: closeDialog, trip,
     const nextDate = lastDated ? addDays(lastDated.date, 1) : '';
     const detailStop = visibleStops && detailId ? visibleStops.find(stop => stop.id === detailId) ?? null : null;
     const editStop = day && editStopId ? day.stops.find(stop => stop.id === editStopId) ?? null : null;
+    const dayOptions = day && editStop ? { current: day.id, days: trip.days } : undefined;
     const editCandidate = editCandidateId ? trip.candidates?.find(candidate => candidate.id === editCandidateId) ?? null : null;
     const detailCandidate = trip.candidates?.find(candidate => candidate.id === detailCandidateId);
     const schedulingItem = trip.candidates?.find(item => item.id === scheduleCandidateId);
@@ -91,7 +94,7 @@ export function TripDialogs({ dialog: requested, open, close: closeDialog, trip,
             {dialog?.type === 'sharing' && owner && <TripCollaboratorsDialog id={trip.id} onClose={() => closeDialog('sharing')} />}
             <Suspense fallback={<LoadingSkeleton label="편집 화면 불러오는 중" count={2} className="fixed top-4 right-4 z-50 w-56 rounded-lg border border-line bg-paper p-2 shadow-pop" />}>
                 {schedulingCandidate && <CandidateScheduleDialog key={schedulingCandidate.id} candidate={schedulingCandidate} days={trip.days} initialDayId={day?.id ?? ''} onClose={() => closeDialog('scheduleCandidate')} onSave={editor.addCandidateToSchedule} />}
-                {editStopId !== undefined && (!editStop || (!catalogLoading && !editStopPlace && !linkedStop(editStop))) && <StopEditDialog open stop={editStop} hasPrevious={editStopId === null ? Boolean(day?.stops.length) : (day?.stops.findIndex(stop => stop.id === editStopId) ?? -1) > 0} bias={bias} currency={trip.currency} onClose={() => closeDialog('editStop')} onSave={editor.saveStop} />}
+                {editStopId !== undefined && (!editStop || (!catalogLoading && !editStopPlace && !linkedStop(editStop))) && <StopEditDialog open stop={editStop} dayOptions={dayOptions} hasPrevious={editStopId === null ? Boolean(day?.stops.length) : (day?.stops.findIndex(stop => stop.id === editStopId) ?? -1) > 0} bias={bias} currency={trip.currency} onClose={() => closeDialog('editStop')} onSave={editor.saveStop} />}
                 {editDayId !== undefined && <DayEditDialog
                     open
                     day={editDay}
@@ -122,12 +125,12 @@ export function TripDialogs({ dialog: requested, open, close: closeDialog, trip,
                 place={catalog.get(detailCandidate.id)} linked={linkedCandidate(detailCandidate)} loading={catalogLoading}
                 onClose={() => closeDialog('candidateDetail')} onEdit={editable ? () => open({ type: 'editCandidate', id: detailCandidate.id }) : undefined} />}
             {editStop && (editStopPlace || linkedStop(editStop)) && <TripCatalogPlaceDialog key={editStop.id + ':edit'} edit item={{ ...editStop, note: tripStopNote(editStop, trip.candidates) }}
-                place={editStopPlace} hasPrevious={(day?.stops.findIndex(item => item.id === editStop.id) ?? -1) > 0}
-                onClose={() => closeDialog('editStop')} onSave={settings => editor.saveStop({
+                place={editStopPlace} dayOptions={dayOptions} hasPrevious={(day?.stops.findIndex(item => item.id === editStop.id) ?? -1) > 0}
+                onClose={() => closeDialog('editStop')} onSave={(settings, targetDayId) => editor.saveStop({
                     ...editStop, ...settings, mode: settings.mode ?? editStop.mode,
                     transport: settings.mode && settings.mode !== editStop.mode ? undefined : editStop.transport,
                     catalogPlaceId: editStop.catalogPlaceId ?? editStopPlace?.id,
-                })} />}
+                }, targetDayId)} />}
             {editCandidate && (editCandidatePlace || linkedCandidate(editCandidate)) && <TripCatalogPlaceDialog key={editCandidate.id + ':edit'}
                 edit item={editCandidate} place={editCandidatePlace} onClose={() => closeDialog('editCandidate')}
                 onSave={({ note, catalogIcon, catalogIconColor }) => editor.saveCandidate({
@@ -145,12 +148,14 @@ export function TripDialogs({ dialog: requested, open, close: closeDialog, trip,
                 onClose={() => closeDialog('info')}
                 onSave={editor.saveInfo}
             />
+            {dialog?.type === 'overview' && <TripOverviewDialog trip={trip} onClose={() => closeDialog('overview')} onDay={id => { closeDialog('overview'); onOverviewDay(id); }} />}
             <TripStorageDialog
                 open={dialog?.type === 'storage'}
                 onClose={() => closeDialog('storage')}
                 getTrip={getTrip}
                 replace={replace}
                 saveStatus={saveStatus}
+                onCorrect={() => open({ type: 'correction' })}
             />
         </>
     );

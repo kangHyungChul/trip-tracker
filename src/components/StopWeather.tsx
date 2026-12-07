@@ -1,7 +1,7 @@
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { ChevronDown, CloudSun } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { Stop } from '../types';
+import type { Day, Stop } from '../types';
 import { localDateTime } from '../lib/planning';
 import { ExternalLink } from './common';
 
@@ -30,6 +30,31 @@ function forecast(lat: number, lng: number, date: string) {
         });
     cache.set(key, { expires: Date.now() + 30 * 60_000, request });
     return request;
+}
+
+export function DayWeather({ day, timeZone }: { day: Day; timeZone?: string }) {
+    const place = day.stops.find(stop => stop.lat !== 0 || stop.lng !== 0);
+    const daysUntil = (Date.parse(day.date) - Date.parse(localDateTime(timeZone, new Date()).date)) / 86_400_000;
+    if (!place || !(daysUntil >= 0 && daysUntil < 16)) return null;
+    return <DayForecast key={[day.date, place.lat, place.lng].join('/')} date={day.date} place={place} />;
+}
+
+function DayForecast({ date, place }: { date: string; place: Stop }) {
+    const { lat, lng } = place;
+    const [result, setResult] = useState<Hourly>();
+    useEffect(() => {
+        let active = true;
+        void forecast(lat, lng, date).then(data => { if (active) setResult(data); }, () => {});
+        return () => { active = false; };
+    }, [lat, lng, date]);
+    const temperatures = result?.temperature_2m.filter(value => value !== null);
+    if (!temperatures?.length) return null;
+    const rain = result?.precipitation_probability.filter(value => value !== null);
+    return <p className="mt-1 flex items-center gap-1 truncate text-xs text-muted">
+        <CloudSun className="size-3.5 shrink-0" aria-hidden="true" />
+        <span className="truncate">{place.title} 기준 · {Math.round(Math.min(...temperatures))}~{Math.round(Math.max(...temperatures))}°C
+            {!!rain?.length && ` · 강수 최대 ${Math.max(...rain)}%`}</span>
+    </p>;
 }
 
 export function StopWeather({ stop, date, timeZone }: { stop: Stop; date: string; timeZone?: string }) {

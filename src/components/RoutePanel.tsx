@@ -8,7 +8,7 @@ import { stopCoordinates } from '../lib/itinerary';
 import { mapsDirections } from '../lib/links';
 import { ExternalLink } from './common';
 
-import { MAP_ICON_BUTTON, ROUTE_COLORS, type MapVariant } from './mapPresentation';
+import { MAP_ICON_BUTTON, type MapVariant } from './mapPresentation';
 
 interface Props {
     stops: Stop[];
@@ -16,12 +16,10 @@ interface Props {
     bottomInset: number;
     open: boolean;
     setOpen: (open: boolean) => void;
-    routeColor: string;
-    setRouteColor: (color: string) => void;
     route: ReturnType<typeof useRouteCalculation>;
 }
 
-export function RoutePanel({ stops, variant, bottomInset, open: routePanelOpen, setOpen, routeColor, setRouteColor, route }: Props) {
+export function RoutePanel({ stops, variant, bottomInset, open: routePanelOpen, setOpen, route }: Props) {
     const fill = variant === 'fill';
     const desktop = variant === 'panel';
     const { currentRoute, routesVisible, setRoutesVisible, hasRoutePaths, calculateRoutes, hadRoute } = route;
@@ -43,20 +41,6 @@ export function RoutePanel({ stops, variant, bottomInset, open: routePanelOpen, 
                     최신 경로 조회
                 </button>}
             </div>
-            <fieldset className="mt-2 mb-1">
-                <legend className="mb-1 text-xs text-muted">경로 색상</legend>
-                <div className="flex flex-wrap gap-1.5">
-                    {ROUTE_COLORS.map(color => (
-                        <label key={color.value} className={`chip cursor-pointer gap-1.5 px-2.5 text-xs ${routeColor === color.value ? 'border-primary bg-primary-soft font-semibold text-primary-ink' : 'text-ink'}`}>
-                            <input type="radio" name="route-color" value={color.value} checked={routeColor === color.value} onChange={() => setRouteColor(color.value)} className="sr-only peer" />
-                            <span className="flex items-center gap-1.5 rounded peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary">
-                                <span aria-hidden="true" className="h-1.5 w-5 rounded-full ring-2 ring-white" style={{ backgroundColor: color.value }} />
-                                {color.name}
-                            </span>
-                        </label>
-                    ))}
-                </div>
-            </fieldset>
             {currentRoute && !currentRoute.loading && !currentRoute.error && progress.hasMissingRoutes && (
                 <p className="mt-2 text-xs leading-relaxed text-muted">
                     Google에서 일부 구간의 경로를 반환하지 않았습니다. 지원 지역·이동수단과 장소 좌표를 확인해 주세요.

@@ -3,7 +3,7 @@
 //  - 손잡이·제목 영역을 쓸어올리거나 내리면 높이가 바뀌고, 손을 떼면 가장 가까운 단계(빠르게 튕기면 그 방향 다음 단계)에 멈춥니다.
 //  - 목록 부분: full 이 아닐 때는 쓸어올리면 시트가 커지고, full 일 때는 목록이 스크롤됩니다.
 //    full 에서 목록이 맨 위일 때 아래로 쓸면 시트가 내려갑니다.
-//  - 손잡이를 탭하면 peek → half → full → half 순으로 바뀝니다.
+//  - 손잡이를 탭하면 peek → half → full → peek 순으로 바뀝니다.
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 
@@ -18,7 +18,7 @@ const FLICK_SPEED = 0.4;
 /** 손가락이 이만큼(px) 움직여야 시트 끌기인지 목록 스크롤인지 판단합니다. (단순 탭과 구분) */
 const DRAG_SLOP = 6;
 /** 탭할 때 바뀌는 다음 단계 */
-const NEXT_ON_TAP: Record<SheetSnap, SheetSnap> = { peek: 'half', half: 'full', full: 'half' };
+const NEXT_ON_TAP: Record<SheetSnap, SheetSnap> = { peek: 'half', half: 'full', full: 'peek' };
 
 interface BottomSheetProps {
     snap: SheetSnap;
@@ -190,7 +190,7 @@ export function BottomSheet({ snap, onSnapChange, onHeightsChange, label = '일�
                 <button
                     type="button"
                     onClick={() => onSnapChange(NEXT_ON_TAP[snap])}
-                    aria-label={snap === 'full' ? '목록 줄이기' : '목록 펼치기'}
+                    aria-label={snap === 'full' ? '목록 접기' : '목록 펼치기'}
                     className="flex w-full justify-center rounded-none pt-3 pb-2"
                 >
                     <span className="block h-1 w-9 rounded-full bg-line-strong" />
@@ -198,7 +198,7 @@ export function BottomSheet({ snap, onSnapChange, onHeightsChange, label = '일�
                 {header}
             </div>
             {/* overscroll-contain: 목록 끝까지 스크롤해도 바깥(페이지)이 같이 움직이지 않게 */}
-            <div ref={scrollerRef} className={`min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-[max(2rem,env(safe-area-inset-bottom))] ${contentPadding}`}>
+            <div inert={snap === 'peek'} ref={scrollerRef} className={`min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-[max(2rem,env(safe-area-inset-bottom))] ${contentPadding}`}>
                 {children}
             </div>
         </div>

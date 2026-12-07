@@ -28,7 +28,8 @@ import { errorMessage } from '../lib/errors';
 import { BASE_MAP_OPTIONS, DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM, PLACE_MAP_ZOOM } from '../lib/googleMaps';
 import { memberAuthConfigured } from '../lib/memberAuth';
 import { CATALOG_SEARCH_LIMIT, catalogPlaceMarker, NEARBY_RADII, radiusLabel, type CatalogPlace, type PlaceResult, type SearchArea } from '../lib/placeCatalog';
-import { placeCategoryLabel } from '../lib/placeCategories';
+import { matchesPlaceSearch, placeSearchKeyword } from '../lib/placeSearchText';
+import { categoryMatches, placeCategoryLabel } from '../lib/placeCategories';
 
 type Bounds = Extract<SearchArea, { south: number }>;
 const placeResultPosition = ({ place }: PlaceResult) => place.lat === null || place.lng === null ? null : { lat: place.lat, lng: place.lng };
@@ -53,8 +54,9 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     const [activePlaceId, setActivePlaceId] = useState<string>();
     const { user } = useMemberAccount();
     const authenticated = Boolean(user);
-    const { saved, saving, savedError, retry, toggle } = useSavedPlaces(user?.id);
     const [savedOnly, setSavedOnly] = useState(false);
+    const [savedKeyword, setSavedKeyword] = useState('');
+    const { saved, saving, savedError, savedLoading, savedDetails, retry, toggle } = useSavedPlaces(user?.id, savedOnly);
     const target = useTripTarget({ authenticated, initialTripId, initialDayId });
     const initialPosition = target.initialPosition;
     const { places, initialized, nearbyArea, mode, searchedViewport, submittedKeyword, loading, status, error, setError, runSearch }
@@ -70,9 +72,12 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
         disabled={!memberAuthConfigured || !initialized} scroll />;
 
     const visible = useMemo(() => {
-        const filtered = authenticated && savedOnly ? places.filter(result => saved.includes(result.place.id)) : places;
-        return ready ? filtered.filter(({ place }) => viewport && isPlaceInViewport(place, viewport)) : filtered;
-    }, [authenticated, savedOnly, places, saved, ready, viewport]);
+        if (savedOnly) return savedDetails.filter(place => categoryMatches(place.category, category)
+            && matchesPlaceSearch(placeSearchKeyword(savedKeyword), [place.name, place.local_name, place.aliases, place.address].filter(Boolean)))
+            .map(place => ({ place, distance_m: null }));
+        return ready ? places.filter(({ place }) => viewport && isPlaceInViewport(place, viewport)) : places;
+    }, [savedOnly, savedDetails, category, savedKeyword, places, ready, viewport]);
+    const listLoading = savedOnly ? savedLoading : loading;
     const groups = groupCatalogPlaces(visible.map(({ place, distance_m }) => ({ ...place, distance_m })), regions);
 
     function updateViewport(event: MapEvent) {
@@ -91,21 +96,25 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
 
     function search(event: FormEvent) {
         event.preventDefault();
+        if (savedOnly) return;
         void runSearch(!region.region && !keyword.trim() ? { mode: 'viewport' } : { mode: 'keyword' }, keyword, category, region);
     }
 
     function selectCategory(next: string[]) {
         setCategory(next);
+        if (savedOnly) return;
         void runSearch(nearbyArea ? { mode: 'nearby', radius: nearbyArea.radius, center: nearbyArea }
             : { mode: mode === 'keyword' ? 'keyword' : 'viewport' }, submittedKeyword, next, region);
     }
 
     function selectRegion(next: CatalogRegionFilter) {
+        setSavedOnly(false);
         void runSearch({ mode: next.region || submittedKeyword.trim() ? 'keyword' : 'viewport' }, submittedKeyword, category, next)
             .then(success => { if (success) setRegion(next); });
     }
 
     function searchNearby(nextRadius: number) {
+        setSavedOnly(false);
         void runSearch({ mode: 'nearby', radius: nextRadius }, submittedKeyword, category, ALL_CATALOG_REGIONS)
             .then(success => {
                 if (success) {
@@ -122,7 +131,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
 
     const viewportSearch = <button type="button" className="btn min-h-10 rounded-full border-line bg-paper px-3 text-ink shadow-pop hover:bg-bg"
         disabled={!memberAuthConfigured || loading}
-        onClick={() => void runSearch({ mode: 'viewport' }, submittedKeyword, category, region)}>
+        onClick={() => { setSavedOnly(false); void runSearch({ mode: 'viewport' }, submittedKeyword, category, region); }}>
         <Search className="size-4" aria-hidden="true" />이 지역에서 검색
     </button>;
     const gpsButton = <button type="button" className="icon-btn size-10 shrink-0 border border-line bg-paper text-ink shadow-pop"
@@ -141,10 +150,12 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                         <form id="place-search" onSubmit={search} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
                             <label className="relative min-w-0">
                                 <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint" aria-hidden="true" />
-                                <input className={field + ' pl-9'} aria-label="장소 검색" placeholder={initialTripId ? '등록된 장소 이름 검색' : '장소 이름·현지어·주소'} value={keyword} onChange={event => setKeyword(event.target.value)} />
+                                <input className={field + ' pl-9'} aria-label={savedOnly ? '저장한 장소 검색' : '장소 검색'}
+                                    placeholder={savedOnly ? '저장한 장소 검색' : initialTripId ? '등록된 장소 이름 검색' : '장소 이름·현지어·주소'}
+                                    value={savedOnly ? savedKeyword : keyword} onChange={event => (savedOnly ? setSavedKeyword : setKeyword)(event.target.value)} />
                             </label>
 
-                            <button className="btn btn-primary shrink-0" disabled={!memberAuthConfigured || loading}>검색</button>
+                            {!savedOnly && <button className="btn btn-primary shrink-0" disabled={!memberAuthConfigured || loading}>검색</button>}
                         </form>
                         {!compact && categoryFilters}
                         {!compact && <div className="grid min-w-0 gap-2 border-t border-line pt-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
@@ -184,7 +195,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                                 defaultCenter={initialPosition ?? DEFAULT_MAP_CENTER} {...BASE_MAP_OPTIONS} fullscreenControl={!isPhone}
                                 onBoundsChanged={(event: MapCameraChangedEvent) => { map.current = event.map; }}
                                 onIdle={updateViewport}>
-                                <NearbyCircle area={nearbyArea} />
+                                {!savedOnly && <NearbyCircle area={nearbyArea} />}
                                 <MyLocationMarker position={myLocation.position ?? (nearbyArea ? { lat: nearbyArea.lat, lng: nearbyArea.lng } : null)} />
                                 <MapClusters items={visible} positionOf={placeResultPosition} render={({ place }) => {
                                     if (place.lat === null || place.lng === null) return null;
@@ -217,19 +228,19 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                 </>} heading={
                         <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line px-4 py-2">
                             <div>
-                                <h2 className="font-semibold">{ready ? '지도에 보이는 장소' : '검색 결과'} {!loading && <span className="text-sm font-normal tabular-nums text-muted">{visible.length}</span>}</h2>
-                                {status && !loading && <p role="status" className="mt-1 text-xs text-muted">{status}</p>}
+                                <h2 className="font-semibold">{savedOnly ? '저장한 장소' : ready ? '지도에 보이는 장소' : '검색 결과'} {!listLoading && <span className="text-sm font-normal tabular-nums text-muted">{visible.length}</span>}</h2>
+                                {!savedOnly && status && !loading && <p role="status" className="mt-1 text-xs text-muted">{status}</p>}
                             </div>
-                            {authenticated && <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={savedOnly} onChange={event => setSavedOnly(event.target.checked)} />저장한 장소만</label>}
+                            {authenticated && <button type="button" className="chip" aria-pressed={savedOnly} onClick={() => setSavedOnly(value => !value)}>{savedOnly ? '지도 결과 보기' : '저장한 장소 보기'}</button>}
                         </div>
                 }>
                         {compact && <div className="border-b border-line px-3 py-2">{categoryFilters}</div>}
                         {authenticated && savedError && <p role="alert" className="px-4 py-2 text-sm text-danger">저장한 장소를 불러오지 못했습니다. <button type="button" className="underline" onClick={retry}>다시 불러오기</button></p>}
-                        {!loading && places.length >= CATALOG_SEARCH_LIMIT && <p role="status" className="shrink-0 border-b border-line bg-primary-soft px-4 py-2 text-xs text-primary-ink">
+                        {!savedOnly && !loading && places.length >= CATALOG_SEARCH_LIMIT && <p role="status" className="shrink-0 border-b border-line bg-primary-soft px-4 py-2 text-xs text-primary-ink">
                             검색 한도인 {CATALOG_SEARCH_LIMIT}곳까지 불러왔습니다. 검색 조건을 좁히거나 지도를 확대하고 ‘이 지역에서 검색’을 눌러 더 좁은 범위를 확인하세요.
                         </p>}
                         <div id="explorer-results" className="min-w-0">
-                            {loading ? <LoadingSkeleton label="장소 검색 중" count={5} className="p-2" /> : (
+                            {listLoading ? <LoadingSkeleton label="장소 검색 중" count={5} className="p-2" /> : (
                             <CatalogRegionList groups={groups} className="min-w-0"
                                 renderPlace={place => <li key={place.id} className={`flex items-center border-l-2 ${activePlaceId === place.id ? 'border-primary bg-primary-soft' : 'border-transparent'}`}>
                                     <button type="button" aria-pressed={activePlaceId === place.id}
@@ -255,11 +266,11 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                                         </button>
                                     )}
                                 </li>} />)}
-                            {!visible.length && !loading && !error && !(savedOnly && savedError) && (
+                            {!visible.length && !listLoading && (savedOnly || !error) && !(savedOnly && savedError) && (
                                 <div className="grid justify-items-center gap-2 px-6 py-10 text-center text-sm text-muted">
                                     <MapPin className="size-6" aria-hidden="true" />
-                                    <p className="font-medium text-ink">{ready ? '지도에 표시된 장소가 없습니다.' : '검색 결과가 없습니다.'}</p>
-                                    {ready && <p>지도를 이동한 뒤 ‘이 지역에서 검색’을 누르거나 검색 조건을 바꿔 보세요.</p>}
+                                    <p className="font-medium text-ink">{savedOnly ? '조건에 맞는 저장 장소가 없습니다.' : ready ? '지도에 표시된 장소가 없습니다.' : '검색 결과가 없습니다.'}</p>
+                                    {!savedOnly && ready && <p>지도를 이동한 뒤 ‘이 지역에서 검색’을 누르거나 검색 조건을 바꿔 보세요.</p>}
                                 </div>
                             )}
                         </div>

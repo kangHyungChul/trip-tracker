@@ -4,7 +4,6 @@ import { stopCoordinates } from '../lib/itinerary';
 import { businessStatus, modeLabels } from '../lib/planning';
 import type { Stop } from '../types';
 import { ExternalLink, SourceLink } from './common';
-import { StopWeather } from './StopWeather';
 import { formatRouteDuration } from '../lib/routes';
 
 export function VehicleLeg({ origin, destination, durationMillis }: { origin: Stop; destination: Stop; durationMillis?: number | null }) {
@@ -35,11 +34,4 @@ export function HoursSummary({ stop, date, compact = false, inline = false }: { 
         {status}{!compact && stop.businessHours?.checkedAt && ` · ${stop.businessHours.checkedAt} 확인`}
         {!compact && stop.businessHours?.source && <> · <SourceLink url={stop.businessHours.source} label="공식 영업정보" /></>}
     </p>;
-}
-
-export function ScheduleExtras({ stop, date, timeZone }: { stop: Stop; date: string; timeZone?: string }) {
-    return <div className="mt-2 space-y-1.5">
-        <HoursSummary stop={stop} date={date} compact />
-        <StopWeather stop={stop} date={date} timeZone={timeZone} />
-    </div>;
 }

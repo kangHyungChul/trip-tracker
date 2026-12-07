@@ -87,20 +87,10 @@ function InfoForm({ info, onClose, onSave }: TripInfoDialogProps) {
                     동행 (날짜 옆에 표시, 예: 부모님과 둘이)
                     <input maxLength={300} {...bind('companion')} />
                 </label>
-                <label className="field">
-                    한 줄 소개
-                    <input maxLength={300} {...bind('tagline')} />
-                </label>
-                <div className="grid grid-cols-2 gap-x-3.5 max-phone:grid-cols-1">
-                    <label className="field">
-                        강조 문구 (예: 전 일정 렌터카)
-                        <input maxLength={300} {...bind('highlight')} />
-                    </label>
-                    <label className="field">
-                        강조 보조 문구 (예: 호텔 2박)
-                        <input maxLength={300} {...bind('highlightSub')} />
-                    </label>
-                </div>
+                {[draft.tagline, draft.highlight, draft.highlightSub].some(Boolean) && <details className="mb-4 text-sm">
+                    <summary className="cursor-pointer font-medium">기존 소개·강조 문구</summary>
+                    <div className="mt-2 grid gap-1 text-muted">{[draft.tagline, draft.highlight, draft.highlightSub].map((text, index) => text && <p key={index} className="wrap-anywhere">{text}</p>)}</div>
+                </details>}
                 <div className="grid grid-cols-2 gap-x-3.5 max-phone:grid-cols-1">
                     <label className="field">
                         통화 (장소 금액·비용 합계 단위)

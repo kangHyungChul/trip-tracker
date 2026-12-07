@@ -14,8 +14,8 @@ describe('일정·후보 공통 UI', () => {
         const [batch] = buildRouteBatches(stops);
         const results = [{ batch, data: { path: [{ lat: 31, lng: 130 }, { lat: 32, lng: 131 }], legs: [], warnings: [], geometryOnly: true } }];
         const markup = renderToStaticMarkup(<RoutePanel
-            stops={stops} variant="panel" open bottomInset={0} routeColor="#123456"
-            setOpen={() => {}} setRouteColor={() => {}}
+            stops={stops} variant="panel" open bottomInset={0}
+            setOpen={() => {}}
             route={{
                 currentRoute: { key: 'test', scope: null, loading: false, error: '', results },
                 routesVisible: false, routeResults: undefined, hasRoutePaths: true, hadRoute: true,

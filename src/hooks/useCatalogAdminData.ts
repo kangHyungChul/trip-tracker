@@ -74,9 +74,12 @@ export function useCatalogAdminData({ onLoadError }: { onLoadError: (message: st
     }
 
     /** 여행 JSON 의 장소 중 아직 없는 것을 비공개 초안으로 가져오고, 가져온 수를 돌려줍니다. */
-    async function importFromTrip(file: File) {
-        const places = catalogDraftsFromTrip(JSON.parse(await file.text()), drafts);
+    async function importFromTrip(file: File, approve: (added: number, skipped: number) => Promise<boolean>) {
+        const payload: unknown = JSON.parse(await file.text());
+        const places = catalogDraftsFromTrip(payload, drafts);
         if (!places.length) return 0;
+        const duplicateCount = catalogDraftsFromTrip(payload, []).length - places.length;
+        if (!await approve(places.length, duplicateCount)) return undefined;
         const imported = await importCatalogDrafts(places);
         setDrafts(items => [...items, ...imported].sort(byName));
         return places.length;

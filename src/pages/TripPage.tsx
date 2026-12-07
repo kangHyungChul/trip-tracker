@@ -24,8 +24,6 @@ import { useRouteCalculation } from '../hooks/useRouteCalculation';
 import { lastDayKey, readItem, writeItem } from '../lib/storage';
 import { formatDateRange } from '../lib/tripSummary';
 import { requestConflictPrompt } from '../lib/sync';
-import { useAutoLocateCandidates } from '../hooks/useAutoLocateCandidates';
-import { useMapsReady } from '../hooks/useMaps';
 import { DESKTOP_QUERY, SHEET_QUERY, useMediaQuery } from '../hooks/useMediaQuery';
 import { useToast } from '../hooks/useToast';
 import { useTrip } from '../hooks/useTrip';
@@ -49,8 +47,6 @@ export function TripPage({ initialTrip }: TripPageProps) {
     const editable = permission !== 'viewer';
     const owner = permission === 'owner';
     // 좌표 없는 후보가 있으면 지도 스크립트가 준비된 뒤 자동으로 위치를 찾아 채웁니다.
-    const mapsReady = useMapsReady();
-    useAutoLocateCandidates(trip, update, editable && mapsReady, toast);
 
     // ── 화면 상태 ──
     const [selectedDayId, setSelectedDayId] = useState(() => readItem(lastDayKey(trip.id)) ?? '');
@@ -220,7 +216,7 @@ export function TripPage({ initialTrip }: TripPageProps) {
         editable, owner,
         onShare: () => setDialog({ type: 'sharing' }),
         onEditInfo: () => setDialog({ type: 'info' }),
-        onCorrect: () => setDialog({ type: 'correction' }),
+        onOverview: () => setDialog({ type: 'overview' }),
         onStorage: () => setDialog({ type: 'storage' }),
         onExport: () => exportTrip(getTrip()),
     };
@@ -291,7 +287,7 @@ export function TripPage({ initialTrip }: TripPageProps) {
         setCategories(current => ({ ...current, [view]: value }));
         setFocusRequest(null);
     };
-    const heading = (layout: 'desktop' | 'phone' | 'regular') => day && <PlannerHeading day={day} candidates={view === 'candidates'} tripTitle={trip.title} layout={layout}
+    const heading = (layout: 'desktop' | 'phone' | 'regular') => day && <PlannerHeading day={day} candidates={view === 'candidates'} tripTitle={trip.title} layout={layout} timeZone={trip.timeZone}
         onEditDay={editable ? () => setDialog({ type: 'editDay', id: day.id }) : undefined}
         onAdd={editable ? () => setDialog({ type: view === 'candidates' ? 'pickCandidate' : 'pickStop' }) : undefined} />;
 
@@ -322,8 +318,8 @@ export function TripPage({ initialTrip }: TripPageProps) {
     const dayInfo = day && !searchPins && (!editable || !reorder) && <DayInfoPanel day={day} trip={trip}
         onTravelersChange={editable ? editor.setTravelers : undefined} onEditInfo={editable ? () => setDialog({ type: 'info' }) : undefined} />;
 
-    const schedule = day && <ScheduleList day={day} stops={visibleStops ?? day.stops}
-        matchingIds={searchPins} routeResults={route.currentRoute?.results} selectedId={selectedId} timeZone={trip.timeZone} onFocus={focusItem} onToggleDone={editable ? editor.toggleDone : undefined}
+    const schedule = day && <ScheduleList date={day.date} stops={visibleStops ?? day.stops}
+        matchingIds={searchPins} routeResults={route.currentRoute?.results} selectedId={selectedId} onFocus={focusItem} onToggleDone={editable ? editor.toggleDone : undefined}
         onDetail={openDetail} />;
 
     const listSection = day && <TripListSection stops={day.stops} candidateCount={trip.candidates?.length ?? 0}
@@ -336,7 +332,7 @@ export function TripPage({ initialTrip }: TripPageProps) {
         category={category} onCategoryChange={changeCategory} onEditStop={openStopEdit} onDeleteStop={editor.deleteStop} candidates={candidateList} schedule={schedule} />;
 
     /** 모달 모음 (모든 구성 공통) */
-    const dialogs = <TripDialogs dialog={dialog} open={setDialog} close={closeDialog} trip={trip} day={day} visibleStops={visibleStops}
+    const dialogs = <TripDialogs onOverviewDay={selectDay} dialog={dialog} open={setDialog} close={closeDialog} trip={trip} day={day} visibleStops={visibleStops}
         catalog={catalog} catalogLoading={catalogLoading} editable={editable} owner={owner} editor={editor}
         getTrip={getTrip} replace={replace} saveStatus={saveStatus} />;
 

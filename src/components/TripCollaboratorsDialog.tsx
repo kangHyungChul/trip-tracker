@@ -14,7 +14,6 @@ const roleLabels = { viewer: '보기만', editor: '편집 가능' };
 export function TripCollaboratorsDialog({ id, onClose }: { id: string; onClose: () => void }) {
     const emailId = useId();
     const [email, setEmail] = useState('');
-    const [verified, setVerified] = useState('');
     const [role, setRole] = useState<CollaboratorRole>('viewer');
     const [members, setMembers] = useState<TripCollaborator[]>();
     const [loadError, setLoadError] = useState('');
@@ -33,23 +32,16 @@ export function TripCollaboratorsDialog({ id, onClose }: { id: string; onClose: 
         event.preventDefault();
         const address = email.trim();
         if (!address || pending) return;
-        if (verified !== address) {
-            void run('check', async () => {
-                const result = await checkTripInvitee(id, address);
-                if (result !== 'available') {
-                    setNotice(result === 'existing' ? '이미 추가된 회원입니다. 아래 목록에서 권한을 변경할 수 있습니다.'
-                        : '추가할 수 있는 회원을 찾지 못했습니다. 상대방의 가입 이메일과 인증 상태를 확인해 주세요.');
-                    return;
-                }
-                setVerified(address);
-                setNotice('추가할 수 있는 회원입니다. 공유 권한을 선택해 주세요.');
-            });
-            return;
-        }
+        setNotice('');
         void run('invite', async () => {
+            const result = await checkTripInvitee(id, address);
+            if (result !== 'available') {
+                setNotice(result === 'existing' ? '이미 추가된 회원입니다. 아래 목록에서 권한을 변경할 수 있습니다.'
+                    : '이메일 인증을 마친 회원을 찾지 못했습니다. 입력한 이메일을 확인해 주세요.');
+                return;
+            }
             await inviteTripCollaborator(id, address, role);
             setEmail('');
-            setVerified('');
             setRole('viewer');
             setNotice('공유했습니다. 상대방의 나의 여행 목록에 바로 표시됩니다.');
             setMembers(await listTripCollaborators(id));
@@ -78,15 +70,14 @@ export function TripCollaboratorsDialog({ id, onClose }: { id: string; onClose: 
                 <label htmlFor={emailId} className="text-sm font-medium">회원 이메일</label>
                 <div className="flex items-center gap-2">
                     <input id={emailId} type="email" className="h-10 min-w-0 flex-1" autoComplete="email" required maxLength={320}
-                        disabled={!!pending} value={email} onChange={event => { setEmail(event.target.value); setVerified(''); setNotice(''); }} />
-                    {!verified && <button type="submit" className="btn btn-outline h-10 shrink-0 px-3" disabled={!!pending || !email.trim()}>회원 확인</button>}
+                        disabled={!!pending} value={email} onChange={event => { setEmail(event.target.value); setNotice(''); }} />
                 </div>
-                {verified && <div className="flex flex-wrap items-end gap-2">
+                {notice && <p role="status" className="text-sm">{notice}</p>}
+                <div className="flex flex-wrap items-end gap-2"><span className="self-center text-sm font-medium">공유 권한</span>
                     <PermissionSelect label="공유 권한" value={role} disabled={!!pending} onChange={setRole} />
-                    <button type="submit" className="btn btn-primary min-h-10" disabled={!!pending}>공동 작업자 추가</button>
-                </div>}
+                    <button type="submit" className="btn btn-primary min-h-10" disabled={!!pending || !email.trim()}>여행 공유</button>
+                </div>
             </form>
-            {notice && <p role="status" className="text-sm">{notice}</p>}
             <div className="border-t border-line pt-3">
                 <h3 className="m-0 text-sm font-semibold">공동 작업자</h3>
                 <p className="mt-1 text-xs text-muted">여행 삭제와 공유 관리 권한은 여행 소유자에게 있습니다.</p>

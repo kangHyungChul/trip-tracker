@@ -1,20 +1,19 @@
 import { Fragment, type ComponentProps } from 'react';
-import type { Day, Stop } from '../types';
-import { ScheduleExtras, VehicleLeg } from './ScheduleExtras';
+import type { Stop } from '../types';
+import { HoursSummary, VehicleLeg } from './ScheduleExtras';
 import { EmptyList } from './common';
 import { StopCard } from './StopCard';
 import type { RouteResult } from '../lib/routeRequests';
 
 interface Props extends Pick<ComponentProps<typeof StopCard>, 'onFocus' | 'onToggleDone' | 'onDetail'> {
-    day: Day;
+    date: string;
     stops: Stop[];
     matchingIds?: ReadonlySet<string>;
     routeResults?: RouteResult[];
     selectedId: string;
-    timeZone?: string;
 }
 
-export function ScheduleList({ day, stops, matchingIds, routeResults, selectedId, timeZone, ...cardActions }: Props) {
+export function ScheduleList({ date, stops, matchingIds, routeResults, selectedId, ...cardActions }: Props) {
     const matches = stops.flatMap((stop, index) => {
         return !matchingIds || matchingIds.has(stop.id) ? [{ stop, index }] : [];
     });
@@ -29,7 +28,7 @@ export function ScheduleList({ day, stops, matchingIds, routeResults, selectedId
         return <Fragment key={stop.id}>
             {previous && (!matchingIds || matchingIds.has(previous.id)) && <VehicleLeg origin={previous} destination={stop} durationMillis={duration} />}
             <StopCard {...cardActions} stop={stop} number={index + 1} selected={stop.id === selectedId}
-                extras={<ScheduleExtras stop={stop} date={day.date} timeZone={timeZone} />} />
+                extras={<HoursSummary stop={stop} date={date} compact />} />
         </Fragment>;
     });
 }

@@ -1,10 +1,12 @@
 import { Pencil, Plus } from 'lucide-react';
+import { DayWeather } from './StopWeather';
 import type { Day } from '../types';
 
 interface Props {
     day: Day;
     candidates: boolean;
     tripTitle: string;
+    timeZone?: string;
     layout: 'desktop' | 'phone' | 'regular';
     onEditDay?: () => void;
     onAdd?: () => void;
@@ -17,7 +19,7 @@ const layouts = {
 };
 
 /** 화면별 크기만 달리하고, 탭의 제목·편집·추가 동작은 한곳에서 관리합니다. */
-export function PlannerHeading({ day, candidates, tripTitle, layout, onEditDay, onAdd }: Props) {
+export function PlannerHeading({ day, candidates, tripTitle, layout, timeZone, onEditDay, onAdd }: Props) {
     const styles = layouts[layout];
     const title = candidates ? '장소 후보' : day.title;
     const subtitle = candidates ? '여행 전체 공통' : layout === 'desktop' ? tripTitle : [day.subtitle, day.hotel].filter(Boolean).join(' · ');
@@ -29,6 +31,7 @@ export function PlannerHeading({ day, candidates, tripTitle, layout, onEditDay, 
                 <Heading className={styles.title} title={title}>{title}</Heading>
                 {!candidates && onEditDay && <button type="button" className="icon-btn icon-btn-sm" onClick={onEditDay} aria-label="날짜 편집" title="날짜 편집"><Pencil className="size-4" /></button>}
             </div>
+            {!candidates && <DayWeather day={day} timeZone={timeZone} />}
         </div>
         {onAdd && <button type="button" className={`btn shrink-0 print:hidden ${layout === 'phone' ? 'min-h-10 px-2 text-primary-ink hover:underline' : 'btn-primary'}`} onClick={onAdd}>
             <Plus className="size-4" aria-hidden="true" />{candidates ? '후보 추가' : '장소 추가'}

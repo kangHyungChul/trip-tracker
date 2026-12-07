@@ -21,7 +21,7 @@ import { MyLocationMarker } from './MyLocationMarker';
 import { SamePlaceList } from './SamePlaceList';
 import { stopCategory } from '../lib/placeCategories';
 import { BASE_MAP_OPTIONS, DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM, PLACE_MAP_ZOOM } from '../lib/googleMaps';
-import { MAP_ICON_BUTTON, ROUTE_COLORS, type MapVariant } from './mapPresentation';
+import { MAP_ICON_BUTTON, ROUTE_COLOR, type MapVariant } from './mapPresentation';
 import { RoutePanel } from './RoutePanel';
 import { MapClusters } from './MapClusters';
 import { RoutePolylines } from './RoutePolylines';
@@ -148,7 +148,6 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
         setHiddenCategories(new Set());
         setShowCandidates(true);
     };
-    const [routeColor, setRouteColor] = useState<string>(ROUTE_COLORS[0].value);
     const myLocation = useMyLocation();
     const routeResults = searchPins ? undefined : route.routeResults;
     /** 지도 영역 요소 (목록에서 선택했을 때 지도가 화면 밖이면 스크롤하기 위해) */
@@ -266,7 +265,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
                     onClick={() => setInfoId(null)}
                     className={`${fill || desktop ? 'h-full' : MAP_HEIGHT}`}
                 >
-                    <RoutePolylines results={routeResults} color={routeColor} />
+                    <RoutePolylines results={routeResults} color={ROUTE_COLOR} />
                     <MapClusters items={groupEntries} positionOf={mapItemGroupPosition}
                         countOf={([, group]) => group.length} render={([key, group]) => {
                         const active = group.find(member => member.id === selectedId);
@@ -332,7 +331,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
             </div>
             {!searchPins && <RoutePanel stops={stops} variant={variant} bottomInset={bottomInset} open={routePanelOpen && !mapControlsHidden}
                 setOpen={onRoutePanelChange}
-                routeColor={routeColor} setRouteColor={setRouteColor} route={route} />}
+                route={route} />}
             {/* 범례: fill 모드는 바텀시트에 가려지므로 생략 */}
             {!searchPins && !fill && !desktop && (
                 <div className="px-3.5 py-2.5 text-xs leading-relaxed text-muted max-phone:text-xs">

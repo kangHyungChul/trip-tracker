@@ -1,7 +1,7 @@
 import { PlaceCategoryChips } from './PlaceCategoryChips';
 import { matchesPlaceSearch, placeSearchKeyword } from '../lib/placeSearchText';
-import { useMemo, useState } from 'react';
-import { Plus, Search, X } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { Ellipsis, Plus, Search, X } from 'lucide-react';
 import { categoryMatches } from '../lib/placeCategories';
 import { errorMessage } from '../lib/errors';
 import type { PlaceDraft } from '../lib/placeCatalog';
@@ -12,6 +12,7 @@ import { useCatalogAdminData } from '../hooks/useCatalogAdminData';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { CatalogAdminList, publicationLabels } from './CatalogAdminList';
 import { CatalogPlaceEditor } from './CatalogPlaceEditor';
+import { Modal, ModalHead } from './Modal';
 import { PlaceMapLayout, usePlaceSheetLayout } from './PlaceMapLayout';
 import { CatalogPlacesMap } from './CatalogPlacesMap';
 import { CatalogRegionFilters } from './CatalogRegionFilters';
@@ -22,6 +23,8 @@ import { ALL_CATALOG_REGIONS, groupCatalogPlaces, matchesCatalogRegion } from '.
 export function CatalogAdmin() {
     const compact = usePlaceSheetLayout();
     const { regions } = useCatalogRegions();
+    const fileInput = useRef<HTMLInputElement>(null);
+    const [toolsOpen, setToolsOpen] = useState(false);
     const [manageRegions, setManageRegions] = useState(false);
     const toast = useToast();
     const confirm = useConfirm();
@@ -91,7 +94,12 @@ export function CatalogAdmin() {
 
     async function importDrafts(file: File) {
         await run(async () => {
-            const count = await importFromTrip(file);
+            const count = await importFromTrip(file, (added, skipped) => confirm({
+                title: added + '곳을 초안으로 가져올까요?',
+                message: skipped ? '이미 등록된 장소 ' + skipped + '곳은 건너뜁니다.' : '가져온 장소는 비공개 초안으로 저장됩니다.',
+                confirmLabel: '가져오기',
+            }));
+            if (count === undefined) return;
             toast(count ? count + '곳을 비공개 초안으로 가져왔습니다.' : '새로 가져올 장소가 없습니다.');
         }, '여행 JSON에서 장소를 가져오지 못했습니다.');
     }
@@ -155,9 +163,14 @@ export function CatalogAdmin() {
             </>} heading={
                     <header className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-3 md:p-4">
                         <h2 className="font-semibold">장소 목록 <span className="text-sm font-normal text-muted">{loading ? '' : visibleDrafts.length}</span></h2>
+                        <div className="flex items-center gap-1">
                         <button type="button" className="btn min-h-10 shrink-0 px-2 text-primary-ink max-md:hover:underline md:bg-primary md:px-3 md:text-white md:hover:bg-primary-hover" disabled={busy || loading} onClick={() => openEditor('')}>
                             <Plus className="size-4" aria-hidden="true" />새 장소
                         </button>
+                        <button type="button" className="icon-btn" aria-haspopup="dialog" aria-label="장소 관리 도구" onClick={() => setToolsOpen(true)}>
+                            <Ellipsis className="size-5" aria-hidden="true" />
+                        </button>
+                        </div>
                     </header>
             }>
                     <div className="grid gap-3 border-b border-line px-3 py-3 md:p-4">
@@ -169,19 +182,6 @@ export function CatalogAdmin() {
                         {compact && publicationFilters}
                         <CatalogRegionFilters value={region} onChange={value => { setRegion(value); setSelection(''); }} />
                         <PlaceCategoryChips value={category} onChange={setCategory} scroll />
-                        <div className="flex flex-wrap gap-x-4">
-                            <button type="button" className="btn btn-text min-h-10" onClick={() => setManageRegions(true)}>지역 관리</button>
-                            <label className="relative inline-flex rounded-lg focus-within:ring-2 focus-within:ring-primary">
-                                <span className="btn btn-text min-h-10 pointer-events-none">JSON 가져오기</span>
-                                <input className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed" aria-label="여행 JSON에서 장소 가져오기"
-                                    type="file" accept=".json,application/json" disabled={busy || loading}
-                                    onChange={event => {
-                                        const file = event.currentTarget.files?.[0];
-                                        event.currentTarget.value = '';
-                                        if (file) void importDrafts(file);
-                                    }} />
-                            </label>
-                        </div>
                     </div>
 
                     {loading ? <LoadingSkeleton label="관리자 장소 목록 불러오는 중" count={6} className="p-2" /> : (
@@ -194,6 +194,19 @@ export function CatalogAdmin() {
                     </div>}
             </PlaceMapLayout>
 
+            <Modal open={toolsOpen} onClose={() => setToolsOpen(false)} labelledBy="catalog-tools" size="small">
+                <ModalHead id="catalog-tools" title="장소 관리 도구" onClose={() => setToolsOpen(false)} />
+                <div className="grid gap-2 p-4">
+                    <button type="button" className="btn btn-outline" onClick={() => { setToolsOpen(false); setManageRegions(true); }}>지역 관리</button>
+                    <button type="button" className="btn btn-outline" disabled={busy || loading}
+                        onClick={() => { setToolsOpen(false); fileInput.current?.click(); }}>JSON 가져오기</button>
+                </div>
+            </Modal>
+            <input ref={fileInput} hidden type="file" accept=".json,application/json" onChange={event => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = '';
+                if (file) void importDrafts(file);
+            }} />
             {manageRegions && <ManageCatalogRegions onClose={() => setManageRegions(false)} />}
             <CatalogPlaceEditor editorId={editor} draft={draft} status={editorStatus} bias={bias} busy={busy} feedback={feedback}
                 onNotice={setNotice} onClose={() => { setEditor(null); setNotice(''); }}

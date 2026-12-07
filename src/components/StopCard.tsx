@@ -1,12 +1,9 @@
 // 일정 목록의 장소 카드 1개.
 
-import { gmaps } from '../lib/links';
-import { ExternalLink, Fact } from './common';
 import { isInteractiveTarget } from '../lib/dom';
 import type { Stop } from '../types';
 import { StopIcon, stopIconName } from './StopIcon';
 import { iconMarkerStyle, DEFAULT_CANDIDATE_COLOR } from '../lib/iconColors';
-import { stopDestination } from '../lib/itinerary';
 import type { ReactNode } from 'react';
 
 interface StopCardProps {
@@ -47,12 +44,14 @@ export function StopCard({ stop, number, selected, onFocus, onToggleDone, onDeta
                     {number}
                 </button>
                 <div className="min-w-0 flex-1">
-                    {stop.kind && <p className="mb-0.5 text-xs font-medium text-muted">{stop.kind}</p>}
-                    <h3 className="m-0 flex items-start gap-2 text-base leading-snug font-semibold">
-                        <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-sm" style={iconMarkerStyle(stop.iconColor ?? DEFAULT_CANDIDATE_COLOR)}>
-                            <StopIcon name={stopIconName(stop)} className="size-3.5" />
-                        </span>
-                        <span className={`min-w-0 wrap-anywhere ${stop.done ? 'line-through' : ''}`}>{stop.title}</span>
+                    <h3 className="m-0 text-base leading-snug font-semibold">
+                        <button type="button" className="flex min-w-0 items-start gap-2 text-left" onClick={() => onDetail(stop.id)}>
+                            {stop.start && <time className="shrink-0 text-xs font-medium text-muted">{stop.start}</time>}
+                            <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-sm" style={iconMarkerStyle(stop.iconColor ?? DEFAULT_CANDIDATE_COLOR)}>
+                                <StopIcon name={stopIconName(stop)} className="size-3.5" />
+                            </span>
+                            <span className={`min-w-0 wrap-anywhere ${stop.done ? 'line-through' : ''}`}>{stop.title}</span>
+                        </button>
                     </h3>
                 </div>
                 {onToggleDone && <label className="-m-1.5 grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg hover:bg-sunken print:hidden" title="방문 완료">
@@ -61,13 +60,8 @@ export function StopCard({ stop, number, selected, onFocus, onToggleDone, onDeta
                 </label>}
             </div>
             <div className="planner-card-content">
-                {stop.note && <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed whitespace-pre-wrap text-muted print:line-clamp-none">{stop.note}</p>}
-                {stop.fee && <div className="mt-2 text-xs"><Fact label="비용">{stop.fee}</Fact></div>}
+                {stop.note && <p className="mt-1.5 line-clamp-1 text-sm leading-relaxed whitespace-pre-wrap text-muted print:line-clamp-none">{stop.note}</p>}
                 {extras}
-                <div className="mt-3 flex flex-wrap items-center gap-2 print:hidden">
-                    <ExternalLink href={gmaps(stopDestination(stop), true, stop.mode)} className="navlink">길찾기</ExternalLink>
-                    <button type="button" onClick={() => onDetail(stop.id)} className="btn btn-ghost btn-sm text-muted">자세히</button>
-                </div>
             </div>
         </article>
     );

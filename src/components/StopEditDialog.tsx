@@ -1,6 +1,7 @@
 // 직접 등록한 일정 장소의 추가·편집 모달. (등록 장소에서 가져온 일정은 TripCatalogPlaceDialog 에서 메모·이동수단만 편집)
 // 기본: 위치·이름·카테고리·이동수단·메모 / 접어 둔 칸: 비용·주차, 추가 정보(영업시간·아이콘·참고 URL·좌표)
 
+import { StopDaySelect, type StopDayOptions } from './StopDaySelect';
 import { useState, type FormEvent } from 'react';
 import { currencySymbol } from '../lib/currency';
 import { blankStop, clone } from '../lib/trip';
@@ -23,13 +24,14 @@ interface StopEditDialogProps {
     /** 편집할 장소. null 이면 새 장소 추가 */
     stop: Stop | null;
     hasPrevious?: boolean;
+    dayOptions?: StopDayOptions;
     /** 장소 이름 검색 시 이 근처를 우선 (그날 첫 장소 좌표) */
     bias?: LatLng | null;
     /** 여행 통화 코드 (금액 입력칸 라벨에 표시) */
     currency: string;
     onClose: () => void;
     /** 저장 요청. id 가 없으면 새 장소입니다. 검증에 성공하면 부모가 모달을 닫습니다. */
-    onSave: (stop: Omit<Stop, 'id'> & { id?: string }) => void;
+    onSave: (stop: Omit<Stop, 'id'> & { id?: string }, targetDayId?: string) => void;
 }
 
 /**
@@ -70,9 +72,12 @@ export function StopEditDialog(props: StopEditDialogProps) {
     );
 }
 
-function EditForm({ stop, bias, currency, hasPrevious, onClose, onSave }: StopEditDialogProps) {
+function EditForm({ stop, bias, currency, hasPrevious, dayOptions, onClose, onSave }: StopEditDialogProps) {
     // useState 초기화 함수: 처음 열렸을 때 한 번만 장소 데이터를 폼 상태로 복사합니다.
     const [draft, setDraft] = useState<Draft>(() => toDraft(stop));
+    const [targetDayId, setTargetDayId] = useState('');
+    const incomingLeg = targetDayId && targetDayId !== dayOptions?.current
+        ? Boolean(dayOptions?.days.find(day => day.id === targetDayId)?.stops.length) : hasPrevious;
     const [error, setError] = useState('');
     // 금액 입력칸 라벨에 붙일 통화 표시 (예: "JPY ¥", 기호가 코드와 같으면 코드만)
     const symbol = currencySymbol(currency);
@@ -95,7 +100,7 @@ function EditForm({ stop, bias, currency, hasPrevious, onClose, onSave }: StopEd
             kind: draft.kind.trim(), fee: draft.fee.trim(), parking: draft.parking.trim(),
             note: draft.note.trim(), source: draft.source.trim(),
             ...position, amount: Number(draft.amount), extraAmount: Number(draft.extraAmount),
-        });
+        }, targetDayId || undefined);
     };
 
     // 입력칸 공통 속성: value 와 onChange 를 한 번에 연결합니다.
@@ -140,7 +145,8 @@ function EditForm({ stop, bias, currency, hasPrevious, onClose, onSave }: StopEd
                         <PlaceCategoryOptions />
                     </select>
                 </Field>
-                {hasPrevious && <Field label="이전 장소에서 오는 이동수단">
+                <StopDaySelect options={dayOptions} value={targetDayId} onChange={setTargetDayId} />
+                {incomingLeg && <Field label="이전 장소에서 오는 이동수단">
                     <select value={draft.mode} onChange={event => set('mode', event.target.value as TravelMode)}>
                         <option value="walking">도보</option><option value="transit">대중교통</option><option value="driving">자동차</option>
                     </select>

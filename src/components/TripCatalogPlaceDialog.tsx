@@ -1,3 +1,4 @@
+import { StopDaySelect, type StopDayOptions } from './StopDaySelect';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import type { Candidate, CatalogPlaceOverrides, Stop, TravelMode } from '../types';
 import { catalogPlaceMarker, type CatalogPlace } from '../lib/placeCatalog';
@@ -15,17 +16,18 @@ import { gmaps } from '../lib/links';
 
 type TripPlaceSettings = Pick<CatalogPlaceOverrides, 'catalogIcon' | 'catalogIconColor'> & { note: string; mode?: TravelMode };
 
-export function TripCatalogPlaceDialog({ item, place, loading, linked, edit, hasPrevious, scheduleDetails, onClose, onEdit, onSave, onDelete }: {
+export function TripCatalogPlaceDialog({ item, place, loading, linked, edit, hasPrevious, dayOptions, scheduleDetails, onClose, onEdit, onSave, onDelete }: {
     item: Candidate | Stop;
     place?: CatalogPlace;
     loading?: boolean;
     linked?: boolean;
     edit?: boolean;
     hasPrevious?: boolean;
+    dayOptions?: StopDayOptions;
     scheduleDetails?: ReactNode;
     onClose: () => void;
     onEdit?: () => void;
-    onSave?: (settings: TripPlaceSettings) => void;
+    onSave?: (settings: TripPlaceSettings, targetDayId?: string) => void;
     onDelete?: () => void;
 }) {
     const title = place?.name ?? ('title' in item ? item.title : item.name);
@@ -34,7 +36,7 @@ export function TripCatalogPlaceDialog({ item, place, loading, linked, edit, has
         <ModalHead id="trip-catalog-place-heading" title={edit ? '여행에서 편집' : title}
             icon={edit ? undefined : <PlaceCategoryIcon {...(marker ?? { category: 'title' in item ? stopIconName(item) : item.catalogIcon ?? item.category, color: item.iconColor })} />}
             subtitle={edit ? title : place ? [placeCategoryLabel(place.category), place.local_name].filter(Boolean).join(' · ') : undefined} onClose={onClose} />
-        {edit && onSave ? <TripPlaceSettingsForm item={item} marker={marker} hasPrevious={hasPrevious}
+        {edit && onSave ? <TripPlaceSettingsForm item={item} marker={marker} hasPrevious={hasPrevious} dayOptions={dayOptions}
             onSave={onSave} onClose={onClose} onDelete={onDelete} /> :
             <>
                 <div className="grid gap-4 p-5">
@@ -60,11 +62,12 @@ export function TripCatalogPlaceDialog({ item, place, loading, linked, edit, has
     </Modal>;
 }
 
-function TripPlaceSettingsForm({ item, marker, hasPrevious, onSave, onClose, onDelete }: {
+function TripPlaceSettingsForm({ item, marker, hasPrevious, dayOptions, onSave, onClose, onDelete }: {
     item: Candidate | Stop;
     marker?: ReturnType<typeof catalogPlaceMarker>;
     hasPrevious?: boolean;
-    onSave: (settings: TripPlaceSettings) => void;
+    dayOptions?: StopDayOptions;
+    onSave: (settings: TripPlaceSettings, targetDayId?: string) => void;
     onClose: () => void;
     onDelete?: () => void;
 }) {
@@ -72,17 +75,21 @@ function TripPlaceSettingsForm({ item, marker, hasPrevious, onSave, onClose, onD
     const [icon, setIcon] = useState<StopIcon | undefined>(item.catalogIcon);
     const [color, setColor] = useState(item.catalogIconColor);
     const [mode, setMode] = useState('mode' in item ? item.mode : undefined);
+    const [targetDayId, setTargetDayId] = useState('');
+    const incomingLeg = targetDayId && targetDayId !== dayOptions?.current
+        ? Boolean(dayOptions?.days.find(day => day.id === targetDayId)?.stops.length) : hasPrevious;
     const defaultIcon = marker?.category ?? ('title' in item ? stopIconName(item) : item.category);
     function submit(event: FormEvent) {
         event.preventDefault();
-        onSave({ note: note.trim(), catalogIcon: icon, catalogIconColor: color, mode });
+        onSave({ note: note.trim(), catalogIcon: icon, catalogIconColor: color, mode }, targetDayId || undefined);
     }
     return <form onSubmit={submit}>
         <div className="grid gap-4 p-5">
             <label className="field">여행 메모
                 <textarea maxLength={3000} rows={3} value={note} onChange={event => setNote(event.target.value)} />
             </label>
-            {hasPrevious && mode && <label className="field">이전 장소에서 이동수단
+            <StopDaySelect options={dayOptions} value={targetDayId} onChange={setTargetDayId} />
+            {incomingLeg && mode && <label className="field">이전 장소에서 이동수단
                 <select value={mode} onChange={event => setMode(event.target.value as TravelMode)}>
                     {Object.entries(modeLabels).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
                 </select>

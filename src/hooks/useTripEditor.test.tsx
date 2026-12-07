@@ -49,18 +49,19 @@ describe('여행 편집 동작', () => {
         expect(state.ui.selectDay).toHaveBeenCalledWith(added.id);
     });
 
-    it('확인창에서 취소하면 일정을 지우지 않는다', async () => {
+    it('일정 한 건을 바로 삭제하고 선택을 해제한다', () => {
         const state = setup();
         const before = state.trip.days[0].stops.length;
-        await state.editor.deleteStop(state.trip.days[0].stops[0].id);
-        expect(state.trip.days[0].stops).toHaveLength(before);
-        expect(state.ui.deselect).not.toHaveBeenCalled();
+        const id = state.trip.days[0].stops[0].id;
+        state.editor.deleteStop(id);
+        expect(state.trip.days[0].stops).toHaveLength(before - 1);
+        expect(state.ui.deselect).toHaveBeenCalledWith(id);
     });
 });
 
 describe('여행 도구 메뉴', () => {
-    const props = { onShare: () => {}, onEditInfo: () => {}, onCorrect: () => {}, onStorage: () => {}, onExport: () => {} };
-    it('편집 권한이 없으면 백업 내려받기만 보인다', () => {
+    const props = { onShare: () => {}, onEditInfo: () => {}, onOverview: () => {}, onStorage: () => {}, onExport: () => {} };
+    it('보기 전용 메뉴에 백업과 전체 보기를 표시한다', () => {
         const markup = renderToStaticMarkup(<TripToolsMenu variant="desktop" triggerClassName="" editable={false} owner={false} {...props} />);
         expect(markup).toContain('백업 내려받기');
         expect(markup).not.toContain('여행 편집');

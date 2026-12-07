@@ -20,6 +20,7 @@ interface TripStorageDialogProps {
     replace: (trip: Trip) => void;
     /** 현재 저장 상태 문구 (헤더와 같은 내용) */
     saveStatus: string;
+    onCorrect?: () => void;
 }
 
 export function TripStorageDialog(props: TripStorageDialogProps) {
@@ -33,7 +34,7 @@ export function TripStorageDialog(props: TripStorageDialogProps) {
 const block = 'mb-[22px] border-b border-line pb-[22px] last:mb-0 last:border-0 last:pb-0';
 const desc = 'text-xs text-muted';
 
-function StorageBody({ onClose, getTrip, replace, saveStatus }: TripStorageDialogProps) {
+function StorageBody({ onClose, getTrip, replace, saveStatus, onCorrect }: TripStorageDialogProps) {
     const toast = useToast();
     const confirm = useConfirm(); // 앱 자체 확인창
     const tripId = getTrip().id;
@@ -83,16 +84,21 @@ function StorageBody({ onClose, getTrip, replace, saveStatus }: TripStorageDialo
 
                 <section className={block}>
                     <h3 className="mb-2 text-base font-bold">여행 백업</h3>
-                    <p className={desc}>이 여행을 파일로 내려받아 보관하거나, 받아 둔 파일로 이 여행을 덮어씁니다.</p>
+                    <p className={desc}>이 여행을 파일로 내려받아 보관합니다.</p>
                     <div className="mt-3 flex flex-wrap items-center gap-2.5">
                         <button type="button" className="btn btn-primary" onClick={() => exportTrip(getTrip())}><Download className="icon" />백업 파일 내려받기</button>
-                        {/* 파일 입력칸은 숨기고 라벨을 버튼처럼 보이게 합니다. 라벨 클릭 = 파일 선택 */}
-                        <label className="btn btn-outline">
-                            <Upload className="icon" />백업으로 덮어쓰기
-                            <input type="file" accept=".json,application/json" hidden onChange={importFile} />
-                        </label>
                     </div>
-                    <p className={desc}>새 여행으로 추가하려면 첫 화면의 ‘저장·백업’에서 불러오세요.</p>
+                    <details className="mt-4">
+                        <summary className="cursor-pointer text-sm font-medium">복구·고급 도구</summary>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                            <label className="btn btn-outline focus-within:outline-2 focus-within:outline-primary">
+                                <Upload className="icon" />백업으로 덮어쓰기
+                                <input type="file" accept=".json,application/json" className="sr-only" onChange={importFile} />
+                            </label>
+                            {onCorrect && <button type="button" className="btn btn-outline" onClick={onCorrect}>일정 좌표 일괄 보정</button>}
+                        </div>
+                        <p className={desc}>새 여행으로 추가하려면 첫 화면의 ‘백업·휴지통’에서 불러오세요.</p>
+                    </details>
                 </section>
 
             </div>

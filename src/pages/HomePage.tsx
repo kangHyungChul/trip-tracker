@@ -1,4 +1,4 @@
-// 첫 화면: 여행 목록(카드) + 새 여행 만들기 + 저장·백업.
+// 첫 화면: 여행 목록(카드) + 새 여행 만들기 + 백업·휴지통.
 // 목록은 기기 캐시를 먼저 보여주고, Supabase 와 동기화(syncAll)가 끝나면 다시 읽습니다.
 
 import { errorMessage } from '../lib/errors';
@@ -68,12 +68,12 @@ export function HomePage() {
         };
     }, []);
 
-    const create = (title: string, baseRegion: Parameters<typeof createTrip>[1]) => {
+    const create = (title: string, baseRegion: Parameters<typeof createTrip>[1], start: string, end: string) => {
         if (!canAddTrip()) {
             toast(`여행은 최대 ${MAX_TRIPS}개까지 저장할 수 있습니다.`);
             return;
         }
-        const trip = createTrip(title, baseRegion);
+        const trip = createTrip(title, baseRegion, start, end);
         if (!writeTrip(trip)) toast('저장 공간이 부족해 현재 화면에서만 임시로 보관됩니다. 여행을 백업 파일로 내려받아 주세요.');
         markDirty(trip.id); // Supabase 업로드 예약
         setNewOpen(false);
@@ -125,7 +125,7 @@ export function HomePage() {
         const ok = await confirm({
             title: `'${title}' 여행을 삭제할까요?`,
             message: cloud
-                ? '날짜·일정·장소 후보가 모두 삭제되며, 공동 편집자의 여행 목록에서도 사라집니다.\n첫 화면 ‘저장·백업 → 휴지통’에서 복구할 수 있습니다.'
+                ? '날짜·일정·장소 후보가 모두 삭제되며, 공동 편집자의 여행 목록에서도 사라집니다.\n첫 화면 ‘백업·휴지통 → 휴지통’에서 복구할 수 있습니다.'
                 : '이 기기에서 날짜·일정·장소 후보가 모두 삭제되며 되돌릴 수 없습니다.',
             confirmLabel: '여행 삭제',
             danger: true,
@@ -139,8 +139,8 @@ export function HomePage() {
     return (
         <>
             <AppHeader>
-                <button type="button" className={headerButton + ' max-phone:hidden'} onClick={() => setStorageOpen(true)}><Cloud className="size-4 shrink-0" />저장·백업</button>
-                <button type="button" className={headerIconButton + ' phone:hidden'} onClick={() => setStorageOpen(true)} aria-label="저장·백업"><Cloud className="size-5 shrink-0" /></button>
+                <button type="button" className={headerButton + ' max-phone:hidden'} onClick={() => setStorageOpen(true)}><Cloud className="size-4 shrink-0" />백업·휴지통</button>
+                <button type="button" className={headerIconButton + ' phone:hidden'} onClick={() => setStorageOpen(true)} aria-label="백업·휴지통"><Cloud className="size-5 shrink-0" /></button>
             </AppHeader>
 
             <main className="px-6 pb-16 max-phone:px-4">
