@@ -12,16 +12,17 @@ export function VehicleLeg({ origin, destination, durationMillis }: { origin: St
     const duration = route?.duration || (durationMillis != null ? formatRouteDuration(durationMillis) : '');
     const label = [route?.service || modeLabels[destination.mode], duration].filter(Boolean).join(' ');
     return <aside aria-label="구간 이동" className="itinerary-leg">
-        <span aria-hidden="true" className="itinerary-leg-mode"><ModeIcon className="size-4" /></span>
+        <span aria-hidden="true" className="itinerary-leg-mode"><ModeIcon className="size-3.5" /></span>
         <div className="min-w-0 wrap-anywhere">
-            <p className="font-semibold text-ink">{label}</p>
+            <p className="font-medium">{label}</p>
             {(route?.line || route?.fare || route?.board || route?.alight || route?.alternative) && <div className="mt-0.5 grid gap-0.5 text-xs">
                 {(route.line || route.fare) && <p>{[route.line, route.fare].filter(Boolean).join(', ')}</p>}
                 {(route.board || route.alight) && <p>{route.board || '승차 지점 미정'}에서 {route.alight || '하차 지점 미정'}까지</p>}
                 {route.alternative && <p>{route.alternative}</p>}
             </div>}
         </div>
-        <ExternalLink href={mapsDirections(stopCoordinates(destination), destination.mode, stopCoordinates(origin))} className="btn btn-ghost btn-sm text-primary-ink">구간 길찾기</ExternalLink>
+        <ExternalLink href={mapsDirections(stopCoordinates(destination), destination.mode, stopCoordinates(origin))}
+            className="inline-flex min-h-7 items-center rounded-md px-1.5 text-xs font-semibold text-primary-ink hover:bg-primary-soft">구간 길찾기</ExternalLink>
     </aside>;
 }
 
