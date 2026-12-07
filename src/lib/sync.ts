@@ -46,7 +46,7 @@ export interface RemoteState {
  *  - adopt: 내용이 같으므로 revision 기록만 맞추기
  *  - delete-local: 다른 기기에서 삭제됨 → 기기 캐시에서도 삭제
  */
-export type SyncAction = 'none' | 'download' | 'upload' | 'adopt' | 'delete-local';
+type SyncAction = 'none' | 'download' | 'upload' | 'adopt' | 'delete-local';
 
 export function reconcile(local: LocalState, remote: RemoteState | null): SyncAction {
     // 클라우드에 없거나 휴지통에 있음
@@ -75,7 +75,7 @@ export const sameTrip = (a: Trip, b: Trip) => JSON.stringify({ ...a, updatedAt: 
  *  - conflict: 사용자 선택이 필요한 충돌 발생
  *  - remote: 클라우드 내용으로 기기 캐시가 바뀜 (trip = 새 내용, null = 삭제됨)
  */
-export type SyncEvent = { type: 'conflict' | 'access-blocked' | 'permission'; id: string } | { type: 'remote'; id: string; trip: Trip | null };
+type SyncEvent = { type: 'conflict' | 'access-blocked' | 'permission'; id: string } | { type: 'remote'; id: string; trip: Trip | null };
 const eventListeners = new Set<(event: SyncEvent) => void>();
 const emit = (event: SyncEvent) => eventListeners.forEach(listener => listener(event));
 

@@ -72,8 +72,7 @@ it('잘못된 URL에서는 클라우드 조회를 시작하지 않는다', async
     vi.resetModules();
     vi.stubEnv('VITE_SUPABASE_URL', 'not-a-url');
     vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'test-publishable-key');
-    const { isCloudEnabled, cloudConnectError, listCloudTrips } = await import('./cloudTrips');
+    const { isCloudEnabled, listCloudTrips } = await import('./cloudTrips');
     expect(isCloudEnabled()).toBe(false);
-    expect(cloudConnectError()).toBe('');
     await expect(listCloudTrips(['some-trip'])).rejects.toThrow('연결 설정');
 });

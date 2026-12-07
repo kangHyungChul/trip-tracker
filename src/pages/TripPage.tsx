@@ -1,7 +1,7 @@
 // 여행 화면에서 날짜, 지도 선택과 편집 흐름을 조정합니다.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { MapPin, ArrowLeft, Check, Cloud, Ellipsis, Pencil, Plus, Settings, TriangleAlert, Users } from 'lucide-react';
+import { MapPin, ArrowLeft, Check, Cloud, Ellipsis, Pencil, Plus, TriangleAlert, Users } from 'lucide-react';
 import { Dropdown } from '../components/Dropdown';
 import { MemberNavigationLinks } from '../components/MemberNavigation';
 import { AppHeader, headerButton, headerIconButton } from '../components/AppHeader';
@@ -48,10 +48,9 @@ const PHONE_ICON_BUTTON = 'icon-btn text-ink';
 
 interface TripPageProps {
     initialTrip: Trip;
-    onOpenSettings: () => void;
 }
 
-export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
+export function TripPage({ initialTrip }: TripPageProps) {
     const toast = useToast();
     const confirm = useConfirm(); // 앱 자체 확인창 (브라우저 confirm() 대신)
     const { trip, saveStatus, syncState, syncMessage, commit, update, replace, getTrip } = useTrip(initialTrip);
@@ -358,21 +357,20 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
                     {syncState === 'saved' && <Check className="icon ml-0.5 text-success" />}
                 </span>
             )}
-            {editable && <button type="button" className={headerButton} onClick={() => setDialog({ type: 'info' })}><Pencil className="size-4 shrink-0" aria-hidden="true" />여행 편집</button>}
             {owner && <button type="button" className={headerButton} onClick={openSharing}><Users className="size-4 shrink-0" />여행 공유</button>}
             <Dropdown label="여행 도구" className="relative z-30 shrink-0" triggerClassName={headerIconButton}
                 panelClassName="mt-2 grid w-52 rounded-xl border border-line bg-paper p-1.5 shadow-pop" trigger={<Ellipsis className="size-5" />}>
                 {close => ([
+                    ...(editable ? [['여행 편집', Pencil, () => setDialog({ type: 'info' })] as const] : []),
                     ...(editable ? [['전체 동선 좌표 보정', MapPin, () => setDialog({ type: 'correction' })] as const] : []),
                     [editable ? '저장·백업' : '백업 내려받기', Cloud, () => editable ? setDialog({ type: 'storage' }) : exportTrip(getTrip())] as const,
-                    ['설정', Settings, onOpenSettings] as const,
                 ]).map(([label, Icon, action]) => <button key={label} type="button" className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium hover:bg-sunken"
                     onClick={() => { close(); action(); }}><Icon className="size-4 text-muted" />{label}</button>)}
             </Dropdown>
         </AppHeader>
     );
 
-    /** 여행 소개: 여행 목록 링크, 제목, 여행 정보 편집 (휴대폰에서는 바텀시트 맨 아래) */
+    /** 여행 소개: 여행 목록 링크와 기본 정보 (휴대폰에서는 바텀시트 맨 아래) */
     const introSection = (
         <section className="flex items-end justify-between gap-6 pt-8 pb-6 max-tab:py-6 print:py-4">
             <div className="min-w-0">
@@ -414,7 +412,7 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
     );
 
     // 아래 조각들은 날짜가 있을 때만 씁니다. (day 가 null 이면 null)
-    const changeCategory = (value: string) => {
+    const changeCategory = (value: string[]) => {
         setCategories(current => ({ ...current, [view]: value }));
         setFocusRequest(null);
     };
@@ -432,7 +430,6 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
             onSelect={onMapSelect}
             onStopDetail={openDetail}
             onCandidateDetail={openCandidateDetail}
-            onOpenSettings={onOpenSettings}
             variant={phoneLayout ? 'fill' : desktopLayout ? 'panel' : 'card'}
             bottomInset={bottomInset}
             routePanelOpen={routePanelOpen}
@@ -493,7 +490,6 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
                 <a href="#/" aria-label="여행 목록으로" className={`${PHONE_ICON_BUTTON} text-ink no-underline`}><ArrowLeft className="size-5" /></a>
                 {/* min-w-0 + truncate: 남는 폭만큼만 차지하고 넘치면 … 으로 줄입니다. */}
                 <strong title={trip.title} className="line-clamp-2 min-w-0 flex-1 wrap-anywhere text-sm leading-tight font-semibold tracking-tight">{trip.title}</strong>
-                {editable && <button type="button" className="btn btn-outline min-h-10 shrink-0 px-2 text-xs" onClick={() => setDialog({ type: 'info' })}><Pencil className="size-3.5" aria-hidden="true" />여행 편집</button>}
                 {!editable && <span className="shrink-0 rounded-md bg-sunken px-2 py-1 text-xs font-semibold text-muted">보기 전용</span>}
                 {editable && syncState === 'conflict' && (
                     // 충돌을 '나중에'로 미뤘을 때만 보이는 알림 (눌러서 선택창 다시 열기)
@@ -504,13 +500,12 @@ export function TripPage({ initialTrip, onOpenSettings }: TripPageProps) {
                 <Dropdown label="여행 도구 및 회원 메뉴" className="relative z-30 shrink-0" triggerClassName={PHONE_ICON_BUTTON}
                     panelClassName="mt-1 grid min-w-52 rounded-xl border border-line bg-paper p-1.5 shadow-pop" trigger={<Ellipsis className="size-5" />}>
                     {close => <>
-                        {editable && <button type="button" className={headerButton} onClick={() => setDialog({ type: 'info' })}><Pencil className="size-4 shrink-0" aria-hidden="true" />여행 편집</button>}
-            {owner && <button type="button" className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium hover:bg-sunken"
+                        {owner && <button type="button" className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium hover:bg-sunken"
                             onClick={() => { close(); openSharing(); }}><Users className="size-4" />여행 공유</button>}
                         {([
+                            ...(editable ? [['여행 편집', Pencil, () => setDialog({ type: 'info' })] as const] : []),
                             ...(editable ? [['전체 동선 좌표 보정', MapPin, () => setDialog({ type: 'correction' })] as const] : []),
                             [editable ? '저장·백업' : '백업', Cloud, () => editable ? setDialog({ type: 'storage' }) : exportTrip(getTrip())],
-                            ['설정', Settings, onOpenSettings],
                         ] as const).map(([label, Icon, action]) => <button key={label} type="button"
                             className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium hover:bg-sunken"
                             onClick={() => { close(); action(); }}><Icon className="size-4" />{label}</button>)}

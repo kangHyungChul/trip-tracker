@@ -9,7 +9,7 @@ import { isLatLng } from './coordinates.js';
 //  4) 짧은 공유:   https://maps.app.goo.gl/AbCd…  (좌표 없음 → 서버에서 원래 주소로 풀어야 함)
 
 /** 좌표 + (있다면) 장소 이름 */
-export interface ParsedMapsUrl {
+interface ParsedMapsUrl {
     lat: number | null;
     lng: number | null;
     /** URL 에서 읽은 장소 이름·검색어 (없으면 빈 문자열) */

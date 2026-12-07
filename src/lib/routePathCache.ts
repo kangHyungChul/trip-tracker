@@ -1,5 +1,5 @@
 import { isLatLng, type LatLng } from './coordinates';
-export type RoutePoint = LatLng;
+type RoutePoint = LatLng;
 type StorageAccess = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 interface StoredPath { key: string; savedAt: number; path: RoutePoint[] }
 export const ROUTE_PATH_TTL = 24 * 60 * 60_000;

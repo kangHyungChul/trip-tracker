@@ -45,8 +45,8 @@ export function CatalogAdmin() {
     const [focusVersion, setFocusVersion] = useState(0);
     const [region, setRegion] = useState(ALL_CATALOG_REGIONS);
     const [filter, setFilter] = useState('');
-    const [category, setCategory] = useState('');
-    const [publication, setPublication] = useState<'all' | CatalogPublication>('all');
+    const [category, setCategory] = useState<string[]>([]);
+    const [publication, setPublication] = useState<CatalogPublication[]>([]);
     const [editor, setEditor] = useState<string | null>(null);
     const [editorRevision, setEditorRevision] = useState(0);
     const editorForm = useRef<HTMLFormElement>(null);
@@ -168,13 +168,13 @@ export function CatalogAdmin() {
     const visibleDrafts = useMemo(() => drafts.filter(item => {
         return categoryMatches(item.category, category)
             && matchesCatalogRegion(item, region, regions)
-            && (publication === 'all' || publications.get(item.id) === publication)
+            && (!publication.length || publication.some(status => status === publications.get(item.id)))
             && matchesPlaceSearch(query, [item.name, item.local_name, item.aliases, item.address]);
     }), [drafts, publications, category, publication, query, region, regions]);
     const groupedDrafts = useMemo(() => groupCatalogPlaces(visibleDrafts, regions), [visibleDrafts, regions]);
     const counts = { all: drafts.length, draft: 0, published: 0, pending: 0 };
     for (const state of publications.values()) counts[state] += 1;
-    const filtered = Boolean(query || category || region.region || publication !== 'all');
+    const filtered = Boolean(query || category.length || region.region || publication.length);
 
     function focusPlace(id: string) {
         setSelection(id);
@@ -217,14 +217,16 @@ export function CatalogAdmin() {
             <div role="group" aria-label="공개 상태 필터" className={compact
                 ? 'flex min-w-0 gap-2 overflow-x-auto'
                 : 'mb-3 grid min-w-0 shrink-0 grid-cols-4 gap-2'}>
-                {(['all', 'draft', 'published', 'pending'] as const).map(value => (
-                    <button key={value} type="button" aria-pressed={publication === value} disabled={loading}
-                        className={`flex items-center justify-between gap-2 border text-left hover:bg-bg ${compact ? 'min-h-11 shrink-0 rounded-full px-3' : 'min-w-0 rounded-xl px-4 py-2.5'} ${publication === value ? 'border-primary bg-primary-soft' : 'border-line bg-paper'}`}
-                        onClick={() => setPublication(value)}>
+                {(['all', 'draft', 'published', 'pending'] as const).map(value => {
+                    const active = value === 'all' ? !publication.length : publication.includes(value);
+                    return <button key={value} type="button" aria-pressed={active} disabled={loading}
+                        className={`flex items-center justify-between gap-2 border text-left hover:bg-bg ${compact ? 'min-h-11 shrink-0 rounded-full px-3' : 'min-w-0 rounded-xl px-4 py-2.5'} ${active ? 'border-primary bg-primary-soft' : 'border-line bg-paper'}`}
+                        onClick={() => setPublication(current => value === 'all' ? [] : current.includes(value)
+                            ? current.filter(status => status !== value) : [...current, value])}>
                         <span className="min-w-0 text-xs font-semibold wrap-anywhere sm:text-sm">{value === 'all' ? '전체 장소' : publicationLabels[value]}</span>
                         <span className={`shrink-0 font-semibold tabular-nums ${compact ? 'text-xs' : 'text-lg'}`}>{loading ? '–' : counts[value]}</span>
-                    </button>
-                ))}
+                    </button>;
+                })}
             </div>
     );
 
@@ -273,7 +275,7 @@ export function CatalogAdmin() {
                     )}
                     {!loading && !visibleDrafts.length && <div className="grid justify-items-start gap-2 p-4 text-sm text-muted">
                         <p>{filtered ? '조건에 맞는 장소가 없습니다.' : '등록된 장소가 없습니다.'}</p>
-                        {filtered && <button type="button" className="btn btn-outline btn-mini" onClick={() => { setFilter(''); setCategory(''); setRegion(ALL_CATALOG_REGIONS); setSelection(''); setPublication('all'); }}>필터 초기화</button>}
+                        {filtered && <button type="button" className="btn btn-outline btn-mini" onClick={() => { setFilter(''); setCategory([]); setRegion(ALL_CATALOG_REGIONS); setSelection(''); setPublication([]); }}>필터 초기화</button>}
                     </div>}
             </PlaceMapLayout>
 

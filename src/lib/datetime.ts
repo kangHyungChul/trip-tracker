@@ -74,9 +74,3 @@ export function splitTimeText(text: string): { start: string; end: string; note:
     if ((match?.[1] && !start) || (match?.[2] && !end)) return { start: '', end: '', note: value };
     return { start, end, note: (match?.[3] ?? '').trim() };
 }
-
-/** 시작/종료/메모를 화면 표시용 한 줄로 합칩니다. 예) "18:50~20:20", "17:45 예상", "~16:00" */
-export function formatTime(start: string, end: string, note: string): string {
-    const range = start && end ? `${start}~${end}` : start || (end ? `~${end}` : '');
-    return [range, note].filter(Boolean).join(' ') || '시간 미정';
-}

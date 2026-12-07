@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { isGoogleHost, isShortMapsLink, parseMapsUrl } from './mapsUrl';
-import { addDays, formatTime, shortDate, splitTimeText, weekdayOf } from './datetime';
+import { addDays, shortDate, splitTimeText, weekdayOf } from './datetime';
 import { formatDateRange } from './tripSummary';
 import { createTrip } from './trip';
 
@@ -59,13 +59,6 @@ describe('날짜·시간', () => {
         expect(splitTimeText('9:05')).toEqual({ start: '09:05', end: '', note: '' });
         expect(splitTimeText('시간 미정')).toEqual({ start: '', end: '', note: '시간 미정' });
         expect(splitTimeText('25:00 늦게')).toEqual({ start: '', end: '', note: '25:00 늦게' });
-    });
-
-    it('시간 표시', () => {
-        expect(formatTime('18:50', '20:20', '')).toBe('18:50~20:20');
-        expect(formatTime('17:45', '', '예상')).toBe('17:45 예상');
-        expect(formatTime('', '16:00', '')).toBe('~16:00');
-        expect(formatTime('', '', '')).toBe('시간 미정');
     });
 
     it('날짜 계산·표시', () => {

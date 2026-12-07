@@ -21,7 +21,7 @@ export function RegisteredPlacePicker({ candidates, initialRegion, onCatalog, on
     onCandidate: (id: string) => void;
 }) {
     const [query, setQuery] = useState('');
-    const [category, setCategory] = useState('');
+    const [category, setCategory] = useState<string[]>([]);
     const [region, setRegion] = useState(initialRegion ?? ALL_CATALOG_REGIONS);
     const [results, setResults] = useState<CatalogPlace[]>([]);
     const [pending, setPending] = useState(memberAuthConfigured);

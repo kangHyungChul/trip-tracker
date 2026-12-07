@@ -27,19 +27,3 @@ export function checkPublicKey(key: string): string | null {
     if (key.startsWith('sb_publishable_')) return null;
     return 'publishable 또는 anon 키를 입력하세요.';
 }
-
-/**
- * Supabase 프로젝트 URL 형식을 검사합니다. (https://xxxx.supabase.co)
- * @returns 끝의 슬래시를 제거한 URL, 형식이 틀리면 null
- */
-export function normalizeSupabaseURL(value: string): string | null {
-    const trimmed = value.trim().replace(/\/$/, '');
-    try {
-        const url = new URL(trimmed);
-        // 반드시 https 이고 supabase.co 하위 도메인이어야 합니다.
-        if (url.protocol !== 'https:' || !url.hostname.endsWith('.supabase.co')) return null;
-        return trimmed;
-    } catch {
-        return null;
-    }
-}

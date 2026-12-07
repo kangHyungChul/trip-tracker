@@ -113,7 +113,7 @@ describe('오류 진단', () => {
     it.each([
         [{ code: 'PERMISSION_DENIED', message: 'Request denied' }, '권한'],
         [{ error: { code: 403, message: 'Billing must be enabled' } }, '결제'],
-        [{ status: 'PERMISSION_DENIED', message: 'Routes API has not been enabled' }, '지도 연결'],
+        [{ status: 'PERMISSION_DENIED', message: 'Routes API has not been enabled' }, '아직 준비되지 않았습니다'],
         [{ code: 8 }, '한도'],
         [{ code: 3 }, '경로를 확인하지 못했습니다'],
         [new TypeError('Cannot read properties of undefined (reading computeRoutes)'), '새로고침'],

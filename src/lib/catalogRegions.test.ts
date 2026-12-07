@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { catalogRegionBounds, catalogRegionOf, catalogRegionsFromRows, groupCatalogPlaces, matchesCatalogRegion } from './catalogRegions';
+import { catalogRegionOf, catalogRegionsFromRows, groupCatalogPlaces, matchesCatalogRegion } from './catalogRegions';
 import { createTrip, parseTrip } from './trip';
 import { toTripPayload } from './tripPayload';
 
@@ -20,13 +20,11 @@ describe('catalog regions', () => {
         expect(matchesCatalogRegion(onsen, { region: 'hakodate', area: '' })).toBe(true);
         expect(matchesCatalogRegion(onsen, { region: 'hakodate', area: 'station' })).toBe(false);
         expect(matchesCatalogRegion(unknown, { region: 'other', area: '' })).toBe(true);
-        expect(catalogRegionBounds({ region: 'hakodate', area: 'station' })).toMatchObject({ south: 41.768, west: 140.721 });
         expect(groupCatalogPlaces([unknown, volcano, onsen, station]).map(group => group.places[0])).toEqual([station, onsen, volcano, unknown]);
     });
     it('includes Chiran in the southern Ibusuki travel area', () => {
         const chiran = { lat: 31.37838, lng: 130.44478 };
         expect(catalogRegionOf(chiran)).toMatchObject({ region: 'kagoshima', area: 'ibusuki', label: '가고시마 / 이부스키·지란' });
-        expect(catalogRegionBounds({ region: 'kagoshima', area: 'ibusuki' })).toMatchObject({ west: 130.39, north: 31.43 });
     });
     it('uses an explicitly assigned region before geographic inference', () => {
         const regions = catalogRegionsFromRows([

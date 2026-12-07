@@ -8,11 +8,11 @@ import { currentCandidateId } from '../lib/itinerary';
 export function useTripListFilter(day: Day | null, visibleStops: Stop[] | undefined, candidates: Candidate[] | undefined, reorder: boolean) {
     const [view, setView] = useState<TripListView>('route');
     const [search, setSearch] = useState('');
-    const [categories, setCategories] = useState<Record<TripListView, string>>({ route: '', candidates: '' });
+    const [categories, setCategories] = useState<Record<TripListView, string[]>>({ route: [], candidates: [] });
     const category = categories[view];
     const query = search.trim();
     const searchPins = useMemo(() => {
-        if ((!query && !category) || !day || reorder) return undefined;
+        if ((!query && !category.length) || !day || reorder) return undefined;
         const stops = visibleStops ?? day.stops;
         if (view === 'route') {
             return new Set(stops.filter((stop, index) => categoryMatches(stopCategory(stop), category)

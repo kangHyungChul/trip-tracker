@@ -36,7 +36,7 @@ export function usePlaceSearch(map: RefObject<google.maps.Map | undefined>, view
             ? { south: Math.max(-90, lat - 0.15), north: Math.min(90, lat + 0.15), west: lng - 0.2, east: lng + 0.2 }
             : undefined);
         const request = ++sequence.current;
-        void findCatalogPlaces('', '', area).then(results => {
+        void findCatalogPlaces('', [], area).then(results => {
             if (sequence.current === request) {
                 setPlaces(results);
                 setSearchedViewport(viewport);
@@ -51,7 +51,7 @@ export function usePlaceSearch(map: RefObject<google.maps.Map | undefined>, view
         return () => { sequence.current += 1; };
     }, [initialized, lat, lng, viewport, waitForViewport]);
 
-    async function runSearch(search: SearchMode, keyword: string, category: string, region: CatalogRegionFilter) {
+    async function runSearch(search: SearchMode, keyword: string, category: readonly string[], region: CatalogRegionFilter) {
         const request = ++sequence.current;
         setLoading(true);
         setError('');

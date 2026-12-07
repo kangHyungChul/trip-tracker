@@ -50,7 +50,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     const [locating, setLocating] = useState(false);
     const [detailMessage, setDetailMessage] = useState<{ text: string; error?: boolean }>();
     const [keyword, setKeyword] = useState('');
-    const [category, setCategory] = useState('');
+    const [category, setCategory] = useState<string[]>([]);
     const [region, setRegion] = useState<CatalogRegionFilter>(ALL_CATALOG_REGIONS);
     const [radius, setRadius] = useState(500);
     const [mapFilter, setMapFilter] = useState<'region' | 'nearby'>();
@@ -129,8 +129,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
         void runSearch(!region.region && !keyword.trim() ? { mode: 'viewport' } : { mode: 'keyword' }, keyword, category, region);
     }
 
-    function selectCategory(next: string) {
-        if (next === category) return;
+    function selectCategory(next: string[]) {
         setCategory(next);
         void runSearch(nearbyArea ? { mode: 'nearby', radius: nearbyArea.radius, center: nearbyArea }
             : { mode: mode === 'keyword' ? 'keyword' : 'viewport' }, submittedKeyword, next, region);

@@ -19,13 +19,12 @@ export const PLACE_CATEGORIES: readonly CategoryGroup[] = [
 export const placeCategoryGroup = (category: StopIcon) => PLACE_CATEGORIES.find(group => group.categories.includes(category));
 export const placeCategoryLabel = (category: StopIcon) => placeCategoryGroup(category)?.label ?? '기타';
 
-export function categoryMatches(category: StopIcon, filter: string): boolean {
-    return !filter || placeCategoryGroup(category)?.key === filter;
+export function categoryMatches(category: StopIcon, filter: readonly string[]): boolean {
+    return !filter.length || filter.includes(placeCategoryGroup(category)?.key ?? 'other');
 }
 
-export function catalogCategoryFilter(filter: string): string | null {
-    if (!filter) return null;
-    return PLACE_CATEGORIES.find(group => group.key === filter)?.categories.join(',') ?? filter;
+export function catalogCategoryFilter(filter: readonly string[]): string | null {
+    return filter.flatMap(key => PLACE_CATEGORIES.find(group => group.key === key)?.categories ?? []).join(',') || null;
 }
 
 

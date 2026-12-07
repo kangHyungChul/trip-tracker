@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AdvancedMarker, APILoadingStatus, InfoWindow, Map, useMap } from '@vis.gl/react-google-maps';
-import { Layers, LocateFixed, MapPinned, Settings } from 'lucide-react';
+import { Layers, LocateFixed, MapPinned } from 'lucide-react';
 import { gmaps } from '../lib/links';
 import { getCurrentPosition } from '../lib/geolocation';
 import { errorMessage } from '../lib/errors';
@@ -44,8 +44,6 @@ interface TripMapProps {
     onSelect: (id: string) => void;
     onStopDetail: (id: string) => void;
     onCandidateDetail?: (id: string) => void;
-    /** 키가 없을 때 설정 화면 열기 */
-    onOpenSettings: () => void;
     /**
      * 휴대폰 전체화면 모드: 부모 영역을 꽉 채우고, 한 손가락으로 지도를 움직이며(greedy),
      * 상단 버튼을 지도 위에 띄웁니다. 아래에 바텀시트가 겹쳐 있다는 전제입니다.
@@ -62,7 +60,6 @@ interface TripMapProps {
 
 /** 이 지도의 ID. useMap(MAP_ID) 로 지도 인스턴스를 꺼낼 때 사용합니다. */
 const MAP_ID = 'trip-map';
-/** 처음 표시 위치·확대 수준 (표시할 일정이나 후보가 하나도 없을 때). 한국~일본이 한 화면에 보이는 넓은 지도 */
 /** 지도 높이 (화면 크기별) */
 const MAP_HEIGHT = 'h-[365px] max-tab:h-[310px] max-phone:h-[270px]';
 /** 지도에 그릴 항목 하나 (일정 핀 또는 후보 배지) */
@@ -84,7 +81,7 @@ export function TripMap(props: TripMapProps) {
                             <strong className="text-xs max-phone:text-xs">오늘의 이동 포인트</strong>
                         </div>
                     )}
-                    <MapPlaceholder status={status} onOpenSettings={props.onOpenSettings} fill={props.variant === 'fill' || props.variant === 'panel'} />
+                    <MapPlaceholder status={status} fill={props.variant === 'fill' || props.variant === 'panel'} />
                 </>
             )}
         </div>
@@ -92,16 +89,15 @@ export function TripMap(props: TripMapProps) {
 }
 
 /** 지도를 그릴 수 없을 때의 안내 영역 */
-function MapPlaceholder({ status, onOpenSettings, fill }: { status: ReturnType<typeof useMaps>['status']; onOpenSettings: () => void; fill?: boolean }) {
+function MapPlaceholder({ status, fill }: { status: ReturnType<typeof useMaps>['status']; fill?: boolean }) {
     let body;
     if (status === 'no-key') {
         body = (
             <>
-                <strong className="text-sm">지도를 연결해 주세요</strong>
+                <strong className="text-sm">지도를 사용할 수 없습니다</strong>
                 <p className="my-2 text-xs text-muted">
-                    설정에서 지도 연결을 확인해 주세요. 구글지도 길찾기는 계속 이용할 수 있습니다.
+                    구글지도 길찾기는 계속 이용할 수 있습니다.
                 </p>
-                <button type="button" className="btn btn-primary" onClick={onOpenSettings}><Settings className="icon" />지도 설정</button>
             </>
         );
     } else if (status === APILoadingStatus.FAILED || status === APILoadingStatus.AUTH_FAILURE) {
@@ -109,9 +105,8 @@ function MapPlaceholder({ status, onOpenSettings, fill }: { status: ReturnType<t
             <>
                 <strong className="text-sm text-danger">지도를 불러오지 못했습니다</strong>
                 <p className="my-2 text-xs text-muted">
-                    인터넷 연결을 확인하고 잠시 후 다시 시도해 주세요. 문제가 계속되면 지도 설정을 확인해 주세요.
+                    인터넷 연결을 확인하고 잠시 후 다시 시도해 주세요.
                 </p>
-                <button type="button" className="btn btn-outline" onClick={onOpenSettings}><Settings className="icon" />지도 설정</button>
             </>
         );
     } else {

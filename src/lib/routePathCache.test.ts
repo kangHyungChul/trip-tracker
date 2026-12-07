@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRoutePathCache, ROUTE_PATH_STORAGE_KEY, ROUTE_PATH_TTL } from './routePathCache';
 
-export function fakeStorage() {
+function fakeStorage() {
     const values = new Map<string, string>();
     return { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); }, removeItem: (key: string) => { values.delete(key); } };
 }

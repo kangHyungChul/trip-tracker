@@ -1,5 +1,5 @@
 // 앱 최상위 컴포넌트: 주소(#/…)에 따라 여행 목록 또는 여행 화면을 보여줍니다.
-// 설정 모달과 동기화 관리(SyncCoordinator)는 두 화면이 함께 씁니다.
+// 동기화 관리는 두 여행 화면이 함께 씁니다.
 
 import { errorMessage } from './lib/errors';
 import { lazy, Suspense, useEffect, useState } from 'react';
@@ -7,7 +7,6 @@ import { LoadingSkeleton } from './components/LoadingSkeleton';
 import { AppUpdateNotice } from './components/AppUpdateNotice';
 import { AppHeader } from './components/AppHeader';
 import { BrandMark } from './components/BrandMark';
-import { SettingsDialog } from './components/SettingsDialog';
 import { SyncCoordinator } from './components/SyncCoordinator';
 import { downloadText } from './lib/backup';
 import { isCloudEnabled } from './lib/cloudTrips';
@@ -33,8 +32,6 @@ function AppRoutes() {
     const memberReady = Boolean(user);
     const accountChanging = Boolean(tripMemberId() && !memberReady);
     const [signupReturn] = useState(() => new URLSearchParams(window.location.search).has('code'));
-    const [settingsOpen, setSettingsOpen] = useState(false);
-    const openSettings = () => setSettingsOpen(true);
     useEffect(() => {
         if (route.page === 'trip') return;
         const label = route.page === 'places' ? '장소 탐색' : route.page === 'admin' ? '장소 관리'
@@ -72,11 +69,10 @@ function AppRoutes() {
         <>
             {route.page === 'trip' ? (
                 // key: 다른 여행으로 이동하면 화면 상태를 처음부터 다시 만듭니다.
-                <TripRoute key={route.id} id={route.id} onOpenSettings={openSettings} />
+                <TripRoute key={route.id} id={route.id} />
             ) : (
-                <HomePage onOpenSettings={openSettings} />
+                <HomePage />
             )}
-            <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
             <SyncCoordinator />
         </>
     );
@@ -86,7 +82,7 @@ function AppRoutes() {
  * 여행 ID 로 여행을 찾아 여행 화면을 보여줍니다.
  * 기기 캐시에 없으면(공유받은 주소·새 기기) 클라우드에서 받아 온 뒤 보여주고, 그래도 없거나 손상됐으면 안내합니다.
  */
-function TripRoute({ id, onOpenSettings }: { id: string; onOpenSettings: () => void }) {
+function TripRoute({ id }: { id: string }) {
     // 화면을 열 때 한 번 읽습니다. (이후 변경은 TripPage 의 useTrip 이 관리)
     const [stored, setStored] = useState<StoredTrip>(() => readTrip(id));
     // 기기에 없고 클라우드를 쓸 수 있으면 받아 오는 중으로 시작
@@ -111,7 +107,7 @@ function TripRoute({ id, onOpenSettings }: { id: string; onOpenSettings: () => v
         };
     }, [id, loading]);
 
-    if (stored.status === 'ok') return <TripPage initialTrip={stored.trip} onOpenSettings={onOpenSettings} />;
+    if (stored.status === 'ok') return <TripPage initialTrip={stored.trip} />;
     return (
         <>
             <AppHeader />

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import seed from '../test/fixtures/legacy-trip.json';
 import { currencySymbol, formatMoney, isCurrencyCode, normalizeCurrency } from './currency';
 import { gmaps, safeURL } from './links';
-import { checkPublicKey, normalizeSupabaseURL } from './supabaseKey';
+import { checkPublicKey } from './supabaseKey';
 import { guessCategory, LEGACY_TRIP_ID, migrateV1 } from './tripLegacy';
 import { dayCost } from './tripCost';
 import { candidateMatches, stopMatches } from './tripSearch';
@@ -289,9 +289,4 @@ describe('링크·키 안전 처리', () => {
         expect(checkPublicKey('random')).not.toBeNull();
     });
 
-    it('Supabase URL 형식', () => {
-        expect(normalizeSupabaseURL('https://abc.supabase.co/')).toBe('https://abc.supabase.co');
-        expect(normalizeSupabaseURL('http://abc.supabase.co')).toBeNull();
-        expect(normalizeSupabaseURL('https://evil.com')).toBeNull();
-    });
 });

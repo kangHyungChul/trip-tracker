@@ -13,7 +13,7 @@ import { stopIconName } from './StopIcon';
 import { ExternalLink, SourceLink } from './common';
 import { gmaps } from '../lib/links';
 
-export type TripPlaceSettings = Pick<CatalogPlaceOverrides, 'catalogIcon' | 'catalogIconColor'> & { note: string; mode?: TravelMode };
+type TripPlaceSettings = Pick<CatalogPlaceOverrides, 'catalogIcon' | 'catalogIconColor'> & { note: string; mode?: TravelMode };
 
 export function TripCatalogPlaceDialog({ item, place, loading, linked, edit, hasPrevious, scheduleDetails, onClose, onEdit, onSave, onDelete }: {
     item: Candidate | Stop;

@@ -29,8 +29,6 @@ export const lastDayKey = (id: string) => `${PREFIX}last-day:${id}`;
 export const syncKey = (id: string) => `${PREFIX}sync:${id}`;
 /** 오프라인 중에 삭제해 아직 Supabase 에 반영하지 못한 여행 ID 목록 */
 export const PENDING_DELETES_KEY = `${PREFIX}pending-deletes`;
-/** 화면에서 입력한 Google Maps API 키·Map ID (환경변수보다 우선) */
-export const GOOGLE_MAPS_CONFIG_KEY = `${PREFIX}google-maps`;
 
 /** localStorage 에 쓰지 못한 값의 임시 보관소 (페이지를 닫으면 사라짐) */
 const memory = new Map<string, string>();

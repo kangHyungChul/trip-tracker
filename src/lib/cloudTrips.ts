@@ -29,29 +29,18 @@ export interface CloudRow {
     error: string;
 }
 
-// 연결 설정은 페이지를 열 때 한 번 정합니다. (설정을 바꾸면 새로고침으로 적용)
-let connectError = '';
-
 /** 클라우드 요청에 필요한 설정이 있는지 확인합니다. */
 export const isCloudEnabled = () => memberAuthConfigured;
 /** 현재 연결한 Supabase 프로젝트 URL (동기화 기록이 어느 프로젝트 것인지 구분용) */
 export const cloudUrl = () => memberProjectUrl;
-/** 연결 설정 오류 문구 (없으면 빈 문자열) */
-export const cloudConnectError = () => connectError;
 
 async function requireClient(): Promise<SupabaseClient> {
     if (!isCloudEnabled()) throw new Error('Supabase 연결 설정이 없습니다.');
-    try {
-        const client = await getMemberClient();
-        const { data, error } = await client.auth.getSession();
-        if (error) throw error;
-        if (!data.session || data.session.user.id !== tripMemberId()) throw new InvalidRequestError('여행에 접근하려면 다시 로그인해 주세요.');
-        connectError = '';
-        return getMemberDataClient(data.session.access_token);
-    } catch (error) {
-        connectError = errorMessage(error);
-        throw error;
-    }
+    const client = await getMemberClient();
+    const { data, error } = await client.auth.getSession();
+    if (error) throw error;
+    if (!data.session || data.session.user.id !== tripMemberId()) throw new InvalidRequestError('여행에 접근하려면 다시 로그인해 주세요.');
+    return getMemberDataClient(data.session.access_token);
 }
 
 /** DB 행 → CloudRow (여행 ID 는 행 id 로 고정, 예전 형식 payload 도 자동 변환) */

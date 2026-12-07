@@ -79,11 +79,6 @@ export function matchesCatalogRegion(place: AssignedPlace, filter: CatalogRegion
     return region.region === filter.region && (!filter.area || region.area === filter.area);
 }
 
-export function catalogRegionBounds(filter: CatalogRegionFilter): Bounds | undefined {
-    const region = CATALOG_REGIONS.find(item => item.key === filter.region);
-    return region?.areas.find(item => item.key === filter.area)?.bounds ?? region?.bounds;
-}
-
 export function groupCatalogPlaces<T extends AssignedPlace>(places: readonly T[], regions?: readonly Region[]) {
     const groups = new Map<string, { key: string; label: string; order: number; places: T[] }>();
     for (const place of places) {

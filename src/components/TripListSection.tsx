@@ -15,8 +15,8 @@ interface Props {
     onViewChange: (view: TripListView) => void;
     search: string;
     onSearchChange: (value: string) => void;
-    category: string;
-    onCategoryChange: (value: string) => void;
+    category: readonly string[];
+    onCategoryChange: (value: string[]) => void;
     reorder: boolean;
     toggleReorder?: () => void;
     reorderStops: (stops: Stop[]) => void;
@@ -29,8 +29,8 @@ export function TripListSection({ stops, candidateCount, layout, view, onViewCha
     const searchInput = useRef<HTMLInputElement>(null);
     const [filtersOpen, setFiltersOpen] = useState(false);
     const phone = layout === 'phone';
-    const showChips = !reorder && (!phone || filtersOpen || Boolean(category));
-    const categoryLabel = PLACE_CATEGORIES.find(item => item.key === category)?.label;
+    const showChips = !reorder && (!phone || filtersOpen || category.length > 0);
+    const categoryLabel = PLACE_CATEGORIES.filter(item => category.includes(item.key)).map(item => item.label).join(', ');
     return (
         <section className="@container min-w-0">
             {/* 탭 줄 고정 위치: 휴대폰은 바텀시트 목록 맨 위(top-0), 좁은 화면은 상단 바·날짜 탭 아래 */}
@@ -77,10 +77,10 @@ export function TripListSection({ stops, candidateCount, layout, view, onViewCha
                         </div>
                     )}
                     {phone && !reorder && <button type="button" aria-expanded={showChips} aria-label={categoryLabel ? `필터: ${categoryLabel}` : '카테고리 필터'}
-                        className={`icon-btn relative border ${category ? 'border-primary bg-primary-soft text-primary-ink' : showChips ? 'border-ink bg-sunken text-ink' : 'border-line-strong bg-paper text-ink'}`}
+                        className={`icon-btn relative border ${category.length ? 'border-primary bg-primary-soft text-primary-ink' : showChips ? 'border-ink bg-sunken text-ink' : 'border-line-strong bg-paper text-ink'}`}
                         onClick={() => setFiltersOpen(open => !open)}>
                         <SlidersHorizontal className="size-4" aria-hidden="true" />
-                        {category && <span className="absolute -top-1 -right-1 size-2.5 rounded-full border-2 border-paper bg-primary" />}
+                        {category.length > 0 && <span className="absolute -top-1 -right-1 size-2.5 rounded-full border-2 border-paper bg-primary" />}
                     </button>}
                     {view === 'route' && toggleReorder && (
                         reorder ? (

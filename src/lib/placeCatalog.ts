@@ -43,7 +43,7 @@ export type SearchArea =
     | { south: number; west: number; north: number; east: number }
     | { center_lat: number; center_lng: number; radius_m: number };
 
-export async function findCatalogPlaces(keyword: string, category: string, area?: SearchArea, region?: CatalogRegionFilter): Promise<PlaceResult[]> {
+export async function findCatalogPlaces(keyword: string, category: readonly string[], area?: SearchArea, region?: CatalogRegionFilter): Promise<PlaceResult[]> {
     const client = await getMemberClient();
     const regionArgs = region?.region ? {
         requested_region: region.region,
@@ -56,7 +56,7 @@ export async function findCatalogPlaces(keyword: string, category: string, area?
     return data ?? [];
 }
 
-export function findPlacesByRegion(keyword: string, category: string, region: CatalogRegionFilter) {
+export function findPlacesByRegion(keyword: string, category: readonly string[], region: CatalogRegionFilter) {
     return findCatalogPlaces(keyword, category, undefined, region);
 }
 

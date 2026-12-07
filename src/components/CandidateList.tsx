@@ -5,11 +5,11 @@ import { categoryMatches } from '../lib/placeCategories';
 import { EmptyList } from './common';
 import { CandidateCard } from './CandidateCard';
 
-export function CandidateList({ trip, stops = [], search, category = '', selectedId, onFocus, onDetail, onSchedule }: {
+export function CandidateList({ trip, stops = [], search, category = [], selectedId, onFocus, onDetail, onSchedule }: {
     trip: Trip;
     stops?: Stop[];
     search: string;
-    category?: string;
+    category?: readonly string[];
     selectedId: string;
     onFocus: (id: string) => void;
     onDetail?: (id: string) => void;

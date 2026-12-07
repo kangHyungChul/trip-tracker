@@ -32,7 +32,7 @@ interface ChoiceOptions {
 }
 
 /** 예/아니오 확인창 옵션 */
-export interface ConfirmOptions {
+interface ConfirmOptions {
     title: string;
     message?: string;
     /** 확인 버튼 글자 (기본 '확인') */

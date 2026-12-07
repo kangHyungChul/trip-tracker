@@ -3,7 +3,7 @@
 
 import { errorMessage } from '../lib/errors';
 import { useEffect, useState } from 'react';
-import { Bookmark, CalendarDays, Check, Cloud, Ellipsis, MapPin, Pencil, Plus, Settings, Trash2 } from 'lucide-react';
+import { Bookmark, CalendarDays, Check, Cloud, Ellipsis, MapPin, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Dropdown } from '../components/Dropdown';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { AppHeader, headerButton, headerIconButton } from '../components/AppHeader';
@@ -22,14 +22,10 @@ import { useConfirm } from '../hooks/useConfirm';
 import { goTrip } from '../hooks/useHashRoute';
 import { useToast } from '../hooks/useToast';
 
-interface HomePageProps {
-    onOpenSettings: () => void;
-}
-
 /** 클라우드 목록 동기화 상태: 진행 중 / 완료 / 실패(사유) */
 type CloudSync = { state: 'syncing' } | { state: 'done' } | { state: 'failed'; message: string };
 
-export function HomePage({ onOpenSettings }: HomePageProps) {
+export function HomePage() {
     const toast = useToast();
     const confirm = useConfirm(); // 앱 자체 확인창
     const cloud = isCloudEnabled();
@@ -145,7 +141,6 @@ export function HomePage({ onOpenSettings }: HomePageProps) {
             <AppHeader>
                 <button type="button" className={headerButton + ' max-phone:hidden'} onClick={() => setStorageOpen(true)}><Cloud className="size-4 shrink-0" />저장·백업</button>
                 <button type="button" className={headerIconButton + ' phone:hidden'} onClick={() => setStorageOpen(true)} aria-label="저장·백업"><Cloud className="size-5 shrink-0" /></button>
-                <button type="button" className={headerIconButton} onClick={onOpenSettings} aria-label="설정" title="설정"><Settings className="size-5 shrink-0" /></button>
             </AppHeader>
 
             <main className="px-6 pb-16 max-phone:px-4">

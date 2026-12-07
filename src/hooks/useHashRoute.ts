@@ -5,7 +5,7 @@
 
 import { useSyncExternalStore } from 'react';
 
-export type Route = { page: 'home' } | { page: 'account' } | { page: 'admin' } | { page: 'places'; tripId?: string; dayId?: string } | { page: 'trip'; id: string };
+type Route = { page: 'home' } | { page: 'account' } | { page: 'admin' } | { page: 'places'; tripId?: string; dayId?: string } | { page: 'trip'; id: string };
 
 /** 해시 문자열 → 화면 정보. 알 수 없는 해시(예: Supabase 로그인 토큰 #access_token=…)는 첫 화면으로 봅니다. */
 function parseHash(hash: string): Route {

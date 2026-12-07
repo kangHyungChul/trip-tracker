@@ -2,12 +2,12 @@
 //  - API 키가 있으면 APIProvider 가 Google Maps JavaScript API 를 한 번 불러옵니다.
 //  - 앱 어디서든 useMaps() 로 로드 상태('no-key' / LOADING / LOADED / FAILED / AUTH_FAILURE)와 설정을 읽을 수 있습니다.
 
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { APIProvider, APILoadingStatus, useApiLoadingStatus } from '@vis.gl/react-google-maps';
-import { loadGoogleMapsConfig, type GoogleMapsConfig } from '../lib/googleMaps';
+import { googleMapsConfig, type GoogleMapsConfig } from '../lib/googleMaps';
 
 /** 지도 상태: 키 없음 + 라이브러리의 로딩 상태 값 */
-export type MapsStatus = 'no-key' | APILoadingStatus;
+type MapsStatus = 'no-key' | APILoadingStatus;
 
 export const isMapsLoading = (status: MapsStatus) =>
     status === APILoadingStatus.NOT_LOADED || status === APILoadingStatus.LOADING;
@@ -17,7 +17,7 @@ interface MapsContextValue {
     config: GoogleMapsConfig;
 }
 
-const MapsContext = createContext<MapsContextValue>({ status: 'no-key', config: loadGoogleMapsConfig() });
+const MapsContext = createContext<MapsContextValue>({ status: 'no-key', config: googleMapsConfig });
 
 /** 지도 상태·설정 읽기 */
 export const useMaps = () => useContext(MapsContext);
@@ -26,8 +26,7 @@ export const useMaps = () => useContext(MapsContext);
 export const useMapsReady = () => useMaps().status === APILoadingStatus.LOADED;
 
 export function MapsProvider({ children }: { children: ReactNode }) {
-    // 키는 페이지를 연 시점의 값만 사용합니다. (Google 지도 스크립트는 한 페이지에서 한 번만 불러올 수 있음)
-    const [config] = useState(loadGoogleMapsConfig);
+    const config = googleMapsConfig;
     if (!config.apiKey) return <MapsContext.Provider value={{ status: 'no-key', config }}>{children}</MapsContext.Provider>;
     return (
         // language="ko": 지도 라벨·검색 결과를 한국어 우선으로 표시

@@ -30,8 +30,8 @@ export function PlannerHeading({ day, candidates, tripTitle, layout, onEditDay, 
                 {!candidates && onEditDay && <button type="button" className="icon-btn icon-btn-sm" onClick={onEditDay} aria-label="날짜 편집" title="날짜 편집"><Pencil className="size-4" /></button>}
             </div>
         </div>
-        {onAdd && <button type="button" className="btn btn-primary shrink-0 print:hidden" onClick={onAdd}>
-            <Plus className="size-4" />{candidates ? '후보 추가' : '장소 추가'}
+        {onAdd && <button type="button" className={`btn shrink-0 print:hidden ${layout === 'phone' ? 'min-h-11 px-2 text-primary-ink hover:underline' : 'btn-primary'}`} onClick={onAdd}>
+            <Plus className="size-4" aria-hidden="true" />{candidates ? '후보 추가' : '장소 추가'}
         </button>}
     </div>;
 }

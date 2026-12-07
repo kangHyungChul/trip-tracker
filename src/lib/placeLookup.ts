@@ -44,7 +44,7 @@ export async function lookupMapPlace(placeId: string): Promise<FoundPlace> {
  * @param bias 이 근처 결과를 우선 (예: 그날 첫 장소). 반경 50km
  */
 async function searchPlace(text: string, bias?: LatLng | null): Promise<FoundPlace | null> {
-    if (!isGoogleReady()) throw new Error('Google 지도가 아직 로드되지 않아 이름으로 검색할 수 없습니다. 좌표가 들어 있는 구글지도 URL을 붙여넣거나 API 키 설정을 확인하세요.');
+    if (!isGoogleReady()) throw new Error('Google 지도가 아직 로드되지 않아 이름으로 검색할 수 없습니다. 좌표가 들어 있는 구글지도 URL을 붙여넣어 주세요.');
     // importLibrary: 필요한 기능(places)만 그때 불러옵니다. 반환 타입을 PlacesLibrary 로 지정해 Place 클래스를 꺼냅니다.
     const { Place } = (await google.maps.importLibrary('places')) as google.maps.PlacesLibrary;
     const { places } = await Place.searchByText({
