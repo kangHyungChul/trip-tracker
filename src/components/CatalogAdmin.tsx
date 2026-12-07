@@ -18,6 +18,7 @@ import type { SheetSnap } from './BottomSheet';
 import { CatalogPlacesMap } from './CatalogPlacesMap';
 import { CatalogRegionFilters } from './CatalogRegionFilters';
 import { ManageCatalogRegions } from './ManageCatalogRegions';
+import { CatalogCoordinateCorrection } from './CatalogCoordinateCorrection';
 import { useCatalogRegions } from '../hooks/useCatalogRegions';
 import { ALL_CATALOG_REGIONS, groupCatalogPlaces, matchesCatalogRegion } from '../lib/catalogRegions';
 
@@ -27,10 +28,11 @@ export function CatalogAdmin() {
     const fileInput = useRef<HTMLInputElement>(null);
     const [toolsOpen, setToolsOpen] = useState(false);
     const [manageRegions, setManageRegions] = useState(false);
+    const [correcting, setCorrecting] = useState(false);
     const toast = useToast();
     const confirm = useConfirm();
     const [notice, setNotice] = useState('');
-    const { drafts, loading, publications, counts, save, unpublish, remove, importFromTrip } = useCatalogAdminData({ onLoadError: setNotice });
+    const { drafts, loading, publications, counts, save, unpublish, remove, importFromTrip, correctCoordinates } = useCatalogAdminData({ onLoadError: setNotice });
     const [selection, setSelection] = useState('');
     const [listReveal, setListReveal] = useState(0);
     const [focusVersion, setFocusVersion] = useState(0);
@@ -206,6 +208,8 @@ export function CatalogAdmin() {
                 <ModalHead id="catalog-tools" title="장소 관리 도구" onClose={() => setToolsOpen(false)} />
                 <div className="grid gap-2 p-4">
                     <button type="button" className="btn btn-outline" onClick={() => { setToolsOpen(false); setManageRegions(true); }}>지역 관리</button>
+                    <button type="button" className="btn btn-outline" disabled={busy || loading || !visibleDrafts.length}
+                        onClick={() => { setToolsOpen(false); setCorrecting(true); }}>좌표 일괄 보정</button>
                     <button type="button" className="btn btn-outline" disabled={busy || loading}
                         onClick={() => { setToolsOpen(false); fileInput.current?.click(); }}>JSON 가져오기</button>
                 </div>
@@ -216,6 +220,7 @@ export function CatalogAdmin() {
                 if (file) void importDrafts(file);
             }} />
             {manageRegions && <ManageCatalogRegions onClose={() => setManageRegions(false)} />}
+            {correcting && <CatalogCoordinateCorrection drafts={visibleDrafts} onClose={() => setCorrecting(false)} onApply={correctCoordinates} />}
             <CatalogPlaceEditor editorId={editor} draft={draft} status={editorStatus} bias={bias} busy={busy} feedback={feedback}
                 onNotice={setNotice} onClose={() => { setEditor(null); setNotice(''); }}
                 onSave={saveDraft} onDelete={() => void deleteDraft()} onArchive={() => void archiveDraft()} />

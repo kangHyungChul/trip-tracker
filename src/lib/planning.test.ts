@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { applyCoordinateChanges, coordinateTargets } from '../components/CoordinateCorrection';
 import { stopDestination } from './itinerary';
 import { gmaps } from './links';
 import { businessStatus, localDateTime } from './planning';
@@ -34,18 +33,5 @@ describe('여행 현장 기능', () => {
         const hours = { open: '10:00', close: '21:00', closedWeekdays: '화', exceptions: '2026-12-29 10:00-18:00 17:30' };
         expect(businessStatus(hours, '2026-12-29', '17:45', '18:10')).toContain('주문 마감 후 도착');
         expect(businessStatus(hours, '2026-12-22', '17:45', '')).toBe('방문일 휴무');
-    });
-
-    it('전체 동선에서 수정된 좌표만 반영하고 조회 후 편집된 항목은 건너뛴다', () => {
-        const trip = parseTrip(seed);
-        const [first, second] = coordinateTargets(trip).filter(target => target.type === 'stop');
-        trip.days[0].stops[1].lat = 20;
-        const corrected = applyCoordinateChanges(trip, [
-            { target: first, point: { lat: 41.9, lng: 140.5 } },
-            { target: second, point: { lat: 41.8, lng: 140.6 } },
-        ]);
-        expect(corrected.applied).toBe(1);
-        expect(corrected.trip.days[0].stops[0].lat).toBe(41.9);
-        expect(corrected.trip.days[0].stops[1].lat).toBe(20);
     });
 });

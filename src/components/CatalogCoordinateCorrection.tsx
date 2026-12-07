@@ -3,53 +3,10 @@ import { isLatLng } from '../lib/coordinates';
 import { errorMessage } from '../lib/errors';
 import { useEffect, useRef, useState } from 'react';
 import { resolveLocationWithFallback, type FoundPlace } from '../lib/placeLookup';
-import type { Trip } from '../types';
+import type { PlaceDraft } from '../lib/placeCatalog';
 import { ExternalLink } from './common';
 import { Modal, ModalFooter, ModalHead } from './Modal';
 import { gmaps } from '../lib/links';
-
-interface Target {
-    key: string;
-    type: 'stop' | 'candidate';
-    label: string;
-    query: string;
-    localQuery?: string;
-    lat: number | null;
-    lng: number | null;
-    bias?: LatLng;
-}
-
-export function coordinateTargets(trip: Trip, linkedPlaces?: ReadonlyMap<string, unknown>): Target[] {
-    const stops = trip.days.flatMap(day => day.stops.flatMap(stop => {
-        if (linkedPlaces?.has(stop.id) || stop.catalogPlaceId || stop.sourceCandidateId?.startsWith('catalog-')) return [];
-        return [{
-            key: `stop:${stop.id}`, type: 'stop' as const, label: `${day.date || day.title} · ${stop.title}`,
-            query: stop.query, localQuery: stop.localQuery, lat: stop.lat, lng: stop.lng,
-            bias: stop.lat || stop.lng ? { lat: stop.lat, lng: stop.lng } : undefined,
-        }];
-    }));
-    return [...stops, ...(trip.candidates ?? []).filter(place => !linkedPlaces?.has(place.id) && !place.catalogPlaceId && !place.id.startsWith('catalog-')).map(place => ({
-        key: `candidate:${place.id}`, type: 'candidate' as const, label: `후보 · ${place.name}`,
-        query: place.query, localQuery: place.localQuery, lat: place.lat, lng: place.lng,
-        bias: place.lat === null || place.lng === null ? undefined : { lat: place.lat, lng: place.lng },
-    }))];
-}
-
-export function applyCoordinateChanges(trip: Trip, changes: { target: Target; point: LatLng }[]) {
-    const latest = new Map(coordinateTargets(trip).map(target => [target.key, target]));
-    const accepted = new Map(changes.flatMap(({ target, point }) => {
-        const current = latest.get(target.key);
-        return current && current.query === target.query && current.localQuery === target.localQuery && current.lat === target.lat && current.lng === target.lng ? [[target.key, point] as const] : [];
-    }));
-    return {
-        applied: accepted.size,
-        trip: {
-            ...trip,
-            days: trip.days.map(day => ({ ...day, stops: day.stops.map(stop => ({ ...stop, ...accepted.get(`stop:${stop.id}`) })) })),
-            candidates: trip.candidates?.map(place => ({ ...place, ...accepted.get(`candidate:${place.id}`) })),
-        },
-    };
-}
 
 type Result = FoundPlace | string;
 const display = (lat: number | null, lng: number | null) => lat === null || lng === null ? '좌표 없음' : `${lat}, ${lng}`;
@@ -62,19 +19,29 @@ async function lookup(input: string, fallback?: string, bias?: LatLng): Promise<
     return place;
 }
 
-export function CoordinateCorrection({ trip, linkedPlaces, onClose, onApply }: {
-    trip: Trip; linkedPlaces?: ReadonlyMap<string, unknown>; onClose: () => void;
-    onApply: (changes: { target: Target; point: LatLng }[]) => void;
+export function CatalogCoordinateCorrection({ drafts, onClose, onApply }: {
+    drafts: readonly PlaceDraft[];
+    onClose: () => void;
+    onApply: (draft: PlaceDraft, point: LatLng) => Promise<void>;
 }) {
-    const [targets] = useState(() => coordinateTargets(trip, linkedPlaces));
+    const [targets] = useState(() => drafts.map(draft => ({
+        draft, key: draft.id, label: draft.name, lat: draft.lat, lng: draft.lng,
+        query: [draft.name, draft.address].filter(Boolean).join(' '),
+        localQuery: draft.local_name ? [draft.local_name, draft.address].filter(Boolean).join(' ') : undefined,
+        bias: isLatLng(draft) && (draft.lat || draft.lng) ? { lat: draft.lat, lng: draft.lng } : undefined,
+    })));
+    const [saving, setSaving] = useState(false);
+    const [saved, setSaved] = useState<Set<string>>(() => new Set());
+    const [saveErrors, setSaveErrors] = useState<Record<string, string>>({});
+    const [status, setStatus] = useState('');
     const [inputs, setInputs] = useState<Record<string, string>>({});
     const [results, setResults] = useState<Record<string, Result>>({});
     const [chosen, setChosen] = useState<Set<string>>(() => new Set());
-    const [busy, setBusy] = useState(false);
-    const [includeCandidates, setIncludeCandidates] = useState(false);
+    const [searching, setSearching] = useState(false);
+    const busy = searching || saving;
     const running = useRef(0);
     useEffect(() => () => { running.current += 1; }, []);
-    const visible = targets.filter(target => target.type !== 'candidate' || includeCandidates);
+    const visible = targets.filter(target => !saved.has(target.key));
     const available = visible.flatMap(target => {
         const result = results[target.key];
         return result && typeof result !== 'string' && (target.lat !== result.lat || target.lng !== result.lng)
@@ -83,9 +50,11 @@ export function CoordinateCorrection({ trip, linkedPlaces, onClose, onApply }: {
 
     const changes = available.filter(({ target }) => chosen.has(target.key));
 
-    const search = async (items: Target[]) => {
+    const search = async (items: typeof targets) => {
         const run = ++running.current;
-        setBusy(true);
+        setSearching(true);
+        const searchingKeys = new Set(items.map(item => item.key));
+        setChosen(previous => new Set([...previous].filter(key => !searchingKeys.has(key))));
         const requests = new Map<string, Promise<FoundPlace>>();
         for (const target of items) {
             if (running.current !== run) return;
@@ -102,21 +71,42 @@ export function CoordinateCorrection({ trip, linkedPlaces, onClose, onApply }: {
                 if (running.current === run) setResults(previous => ({ ...previous, [target.key]: errorMessage(error, '검색 실패') }));
             }
         }
-        if (running.current === run) setBusy(false);
+        if (running.current === run) setSearching(false);
     };
 
-    return <Modal open onClose={onClose} labelledBy="coordinate-heading">
-        <ModalHead id="coordinate-heading" title="전체 동선 좌표 보정" onClose={onClose} />
+    async function save() {
+        setSaving(true);
+        setStatus('');
+        const success = new Set<string>();
+        const failures: Record<string, string> = {};
+        for (const { target, point } of changes) {
+            try {
+                await onApply(target.draft, point);
+                success.add(target.key);
+            } catch (error) {
+                failures[target.key] = errorMessage(error, '좌표를 저장하지 못했습니다.');
+            }
+        }
+        setSaved(previous => new Set([...previous, ...success]));
+        setSaveErrors(failures);
+        const failed = Object.keys(failures).length;
+        setStatus('초안 ' + success.size + '곳 저장 완료' + (failed ? ' · ' + failed + '곳 저장 실패' : ''));
+        setSaving(false);
+    }
+
+    const close = () => { if (!saving) onClose(); };
+    return <Modal open onClose={close} onCancel={close} labelledBy="coordinate-heading">
+        <ModalHead id="coordinate-heading" title="장소 좌표 일괄 보정" onClose={close} />
         <div className="space-y-3 p-5">
-            <p className="text-sm text-muted">모든 날짜의 장소와 도착 지점을 조회합니다. 검색 결과를 비교하고 저장할 행에 체크하세요.</p>
+            <p className="text-sm text-muted">현재 목록 필터에 해당하는 {targets.length}곳을 대상으로 합니다. 검색 결과를 확인한 뒤 저장할 장소를 선택하세요. 좌표는 초안으로 저장되며 공개 후 사용자 화면에 반영됩니다.</p>
             <div className="flex flex-wrap items-center gap-3">
-                <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={includeCandidates} disabled={busy} onChange={event => setIncludeCandidates(event.target.checked)} />장소 후보도 포함</label>
-                <button type="button" className="btn btn-outline" disabled={busy || !visible.length} onClick={() => void search(visible)}>{busy ? '좌표 조회 중…' : '전체 좌표 조회'}</button>
+                <button type="button" className="btn btn-outline" disabled={busy || !visible.length} onClick={() => void search(visible)}>{searching ? '좌표 조회 중…' : '전체 좌표 조회'}</button>
                 {!!available.length && <button type="button" className="btn btn-outline" disabled={busy} onClick={() => {
                     setChosen(changes.length === available.length ? new Set() : new Set(available.map(({ target }) => target.key)));
                 }}>{changes.length === available.length ? '선택 해제' : '변경 좌표 전체 선택'}</button>}
-                {busy && <button type="button" className="btn btn-outline" onClick={() => { running.current += 1; setBusy(false); }}>조회 중지</button>}
+                {searching && <button type="button" className="btn btn-outline" onClick={() => { running.current += 1; setSearching(false); }}>조회 중지</button>}
             </div>
+            {status && <p role="status" className="text-sm font-semibold">{status}</p>}
             {!visible.length && <p className="text-sm text-muted">보정할 장소가 없습니다.</p>}
             {visible.map(target => {
                 const result = results[target.key];
@@ -139,14 +129,15 @@ export function CoordinateCorrection({ trip, linkedPlaces, onClose, onApply }: {
                     </div>
                     {target.localQuery && <p className="text-muted">현지어 검색어 {target.localQuery}</p>}
                     <p className="text-muted">기존 {display(target.lat, target.lng)}</p>
+                    {saveErrors[target.key] && <p role="alert" className="text-danger">{saveErrors[target.key]}</p>}
                     {typeof result === 'string' && <p className="text-danger">{result}</p>}
                     {found && <p><ExternalLink href={gmaps(display(found.lat, found.lng))}>{display(found.lat, found.lng)}</ExternalLink> · {changed ? [found.name, found.address].filter(Boolean).join(' · ') : '변경 없음'}</p>}
                 </div>;
             })}
         </div>
         <ModalFooter>
-            <button type="button" className="btn btn-outline" onClick={onClose}>닫기</button>
-            <button type="button" className="btn btn-primary" disabled={busy || !changes.length} onClick={() => onApply(changes)}>{changes.length}개 좌표 저장</button>
+            <button type="button" className="btn btn-outline" disabled={saving} onClick={close}>닫기</button>
+            <button type="button" className="btn btn-primary" disabled={busy || !changes.length} onClick={() => void save()}>{saving ? '저장 중…' : changes.length + '곳 초안 저장'}</button>
         </ModalFooter>
     </Modal>;
 }

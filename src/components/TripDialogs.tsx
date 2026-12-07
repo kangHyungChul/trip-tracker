@@ -10,7 +10,6 @@ import { lazy, Suspense, type ComponentProps, type ReactNode } from 'react';
 import type { Day, Stop, Trip } from '../types';
 import { addDays } from '../lib/datetime';
 import { CandidateEditDialog } from './CandidateEditDialog';
-import { CoordinateCorrection } from './CoordinateCorrection';
 import { TripInfoDialog, tripInfoOf } from './TripInfoDialog';
 import { catalogCandidateView, tripStopNote } from '../lib/tripCatalog';
 import { TripCatalogPlaceDialog } from './TripCatalogPlaceDialog';
@@ -23,7 +22,7 @@ const CandidateScheduleDialog = lazy(() => import('./CandidateScheduleDialog').t
 export type TripDialog =
     | { type: 'scheduleCandidate'; id: string }
     | { type: 'editStop' | 'editDay' | 'editCandidate'; id: string | null }
-    | { type: 'info' | 'storage' | 'correction' | 'sharing' | 'pickStop' | 'pickCandidate' | 'overview' };
+    | { type: 'info' | 'storage' | 'sharing' | 'pickStop' | 'pickCandidate' | 'overview' };
 
 interface Props extends Pick<ComponentProps<typeof TripStorageDialog>, 'getTrip' | 'replace' | 'saveStatus'> {
     onOverviewDay: (id: string) => void;
@@ -79,7 +78,6 @@ export function TripDialogs({ dialog: requested, open, close: closeDialog, trip,
                     <RegisteredPlacePicker candidates={[]} initialRegion={baseRegion} target="candidate" onCatalog={editor.addRegisteredCandidate} onCandidate={() => {}} />
                 </PlacePickerModal>
             )}
-            {dialog?.type === 'correction' && <CoordinateCorrection trip={trip} linkedPlaces={catalog} onClose={() => closeDialog('correction')} onApply={editor.applyCoordinates} />}
             {dialog?.type === 'sharing' && owner && <TripCollaboratorsDialog id={trip.id} onClose={() => closeDialog('sharing')} />}
             <Suspense fallback={<LoadingSkeleton label="편집 화면 불러오는 중" count={2} className="fixed top-4 right-4 z-50 w-56 rounded-lg border border-line bg-paper p-2 shadow-pop" />}>
                 {schedulingCandidate && <CandidateScheduleDialog key={schedulingCandidate.id} candidate={schedulingCandidate} days={trip.days} initialDayId={day?.id ?? ''} onClose={() => closeDialog('scheduleCandidate')} onSave={editor.addCandidateToSchedule} />}
@@ -132,7 +130,6 @@ export function TripDialogs({ dialog: requested, open, close: closeDialog, trip,
                 getTrip={getTrip}
                 replace={replace}
                 saveStatus={saveStatus}
-                onCorrect={() => open({ type: 'correction' })}
             />
         </>
     );

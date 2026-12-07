@@ -2,7 +2,8 @@
 // 화면 상태(선택·편집 창·알림)는 CatalogAdmin 이 맡고, 여기서는 서버와 목록 상태만 다룹니다.
 
 import { useEffect, useEffectEvent, useMemo, useState } from 'react';
-import { deleteCatalogPlace, importCatalogDrafts, loadCatalogAdmin, publishCatalogDraft, readPublishedPlace, saveCatalogDraft, unpublishCatalogPlace } from '../lib/catalogAdmin';
+import { deleteCatalogPlace, importCatalogDrafts, loadCatalogAdmin, publishCatalogDraft, readPublishedPlace, saveCatalogDraft, unpublishCatalogPlace, updateCatalogDraftCoordinates } from '../lib/catalogAdmin';
+import type { LatLng } from '../lib/coordinates';
 import { catalogPublication } from '../lib/catalogPublication';
 import { errorMessage } from '../lib/errors';
 import { catalogDraftsFromTrip, type CatalogPlace, type PlaceDraft } from '../lib/placeCatalog';
@@ -85,5 +86,10 @@ export function useCatalogAdminData({ onLoadError }: { onLoadError: (message: st
         return places.length;
     }
 
-    return { drafts, loading, publications, counts, save, unpublish, remove, importFromTrip };
+    async function correctCoordinates(place: PlaceDraft, point: LatLng) {
+        const working = await updateCatalogDraftCoordinates(place, point);
+        setDrafts(items => items.map(item => item.id === working.id ? working : item));
+    }
+
+    return { drafts, loading, publications, counts, save, unpublish, remove, importFromTrip, correctCoordinates };
 }

@@ -1,7 +1,6 @@
 // 여행 화면의 데이터 변경 동작 모음 (저장·삭제 + 확인창·안내 문구).
 // 화면 상태(선택·탭·검색)는 TripPage 가 갖고, 바꿔야 할 때만 ui 콜백으로 알려 줍니다.
 
-import { applyCoordinateChanges } from '../components/CoordinateCorrection';
 import type { DayFields } from '../components/DayEditDialog';
 import type { TripDialog } from '../components/TripDialogs';
 import type { TripInfo } from '../components/TripInfoDialog';
@@ -157,13 +156,6 @@ export function useTripEditor({ trip, day, getTrip, commit, update, ui }: {
 
         saveInfo(info: TripInfo) {
             if (commitValidated({ ...getTrip(), ...info })) ui.close('info');
-        },
-
-        applyCoordinates(changes: Parameters<typeof applyCoordinateChanges>[1]) {
-            const result = applyCoordinateChanges(getTrip(), changes);
-            if (result.applied && !commitValidated(result.trip)) return;
-            ui.close('correction');
-            toast(`${result.applied}개 좌표를 저장했습니다.${result.applied < changes.length ? ' 조회 후 수정된 위치는 다시 조회해 주세요.' : ''}`);
         },
     };
 }

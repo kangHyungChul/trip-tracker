@@ -20,7 +20,6 @@ interface TripStorageDialogProps {
     replace: (trip: Trip) => void;
     /** 현재 저장 상태 문구 (헤더와 같은 내용) */
     saveStatus: string;
-    onCorrect?: () => void;
 }
 
 export function TripStorageDialog(props: TripStorageDialogProps) {
@@ -34,7 +33,7 @@ export function TripStorageDialog(props: TripStorageDialogProps) {
 const block = 'mb-[22px] border-b border-line pb-[22px] last:mb-0 last:border-0 last:pb-0';
 const desc = 'text-xs text-muted';
 
-function StorageBody({ onClose, getTrip, replace, saveStatus, onCorrect }: TripStorageDialogProps) {
+function StorageBody({ onClose, getTrip, replace, saveStatus }: TripStorageDialogProps) {
     const toast = useToast();
     const confirm = useConfirm(); // 앱 자체 확인창
     const tripId = getTrip().id;
@@ -95,7 +94,6 @@ function StorageBody({ onClose, getTrip, replace, saveStatus, onCorrect }: TripS
                                 <Upload className="icon" />백업으로 덮어쓰기
                                 <input type="file" accept=".json,application/json" className="sr-only" onChange={importFile} />
                             </label>
-                            {onCorrect && <button type="button" className="btn btn-outline" onClick={onCorrect}>일정 좌표 일괄 보정</button>}
                         </div>
                         <p className={desc}>새 여행으로 추가하려면 첫 화면의 ‘백업·휴지통’에서 불러오세요.</p>
                     </details>
