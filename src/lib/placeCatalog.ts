@@ -1,12 +1,10 @@
-import { parseTrip, validateTrip } from './trip';
+import { parseTrip } from './trip';
 import { inferStopIcon, isStopIcon } from './stopIcons';
 import { DEFAULT_ICON_COLOR, isIconColor } from './iconColors';
 import { catalogCategoryFilter, placeCategoryGroup, stopCategory } from './placeCategories';
 import { safeURL } from './links';
 import { getMemberClient } from './memberAuth';
 import { scheduleCandidate } from './itinerary';
-import { markDirty } from './sync';
-import { readTrip, tripPermission, writeTrip } from './tripStore';
 import type { Candidate, CandidateCategory, Trip } from '../types';
 import { catalogDetailText, catalogMenu, type CatalogDetails } from './catalogDetails';
 import { catalogRegionOf, type CatalogRegionFilter } from './catalogRegions';
@@ -38,6 +36,9 @@ export function catalogPlaceMarker(place: Pick<CatalogPlace, 'category' | 'icon'
 
 export type PlaceDraft = CatalogPlace & { review_note: string };
 export const CATALOG_SEARCH_LIMIT = 100;
+/** '내 주변 검색' 반경(m) 선택지 */
+export const NEARBY_RADII = [100, 300, 500, 1000];
+export const radiusLabel = (radius: number) => radius >= 1000 ? radius / 1000 + 'km' : radius + 'm';
 export type PlaceResult = { place: CatalogPlace; distance_m: number | null };
 export type SearchArea =
     | { south: number; west: number; north: number; east: number }
@@ -58,16 +59,6 @@ export async function findCatalogPlaces(keyword: string, category: readonly stri
 
 export function findPlacesByRegion(keyword: string, category: readonly string[], region: CatalogRegionFilter) {
     return findCatalogPlaces(keyword, category, undefined, region);
-}
-
-export function addCatalogPlaceToTrip(place: CatalogPlace, tripId: string, dayId: string) {
-    if (tripPermission(tripId) === 'viewer') throw new Error('이 여행은 보기 권한만 있습니다.');
-    const stored = readTrip(tripId);
-    if (stored.status !== 'ok') throw new Error('여행을 불러오지 못했습니다.');
-    const result = scheduleCatalogPlace(stored.trip, place, dayId);
-    const next = validateTrip({ ...result.trip, updatedAt: new Date().toISOString() });
-    if (!writeTrip(next, stored.currentWriter)) throw new Error('기기에 일정을 저장하지 못했습니다.');
-    markDirty(tripId);
 }
 
 export function createCatalogCandidate(current: Trip, place: CatalogPlace): Candidate {

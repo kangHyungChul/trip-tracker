@@ -1,5 +1,5 @@
 import { cloudUrl } from './cloudTrips';
-import { PENDING_DELETES_KEY, readItem, removeItem, syncKey, writeItem } from './storage';
+import { pendingDeletesKey, readItem, removeItem, syncKey, writeItem } from './storage';
 
 /** 여행 1개의 동기화 기록 */
 interface SyncMeta {
@@ -26,10 +26,10 @@ export const syncedRevision = (meta: SyncMeta | null) => (meta && meta.url === c
 /** 오프라인 중 삭제해 아직 클라우드에 반영 못 한 여행 ID 들 */
 export function readPendingDeletes(): string[] {
     try {
-        const value = JSON.parse(readItem(PENDING_DELETES_KEY) ?? '[]') as unknown;
+        const value = JSON.parse(readItem(pendingDeletesKey()) ?? '[]') as unknown;
         return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [];
     } catch {
         return [];
     }
 }
-export const writePendingDeletes = (ids: string[]) => (ids.length ? writeItem(PENDING_DELETES_KEY, JSON.stringify(ids)) : removeItem(PENDING_DELETES_KEY));
+export const writePendingDeletes = (ids: string[]) => (ids.length ? writeItem(pendingDeletesKey(), JSON.stringify(ids)) : removeItem(pendingDeletesKey()));

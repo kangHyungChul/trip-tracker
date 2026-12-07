@@ -140,7 +140,7 @@ async function push(id: string): Promise<boolean> {
     const countAtStart = editCount.get(id) ?? 0;
     setStatus(id, 'saving');
     try {
-        const revision = await saveCloudTrip(stored.trip, base ?? 0, stored.currentWriter);
+        const revision = await saveCloudTrip(stored.trip, base ?? 0);
         const latest = readTrip(id);
         if (latest.status !== 'ok') return false; // 올리는 사이 기기에서 삭제됨
         // 올리는 도중 새 편집이 있었으면 그 내용은 아직 안 올라갔으므로 dirty 유지 후 다시 예약
@@ -352,10 +352,6 @@ export async function resolveConflict(id: string, choice: 'mine' | 'cloud', revi
     }
     conflicts.delete(id);
     if (choice === 'mine') {
-        if (local?.status === 'ok' && !local.currentWriter && !writeTrip(local.trip)) {
-            conflicts.add(id);
-            throw new Error('기기 저장 공간을 확보한 뒤 다시 시도하세요.');
-        }
         if (!row || row.deletedAt) {
             preserveUnsyncedTrip(id);
             throw new TripAccessError(ACCESS_BLOCKED_MESSAGE);

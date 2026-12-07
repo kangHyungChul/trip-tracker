@@ -68,14 +68,11 @@ src/
   App.tsx                 #/ (여행 목록) · #/trip/<id> (여행 화면) 라우팅
   pages/                  HomePage(여행 목록) · TripPage(여행 화면)
   types.ts                여행 데이터 타입 (version 3)
-  test/fixtures/legacy-trip.json  이전 여행 형식 검증에 사용하는 테스트 자료
-  data/legacy-candidate-locations.json  구형 백업의 후보 좌표 보정 자료
+  test/fixtures/sample-trip.json  테스트용 예시 여행 (version 3)
   lib/trip.ts             현재 일정 검증 · 가져오기 처리 · 기본값
   lib/tripCost.ts         일자별 비용 계산
   lib/tripSearch.ts       일정·후보 검색
-  lib/tripLegacy.ts       v1/v2→v3 변환
-  lib/tripPayload.ts      저장·백업용 v3 형식
-  lib/tripStore.ts        여러 여행 저장(목록·읽기·쓰기·삭제) · 예전 데이터 이전
+  lib/tripStore.ts        여러 여행 저장(목록·읽기·쓰기·삭제)
   lib/datetime.ts         날짜·시각 문자열 도우미
   lib/mapsUrl.ts          구글지도 URL에서 좌표·이름 추출
   lib/placeLookup.ts      URL/이름 → 위치 (Places API)
@@ -100,17 +97,15 @@ npm run preview   # 빌드 결과 확인 (/api 없음)
 
 ### 데이터 형식 (version 3)
 
-- 여행: `id`(영문·숫자·`_`·`-`), `title`, `companion`, `tagline`, `highlight`, `highlightSub`, `currency`(ISO 4217 대문자 3글자, 없으면 `JPY`로 간주), `travelers`, `notes`, `days`. 금액(`amount`·`extraAmount`)은 여행 통화 기준입니다.
-- 날짜: `date`(`YYYY-MM-DD` 또는 빈 값), `dateNote`, `stops`, `foods`. 요일은 저장하지 않고 계산합니다. 날짜 0개도 허용.
-- 장소: `start`/`end`(`HH:mm` 또는 빈 값) + `timeNote`. 식당 목록은 더 이상 장소 안에 없습니다.
-- 맛집: 날짜의 `foods` 배열. `category`(`restaurant`/`cafe`), `lat`/`lng`(위치 미정이면 `null`).
-- version 1·2(기존 가고시마 앱) 데이터는 불러올 때 자동 변환됩니다: 날짜 `"11.03"` → `2026-11-03`(확인일 기준 연도), 시간 `"18:50~20:20"` → 시작·종료, 장소별 식당 → 날짜별 맛집(중복 제거). 예시 일정에 있던 맛집은 좌표가 채워지고, 모르는 가게는 지도 키가 있을 때 앱이 자동으로 위치를 조회합니다.
-- 변환 후 저장하면 version 3으로 기록되므로 이전 버전 앱에서는 읽을 수 없습니다.
+- 여행: `id`(영문·숫자·`_`·`-`), `title`, `companion`, `tagline`, `highlight`, `highlightSub`, `currency`(ISO 4217 대문자 3글자, 없으면 `KRW`로 간주), `travelers`, `notes`, `days`. 금액(`amount`·`extraAmount`)은 여행 통화 기준입니다.
+- 날짜: `date`(`YYYY-MM-DD` 또는 빈 값), `dateNote`, `stops`. 요일은 저장하지 않고 계산합니다. 날짜 0개도 허용.
+- 장소: `start`/`end`(`HH:mm` 또는 빈 값) + `timeNote`.
+- 장소 후보: 여행 공통 `candidates` 배열. `category`, `lat`/`lng`(위치 미정이면 `null`).
+- version 3 형식만 읽습니다. (version 1·2 변환 기능은 2026-12에 제거했습니다.)
 
 ### 기기 저장 키
 
 `trip-tracker:trips`(여행 ID 목록), `trip-tracker:trip:<id>`, `trip-tracker:last-day:<id>`, `trip-tracker:cloud-base:<id>`, `trip-tracker:supabase-config`, `trip-tracker:google-maps`.
-처음 실행 시 예전 키(`kagoshima-trip-v1` 등)의 데이터를 첫 여행으로 옮기며, 예전 키는 백업으로 남겨 둡니다.
 
 ## Vercel 배포
 
@@ -156,7 +151,7 @@ npm run preview   # 빌드 결과 확인 (/api 없음)
 
 ## 검증 범위
 
-`npm test`(46개): 예시 데이터·길찾기 링크·잘못된 데이터 거부·v1/v2 변환(시간 분해·날짜·맛집 이동·연도 넘김)·URL 좌표 추출·도메인 판별·비용·검색·키 검사.
+`npm test`: 예시 데이터·길찾기 링크·잘못된 데이터 거부·URL 좌표 추출·도메인 판별·비용·검색·키 검사·동기화·지도 묶음 등.
 브라우저(개발 서버, 실제 키)에서 여행 목록·예전 데이터 이전·Google 지도 핀/맛집 배지/정보창·이름으로 위치 가져오기·날짜/시간 선택기·순서 드래그(포인터·키보드)·새 여행/날짜 추가·모바일 레이아웃을 확인했습니다. Supabase 자동 저장(자동 업로드·편집 저장·다른 기기 변경 반영·충돌 선택 두 가지·오프라인 후 재업로드·휴지통 삭제/복구)도 실제 프로젝트로 확인했습니다. 실제 짧은 공유 링크 해석, Vercel 배포는 미검증입니다.
 
 ## 사용자 및 어드민 로그인

@@ -324,7 +324,7 @@
         width: 30px;
         height: 30px;
         border: 2px solid var(--color-primary);
-        border-radius: 7px;
+        border-radius: 6px;
         background: var(--color-paper);
         color: var(--color-primary-deep);
         font-size: 14px;
@@ -380,13 +380,14 @@
         width: 34px;
         height: 34px;
         border: 2px solid #fff;
-        border-radius: 9px;
+        border-radius: 8px;
         background: var(--color-ink);
         color: #fff;
         box-shadow: 0 2px 6px #1c202433;
     }
     .pin-selected { outline: 3px solid var(--color-primary); outline-offset: 1px; }
     .candidate-badge {
+        position: relative;
         width: 28px;
         height: 28px;
         border: 2px solid #fff;

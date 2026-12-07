@@ -39,7 +39,7 @@ export function CandidateCard({ candidate, selected, onFocus, onDetail, onSchedu
                     aria-label={`${candidate.name} 지도 보기`}
                     title={located ? '지도에서 보기' : '위치 없음'}
                     aria-current={selected ? 'location' : undefined}
-                    className="grid size-[30px] shrink-0 place-items-center rounded-[7px]"
+                    className="grid size-[30px] shrink-0 place-items-center rounded-md"
                     style={iconMarkerStyle(candidate.iconColor ?? DEFAULT_CANDIDATE_COLOR)}
                 >
                     <StopIcon name={candidate.catalogIcon ?? candidate.category} className="size-4" />

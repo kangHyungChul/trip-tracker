@@ -5,9 +5,9 @@
 //  - 여행 화면(TripPage)이 처음 읽은 여행 데이터로 시작합니다. (여행이 바뀌면 TripPage 가 key 로 새로 만들어짐)
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { tripStorageEventKey } from '../lib/storage';
+import { tripKey } from '../lib/storage';
 import { markDirty, onSyncEvent } from '../lib/sync';
-import { readTrip, tripPermission, writeTrip } from '../lib/tripStore';
+import { tripPermission, writeTrip } from '../lib/tripStore';
 import { goHome } from './useHashRoute';
 import { SYNC_LABEL, useSyncStatus } from './useSyncStatus';
 import { useToast } from './useToast';
@@ -24,11 +24,10 @@ export function useTrip(initial: Trip) {
     // (state 로만 두면 오래된 클로저가 이전 값을 볼 수 있음)
     const tripRef = useRef(trip);
     const externalRef = useRef(false);
-    const explicitReplacement = useRef(false);
 
     // 다른 탭에서 같은 키를 바꾸면 storage 이벤트가 발생합니다. (같은 탭에서의 변경은 발생하지 않음)
     useEffect(() => {
-        const key = tripStorageEventKey(initial.id);
+        const key = tripKey(initial.id);
         const onStorage = (event: StorageEvent) => {
             if (event.key !== key) return;
             externalRef.current = true;
@@ -71,9 +70,7 @@ export function useTrip(initial: Trip) {
         } else {
             value = { ...next, updatedAt: new Date().toISOString() };
             // localStorage 가 가득 차도 메모리에는 보관되므로, 이 페이지에서는 업로드가 계속 가능합니다.
-            const stored = readTrip(value.id);
-            const currentWriter = explicitReplacement.current || stored.status !== 'ok' || stored.currentWriter;
-            if (!writeTrip(value, currentWriter)) toast('이 기기의 저장 공간이 부족합니다. 현재 여행을 백업 파일로 내려받아 보관해 주세요.');
+            if (!writeTrip(value)) toast('이 기기의 저장 공간이 부족합니다. 현재 여행을 백업 파일로 내려받아 보관해 주세요.');
             markDirty(value.id);
         }
         tripRef.current = value;
@@ -90,12 +87,7 @@ export function useTrip(initial: Trip) {
     const replace = useCallback((next: Trip) => {
         externalRef.current = false;
         setBlocked(false);
-        explicitReplacement.current = true;
-        try {
-            commit(next);
-        } finally {
-            explicitReplacement.current = false;
-        }
+        commit(next);
     }, [commit]);
 
     /** 이벤트 핸들러에서 최신 데이터를 읽을 때 사용 */

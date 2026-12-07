@@ -49,7 +49,7 @@ export function StopCard({ stop, number, selected, onFocus, onToggleDone, onDeta
                 <div className="min-w-0 flex-1">
                     {stop.kind && <p className="mb-0.5 text-xs font-medium text-muted">{stop.kind}</p>}
                     <h3 className="m-0 flex items-start gap-2 text-base leading-snug font-semibold">
-                        <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-[5px]" style={iconMarkerStyle(stop.iconColor ?? DEFAULT_CANDIDATE_COLOR)}>
+                        <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-sm" style={iconMarkerStyle(stop.iconColor ?? DEFAULT_CANDIDATE_COLOR)}>
                             <StopIcon name={stopIconName(stop)} className="size-3.5" />
                         </span>
                         <span className={`min-w-0 wrap-anywhere ${stop.done ? 'line-through' : ''}`}>{stop.title}</span>

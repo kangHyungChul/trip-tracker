@@ -10,7 +10,7 @@ export function ColorPicker({ value, onChange, onReset }: Props) {
         <div className="flex flex-wrap items-center gap-2">
             {ICON_COLORS.map(color => <label key={color.value} title={color.label} className="grid h-10 w-10 cursor-pointer place-items-center rounded-xl border border-line">
                 <input type="radio" name={group} value={color.value} aria-label={color.label} checked={(!onReset || Boolean(value)) && current === color.value} onChange={() => onChange(color.value)} className="sr-only peer" />
-                <span className="h-7 w-7 rounded-full border-2 border-white shadow-sm peer-checked:ring-2 peer-checked:ring-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-primary" style={{ backgroundColor: color.value }} />
+                <span className="size-8 rounded-full border-2 border-white shadow-sm peer-checked:ring-2 peer-checked:ring-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-primary" style={{ backgroundColor: color.value }} />
             </label>)}
             <label className="flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-line px-2 text-xs">
                 <input type="color" aria-label="아이콘 색상 직접 선택" value={current} onChange={event => onChange(event.target.value)} className="h-8 w-8 cursor-pointer border-0 bg-transparent p-0" />직접 선택

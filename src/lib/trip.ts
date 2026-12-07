@@ -2,10 +2,9 @@
 // UI와 분리된 순수 함수만 모아 두어 Vitest로 바로 테스트할 수 있습니다.
 
 import { isRecord as isObject } from './record';
-import { migrateV1, migrateV2 } from './tripLegacy';
 import { iconColor, isIconColor } from './iconColors';
 import { inferStopIcon, isStopIcon } from './stopIcons';
-import { CURRENCY_PATTERN, DEFAULT_CURRENCY, LEGACY_CURRENCY } from './currency';
+import { CURRENCY_PATTERN, DEFAULT_CURRENCY } from './currency';
 import { isValidISODate, isValidTime } from './datetime';
 import { BUSINESS_HOURS_KEYS, TRANSPORT_KEYS } from '../types';
 import type { CostUnit, Day, Candidate, CandidateCategory, Stop, TravelMode, Trip } from '../types';
@@ -15,8 +14,6 @@ import type { CostUnit, Day, Candidate, CandidateCategory, Stop, TravelMode, Tri
 const MAX_DAYS = 30;
 /** 하루 장소 개수 상한 */
 const MAX_STOPS_PER_DAY = 100;
-/** 구형 백업의 일자별 후보 개수 상한 */
-const MAX_FOODS_PER_DAY = 100;
 /** 여행 ID 형식: 클라우드 trip_key 로도 쓰이므로 schema.sql 의 검사와 같은 규칙 */
 const TRIP_ID_PATTERN = /^[A-Za-z0-9_-]{1,100}$/;
 
@@ -203,7 +200,7 @@ export function validateTrip(value: unknown): Trip {
     if (typeof value.notes !== 'string' || value.notes.length > 10000) throw new Error('메모를 확인하세요.');
     const message = '여행 소개 문구를 확인하세요.';
     // 통화: 없으면(통화 기능 이전 데이터) 엔화로 보정, 있으면 세 글자 코드여야 합니다.
-    const currency = value.currency === undefined ? LEGACY_CURRENCY : value.currency;
+    const currency = value.currency === undefined ? DEFAULT_CURRENCY : value.currency;
     if (typeof currency !== 'string' || !CURRENCY_PATTERN.test(currency)) throw new Error('통화 코드는 KRW·JPY 같은 영문 대문자 세 글자여야 합니다.');
     // 날짜 ID 는 날짜끼리, 일정·후보 ID는 서로 섞여도(지도 선택에 같은 ID 공간을 씀) 중복되면 안 됩니다.
     const dayIds = new Set<string>();
@@ -245,30 +242,11 @@ export function validateTrip(value: unknown): Trip {
 }
 
 /**
- * 저장소·백업·클라우드에서 읽은 임의의 값을 현재 형식의 Trip 으로 만듭니다.
- * version 1 → 2 → 3 순서로 변환한 뒤 최종적으로 version 3 검증을 통과해야 합니다.
+ * 저장소·백업·클라우드에서 읽은 임의의 값을 현재 형식(version 3)의 Trip 으로 검증합니다.
  * @param options.id 지정하면 여행 ID 를 이 값으로 고정합니다. (클라우드 trip_key·현재 여행에 불러오기)
  */
 export function parseTrip(value: unknown, options: { id?: string } = {}): Trip {
-    let data = value;
-    if (isObject(data) && data.version === 1) data = migrateV1(data);
-    if (isObject(data) && data.version === 2) data = migrateV2(data);
-    if (options.id && isObject(data)) data = { ...data, id: options.id };
-    if (isObject(data) && data.version === 3 && Array.isArray(data.days)) {
-        const candidates: unknown[] = [];
-        const days = data.days.map((day: unknown) => {
-            if (!isObject(day)) return day;
-            const { foods, ...current } = day;
-            if (foods !== undefined) {
-                if (!Array.isArray(foods) || foods.length > MAX_FOODS_PER_DAY) throw new Error('맛집·카페 데이터 형식을 확인하세요.');
-                candidates.push(...foods);
-            }
-            return current;
-        });
-        if (data.candidates !== undefined && !Array.isArray(data.candidates)) throw new Error('장소 후보 목록을 확인하세요.');
-        data = { ...data, days, candidates: [...candidates, ...(data.candidates ?? [])] };
-    }
-    return validateTrip(data);
+    return validateTrip(options.id && isObject(value) ? { ...value, id: options.id } : value);
 }
 
 // ───────────────────────── 새 항목 기본값 ─────────────────────────

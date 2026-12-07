@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import seed from '../test/fixtures/legacy-trip.json';
+import seed from '../test/fixtures/sample-trip.json';
 import { DEFAULT_ICON_COLOR, iconColor, iconForeground, isIconColor } from './iconColors';
 import { parseTrip } from './trip';
 import { scheduleCandidate } from './itinerary';

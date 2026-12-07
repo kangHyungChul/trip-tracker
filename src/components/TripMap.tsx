@@ -7,7 +7,8 @@ import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRe
 import { AdvancedMarker, APILoadingStatus, InfoWindow, Map, useMap } from '@vis.gl/react-google-maps';
 import { Layers, LocateFixed, MapPinned } from 'lucide-react';
 import { gmaps } from '../lib/links';
-import { getCurrentPosition } from '../lib/geolocation';
+import { focusMapPoint, framePoints } from '../lib/mapCamera';
+import { useMyLocation } from '../hooks/useMyLocation';
 import { errorMessage } from '../lib/errors';
 import { groupByPosition, positionKey } from '../lib/coordinates';
 import { useMaps } from '../hooks/useMaps';
@@ -16,6 +17,8 @@ import { ExternalLink } from './common';
 import { StopIcon, stopIconName } from './StopIcon';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { PlaceMarker } from './PlaceMarker';
+import { MyLocationMarker } from './MyLocationMarker';
+import { SamePlaceList } from './SamePlaceList';
 import { stopCategory } from '../lib/placeCategories';
 import { BASE_MAP_OPTIONS, DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM, PLACE_MAP_ZOOM } from '../lib/googleMaps';
 import { MAP_ICON_BUTTON, ROUTE_COLORS, type MapVariant } from './mapPresentation';
@@ -146,7 +149,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
         setShowCandidates(true);
     };
     const [routeColor, setRouteColor] = useState<string>(ROUTE_COLORS[0].value);
-    const [myPosition, setMyPosition] = useState<google.maps.LatLngLiteral | null>(null);
+    const myLocation = useMyLocation();
     const routeResults = searchPins ? undefined : route.routeResults;
     /** 지도 영역 요소 (목록에서 선택했을 때 지도가 화면 밖이면 스크롤하기 위해) */
     const regionRef = useRef<HTMLDivElement>(null);
@@ -174,25 +177,12 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
     const groups = useMemo(() => groupByPosition(items, item => item.position), [items]);
     const groupEntries = useMemo(() => [...groups], [groups]);
 
-    /** 모든 핀·배지가 보이도록 확대·이동 */
+    /** 모든 핀·배지(와 계산된 경로)가 보이도록 확대·이동. 오른쪽은 지도 버튼, 아래는 바텀시트만큼 여백을 둡니다. */
     const fitAll = useCallback(() => {
         if (!map || !items.length) return;
-        if (groups.size === 1 && !routeResults?.length) {
-            map.setZoom(15);
-            map.setCenter(shiftForInset(map, items[0].position, insetRef.current));
-            return;
-        }
-        const bounds = new google.maps.LatLngBounds();
-        items.forEach(item => bounds.extend(item.position));
-        routeResults?.forEach(result => result.data?.path.forEach(point => bounds.extend(point)));
-        // 40px 여백. 아래가 바텀시트로 가려지면 그만큼 아래 여백을 더해 보이는 영역 안에 모두 들어오게 합니다.
-        // (fill 모드는 위쪽에 지도 버튼이 떠 있으므로 위 여백도 조금 더)
-        map.fitBounds(bounds, { top: 40, right: 64, left: 40, bottom: 40 + insetRef.current });
-        // 항목이 아주 가까이 모여 있으면 지나치게 확대되므로, 이동이 끝난 뒤(idle) 최대 16단계로 제한합니다.
-        google.maps.event.addListenerOnce(map, 'idle', () => {
-            if ((map.getZoom() ?? 0) > 16) map.setZoom(16);
-        });
-    }, [map, items, groups.size, routeResults]);
+        const points = [...items.map(item => item.position), ...(routeResults ?? []).flatMap(result => result.data?.path ?? [])];
+        framePoints(map, points, { padding: { top: 40, right: 64, bottom: 40, left: 40 }, inset: insetRef.current });
+    }, [map, items, routeResults]);
 
     // 날짜가 바뀌거나 좌표가 바뀐 경우에만 전체 보기로 맞춥니다.
     // (체크 표시 같은 다른 변경 때 사용자가 움직인 지도가 되돌아가지 않도록 좌표 문자열을 의존성으로 사용)
@@ -205,9 +195,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
         if (!focusRequest || !map) return;
         const item = items.find(entry => entry.id === focusRequest.id);
         if (!item) return; // 좌표가 없거나 필터로 숨겨진 항목
-        // 확대를 먼저 맞춘 뒤, 그 확대 수준 기준으로 바텀시트에 가리지 않는 위치로 이동합니다.
-        if ((map.getZoom() ?? 0) < 15) map.setZoom(15);
-        map.panTo(shiftForInset(map, item.position, insetRef.current));
+        focusMapPoint(map, item.position, { inset: insetRef.current });
         // 좁은 화면에서는 지도가 목록 위에 있어 화면 밖일 수 있으므로 지도까지 스크롤합니다.
         // (넓은 화면은 지도가 sticky 로 고정돼 항상 보이고, fill 모드는 페이지가 스크롤되지 않으므로 제외)
         // 판단 기준: 지도 아래쪽 1/3 이 화면 위로 가려졌거나, 지도 위쪽이 화면 아래로 벗어난 경우
@@ -223,16 +211,8 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
 
     /** 브라우저 위치 권한으로 현재 위치 표시 */
     const locate = async () => {
-        if (!map) {
-            toast('이 환경에서는 위치를 사용할 수 없습니다.');
-            return;
-        }
         try {
-            const point = await getCurrentPosition({ timeout: 12000 }, '이 환경에서는 위치를 사용할 수 없습니다.',
-                '위치 접근이 허용되지 않았습니다. 브라우저 권한을 확인하세요.');
-            setMyPosition(point);
-            map.panTo(point);
-            map.setZoom(14);
+            await myLocation.locate(map, insetRef.current);
             toast('내 위치를 표시했습니다. 구글지도에서는 현재 위치로 길찾기합니다.');
         } catch (problem) {
             toast(errorMessage(problem));
@@ -254,7 +234,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
                 <Layers className="size-[18px]" />
             </button>}
             <button type="button" className={MAP_ICON_BUTTON} onClick={fitAll} aria-label="일정 장소 모두 보기" title="일정 장소 모두 보기"><MapPinned className="size-[18px]" /></button>
-            <button type="button" className={MAP_ICON_BUTTON} onClick={locate} aria-label="내 위치 표시" title="내 위치"><LocateFixed className="size-[18px]" /></button>
+            <button type="button" className={MAP_ICON_BUTTON} onClick={locate} disabled={myLocation.locating} aria-label="내 위치 표시" title="내 위치"><LocateFixed className="size-[18px]" /></button>
         </div>
     );
 
@@ -328,11 +308,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
                             </AdvancedMarker>
                         );
                     }} />
-                    {myPosition && (
-                        <AdvancedMarker position={myPosition} title="내 위치" anchorLeft="-50%" anchorTop="-50%" zIndex={2000}>
-                            <span className="block h-4 w-4 rounded-full border-[3px] border-white bg-[#267ac2] shadow-[0_0_0_4px_#267ac240]" />
-                        </AdvancedMarker>
-                    )}
+                    <MyLocationMarker position={myLocation.position} />
                     {infoItem && (
                         // pixelOffset: 핀 위쪽에 정보창이 뜨도록 위로 18px
                         <InfoWindow
@@ -343,11 +319,11 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
                             onCloseClick={() => setInfoId(null)}
                             shouldFocus={false}
                         >
-                            {infoGroup && infoGroup.length > 1 && <div className="mb-2 grid max-h-36 gap-1 overflow-y-auto border-b border-line pb-2" role="group" aria-label="같은 위치의 일정과 후보">
-                                {infoGroup.map(item => <button key={item.id} type="button" aria-pressed={item.id === infoItem.id}
-                                    onClick={() => openItem(item)} className="rounded-md px-2 py-1 text-left text-xs hover:bg-primary-soft aria-pressed:bg-primary-soft aria-pressed:font-bold aria-pressed:text-primary-ink">
-                                    {item.type === 'stop' ? `${item.number}. ${item.stop.title}` : `후보 · ${item.candidate.name}`}
-                                </button>)}
+                            {infoGroup && infoGroup.length > 1 && <div className="mb-2 border-b border-line pb-2">
+                                <SamePlaceList selectedId={infoItem.id} onPick={id => { const item = infoGroup.find(entry => entry.id === id); if (item) openItem(item); }}
+                                    items={infoGroup.map(item => item.type === 'stop'
+                                        ? { id: item.id, label: `${item.number}. ${item.stop.title}`, icon: stopIconName(item.stop) }
+                                        : { id: item.id, label: `후보 · ${item.candidate.name}`, icon: item.candidate.catalogIcon ?? item.candidate.category })} />
                             </div>}
                             <InfoContent item={infoItem} onStopDetail={onStopDetail} onCandidateDetail={onCandidateDetail} />
                         </InfoWindow>
@@ -360,30 +336,13 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
             {/* 범례: fill 모드는 바텀시트에 가려지므로 생략 */}
             {!searchPins && !fill && !desktop && (
                 <div className="px-3.5 py-2.5 text-xs leading-relaxed text-muted max-phone:text-xs">
-                    숫자는 방문 순서 · 같은 위치는 하나의 핀 · 핀 안의 아이콘은 장소 종류 · <StopIcon name="restaurant" className="icon" /> 식당 후보 · <StopIcon name="cafe" className="icon" /> 카페 후보 · 실제 경로는 버튼을 눌러 표시합니다.
+                    숫자는 방문 순서, 핀 안 아이콘은 장소 종류입니다. 같은 위치의 장소는 핀 하나로 묶이고, 실제 이동 경로는 ‘경로 안내’에서 표시합니다.
                     {hiddenCandidates > 0 && ` 위치 없는 후보 ${hiddenCandidates}곳은 지도에 표시되지 않습니다.`}
                 </div>
             )}
         </>
     );
 }
-
-/**
- * 아래쪽이 inset(px)만큼 가려진 지도에서, position 이 ‘보이는 영역’의 가운데에 오도록 할 지도 중심 좌표.
- * 지도 중심을 inset/2 픽셀만큼 남쪽(아래)으로 옮기면 position 은 그만큼 위로 올라가 보입니다.
- * 지도 투영(projection)이 아직 준비되지 않았거나 inset 이 0이면 원래 좌표를 그대로 돌려줍니다.
- */
-function shiftForInset(map: google.maps.Map, position: google.maps.LatLngLiteral, inset: number): google.maps.LatLngLiteral {
-    const projection = map.getProjection();
-    const zoom = map.getZoom();
-    if (!inset || !projection || zoom === undefined) return position;
-    // fromLatLngToPoint: 위경도 → ‘세계 좌표’(확대 0 기준 픽셀). 확대 z 에서는 화면 픽셀 = 세계 좌표 × 2^z
-    const point = projection.fromLatLngToPoint(position);
-    if (!point) return position;
-    const shifted = new google.maps.Point(point.x, point.y + inset / 2 / 2 ** zoom);
-    return projection.fromPointToLatLng(shifted)?.toJSON() ?? position;
-}
-
 
 function GroupedPin({ group, active }: { group: MapItem[]; active?: MapItem }) {
     const preview = group.flatMap(item => item.type === 'stop' ? [item.number] : []).slice(0, 3);

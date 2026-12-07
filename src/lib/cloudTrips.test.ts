@@ -1,6 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createTrip } from './trip';
-import { toTripPayload } from './tripPayload';
 
 const account = 'member-for-test';
 vi.mock('./memberAuth', async importOriginal => ({
@@ -24,7 +23,7 @@ it('클라우드 첫 조회에서 클라이언트를 불러와 응답을 현재 
     vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'test-publishable-key');
     const trip = createTrip('테스트 여행');
     const request = vi.fn(async () => new Response(JSON.stringify([
-        { id: trip.id, owner_id: account, payload: toTripPayload(trip), revision: 4, updated_at: '2026-12-01T00:00:00Z', deleted_at: null },
+        { id: trip.id, owner_id: account, payload: trip, revision: 4, updated_at: '2026-12-01T00:00:00Z', deleted_at: null },
     ]), { headers: { 'Content-Type': 'application/json' } }));
     vi.stubGlobal('fetch', request);
 

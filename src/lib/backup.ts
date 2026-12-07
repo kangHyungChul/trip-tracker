@@ -1,6 +1,5 @@
 // JSON 백업 파일 내려받기·읽기 도우미.
 
-import { toTripPayload } from './tripPayload';
 import { parseTrip } from './trip';
 import type { Trip } from '../types';
 
@@ -23,11 +22,11 @@ export function downloadText(fileName: string, text: string) {
 
 /** 여행을 JSON 백업 파일로 내려받기. 파일 이름: trip-tracker-<제목>-<날짜>.json */
 export function exportTrip(trip: Trip) {
-    downloadText(`trip-tracker-${safeFileName(trip.title)}-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(toTripPayload(trip), null, 4));
+    downloadText(`trip-tracker-${safeFileName(trip.title)}-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(trip, null, 4));
 }
 
 /**
- * 선택한 백업 파일을 읽어 검증된 Trip 으로 만듭니다. (예전 버전 파일은 자동 변환)
+ * 선택한 백업 파일을 읽어 검증된 Trip 으로 만듭니다.
  * @param id 지정하면 여행 ID 를 이 값으로 고정 (현재 여행에 덮어쓸 때)
  */
 export async function readTripFile(file: File, id?: string): Promise<Trip> {

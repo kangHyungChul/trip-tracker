@@ -1,45 +1,37 @@
 // 여행 화면에서 날짜, 지도 선택과 편집 흐름을 조정합니다.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { MapPin, ArrowLeft, Check, Cloud, Ellipsis, Pencil, Plus, TriangleAlert, Users } from 'lucide-react';
-import { Dropdown } from '../components/Dropdown';
-import { MemberNavigationLinks } from '../components/MemberNavigation';
+import { ArrowLeft, Check, Plus, TriangleAlert, Users } from 'lucide-react';
 import { AppHeader, headerButton, headerIconButton } from '../components/AppHeader';
-import type { SheetHeights, SheetSnap } from '../components/BottomSheet';
-import type { DayFields } from '../components/DayEditDialog';
+import { TripToolsMenu } from '../components/TripToolsMenu';
 import { DesktopPlannerLayout, PhonePlannerLayout, RegularPlannerLayout } from '../components/PlannerLayouts';
 import { DayTabs } from '../components/DayTabs';
 import { PlannerHeading } from '../components/PlannerHeading';
-import { currentCandidateId, type ScheduleCandidateInput } from '../lib/itinerary';
+import { currentCandidateId } from '../lib/itinerary';
 import { CandidateList } from '../components/CandidateList';
 import { ScheduleList } from '../components/ScheduleList';
 import { DayInfoPanel } from '../components/DayInfoPanel';
 import { TripListSection } from '../components/TripListSection';
 import { PlaceCategoryChips } from '../components/PlaceCategoryChips';
-import { applyCoordinateChanges } from '../components/CoordinateCorrection';
 import { useTripCatalog } from '../hooks/useTripCatalog';
 import { catalogCandidateView, catalogStopView, tripStopNote } from '../lib/tripCatalog';
-import type { TripInfo } from '../components/TripInfoDialog';
 import { TripMap, type FocusRequest } from '../components/TripMap';
-import { TripCollaboratorsDialog } from '../components/TripCollaboratorsDialog';
 import { useTripPermission } from '../hooks/useTripPermission';
 import { exportTrip } from '../lib/backup';
 import { TripDialogs, type TripDialog } from '../components/TripDialogs';
-import { shortDate } from '../lib/datetime';
-import { createCatalogCandidate, scheduleCatalogPlace, type CatalogPlace } from '../lib/placeCatalog';
 import { useTripListFilter } from '../hooks/useTripListFilter';
 import { useRouteCalculation } from '../hooks/useRouteCalculation';
 import { lastDayKey, readItem, writeItem } from '../lib/storage';
 import { formatDateRange } from '../lib/tripSummary';
 import { requestConflictPrompt } from '../lib/sync';
 import { useAutoLocateCandidates } from '../hooks/useAutoLocateCandidates';
-import { useConfirm } from '../hooks/useConfirm';
 import { useMapsReady } from '../hooks/useMaps';
-import { PHONE_QUERY, useMediaQuery } from '../hooks/useMediaQuery';
+import { DESKTOP_QUERY, SHEET_QUERY, useMediaQuery } from '../hooks/useMediaQuery';
 import { useToast } from '../hooks/useToast';
-import { createTripActions, type TripActionResult } from '../lib/tripActions';
 import { useTrip } from '../hooks/useTrip';
-import type { Day, Candidate, Stop, Trip } from '../types';
+import { useTripEditor } from '../hooks/useTripEditor';
+import { usePlannerSheet } from '../hooks/usePlannerSheet';
+import type { Day, Stop, Trip } from '../types';
 
 /** 휴대폰 바텀시트에서 카드로 스크롤할 때, 위에 고정된 ‘일정/후보’ 탭 줄에 가리지 않도록 띄울 높이(px) */
 const SHEET_STICKY_OFFSET = 60;
@@ -52,7 +44,6 @@ interface TripPageProps {
 
 export function TripPage({ initialTrip }: TripPageProps) {
     const toast = useToast();
-    const confirm = useConfirm(); // 앱 자체 확인창 (브라우저 confirm() 대신)
     const { trip, saveStatus, syncState, syncMessage, commit, update, replace, getTrip } = useTrip(initialTrip);
     const permission = useTripPermission(trip.id);
     const editable = permission !== 'viewer';
@@ -69,28 +60,17 @@ export function TripPage({ initialTrip }: TripPageProps) {
     /** 순서 편집 모드 (드래그로 장소 순서 변경) */
     const [reorder, setReorder] = useState(false);
     const reordered = useRef(false); // 순서 편집 중 실제로 바뀐 적이 있는지 (완료 시 안내용)
-    // ── 휴대폰 화면(폭 480px 이하) 상태 ──
-    const isPhone = useMediaQuery(PHONE_QUERY);
-    const isDesktop = useMediaQuery('(min-width: 851px)');
+    // ── 화면 구성: 바텀시트(768px 미만, 장소 탐색·관리자와 같은 기준) / PC(851px 이상) ──
+    const isPhone = useMediaQuery(SHEET_QUERY);
+    const isDesktop = useMediaQuery(DESKTOP_QUERY);
     const desktopScrollerRef = useRef<HTMLDivElement>(null);
-    /** 바텀시트 높이 단계. 처음에는 절반 높이로 목록 일부를 보여줍니다. */
-    const [sheetSnap, updateSheetSnap] = useState<SheetSnap>('half');
-    const [routePanelOpen, setRoutePanelOpen] = useState(false);
-    const setSheetSnap = (snap: SheetSnap) => {
-        updateSheetSnap(snap);
-        if (snap !== 'peek') setRoutePanelOpen(false);
-    };
-    /** 바텀시트 단계별 높이(px). BottomSheet 가 화면 크기를 재서 알려 줍니다. */
-    const [sheetHeights, setSheetHeights] = useState<SheetHeights>({ peek: 0, half: 0, full: 0 });
-    /** 바텀시트 목록 스크롤 영역 */
-    const sheetScrollerRef = useRef<HTMLDivElement>(null);
+    const sheet = usePlannerSheet();
     /** 휴대폰 날짜 칩 중 선택된 칩 (날짜가 바뀌면 가로 스크롤해서 보이게 하기 위해) */
     const activeChipRef = useRef<HTMLButtonElement>(null);
 
     // ── 모달 상태 ──
     const [dialog, setDialog] = useState<TripDialog | null>(null);
     const closeDialog = (type: TripDialog['type']) => setDialog(current => current?.type === type ? null : current);
-    const editDayId = dialog?.type === 'editDay' ? dialog.id : undefined;
 
     // 브라우저 탭 제목을 여행 제목과 맞춥니다.
     useEffect(() => {
@@ -113,14 +93,13 @@ export function TripPage({ initialTrip }: TripPageProps) {
     const route = useRouteCalculation(visibleStops ?? []);
     const { view, setView, search, setSearch, categories, setCategories, category, searchPins }
         = useTripListFilter(day, visibleStops, trip.candidates, editable && reorder);
-    const editDay = editDayId ? trip.days.find(item => item.id === editDayId) ?? null : null;
     const dateRange = formatDateRange(trip);
     // 휴대폰 + 날짜가 있을 때만 ‘전체화면 지도 + 바텀시트’ 구성 (날짜가 없으면 안내 화면이라 일반 구성)
     const phoneLayout = isPhone && !!day;
     const desktopLayout = isDesktop && !!day;
     // 지도 아래쪽이 바텀시트에 가려지는 높이. 지도에서 위치를 옮길 때 이만큼을 피해 보이는 영역 가운데에 맞춥니다.
     // (시트 단계를 바꾸는 것과 같은 렌더링에서 새 높이가 지도에 전달되도록 여기서 계산)
-    const bottomInset = phoneLayout ? sheetHeights[sheetSnap] : 0;
+    const bottomInset = phoneLayout ? sheet.heights[sheet.snap] : 0;
 
     // 휴대폰: 선택한 날짜 칩이 가로 스크롤 밖에 있으면 보이는 곳으로 옮깁니다. (날짜가 많을 때)
     // inline 'nearest': 이미 보이면 움직이지 않고, 가려졌을 때만 가까운 쪽 끝에 맞춥니다.
@@ -128,24 +107,36 @@ export function TripPage({ initialTrip }: TripPageProps) {
         activeChipRef.current?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' });
     }, [phoneLayout, day?.id]);
 
-    // ── 데이터 변경 도우미 ──
-
-    const actions = createTripActions({ getTrip, commit, update });
-    const commitValidated = (next: Trip) => report(actions.save(next)) !== undefined;
-    function report<T>(result: TripActionResult<T>): T | undefined {
-        if (result.ok) return result.value;
-        toast(result.error);
-    }
-
     // ── 날짜 선택 ──
+    /** 목록 검색어와 순서 편집 모드를 풀어 기본 목록으로 */
+    const resetList = () => {
+        setSearch('');
+        setReorder(false);
+    };
     const selectDay = (id: string) => {
         setSelectedDayId(id);
         setFocusRequest(null);
         writeItem(lastDayKey(trip.id), id); // 새로고침해도 같은 날짜를 보여주기 위해 기억
         setSelectedId('');
-        setSearch('');
-        setReorder(false);
+        resetList();
     };
+
+    const editor = useTripEditor({
+        trip, day, getTrip, commit, update,
+        ui: {
+            select: setSelectedId,
+            deselect: id => setSelectedId(current => current === id ? '' : current),
+            close: closeDialog,
+            selectDay,
+            showStop: (dayId, stopId) => {
+                setSelectedDayId(dayId);
+                setSelectedId(stopId);
+                setView('route');
+                resetList();
+            },
+            resetList,
+        },
+    });
 
     // ── 지도·목록 선택 ──
 
@@ -158,7 +149,7 @@ export function TripPage({ initialTrip }: TripPageProps) {
         requestAnimationFrame(() => {
             const card = document.getElementById(`item-${id}`);
             if (!card) return;
-            const scroller = phoneLayout ? sheetScrollerRef.current : desktopLayout ? desktopScrollerRef.current : null;
+            const scroller = phoneLayout ? sheet.scrollerRef.current : desktopLayout ? desktopScrollerRef.current : null;
             if (scroller) {
                 // 카드의 ‘목록 내용 기준’ 위치 = 화면상 위치 차이 + 현재 스크롤 양
                 const top = card.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
@@ -174,7 +165,7 @@ export function TripPage({ initialTrip }: TripPageProps) {
         setSelectedId(id);
         if (phoneLayout) {
             // 휴대폰: 시트를 절반으로 내려 지도의 해당 위치가 보이게 하고, 누른 카드는 시트 위쪽에 남깁니다.
-            setSheetSnap('half');
+            sheet.setSnap('half');
             revealCard(id);
         }
         setFocusRequest({ id, nonce: Date.now() });
@@ -186,10 +177,10 @@ export function TripPage({ initialTrip }: TripPageProps) {
         const isCandidate = !!trip.candidates?.some(candidate => candidate.id === id);
         if (!searchPins) setView(isCandidate ? 'candidates' : 'route');
         setReorder(false);
-        if (phoneLayout && sheetSnap === 'peek') {
+        if (phoneLayout && sheet.snap === 'peek') {
             // 휴대폰에서 시트가 손잡이만 보이면 절반까지 올려 카드를 보여줍니다.
             // 올라온 시트에 핀이 가려질 수 있으므로 핀도 보이는 영역 가운데로 옮깁니다.
-            setSheetSnap('half');
+            sheet.setSnap('half');
             setFocusRequest({ id, nonce: Date.now() });
         }
         const listId = searchPins && view === 'candidates' && !isCandidate
@@ -198,30 +189,22 @@ export function TripPage({ initialTrip }: TripPageProps) {
         revealCard(listId);
     };
 
-    // ── 장소 동작 ──
-    const toggleDone = (id: string, done: boolean) =>
-        day && actions.toggleDone(day.id, id, done);
-
+    // ── 장소 동작 (데이터 변경은 editor, 여기서는 화면 상태만) ──
     const openDetail = (id: string) => {
         setSelectedId(id);
-        setDialog({ type: 'detail', id: id });
+        setDialog({ type: 'detail', id });
     };
-
     const openCandidateDetail = (id: string) => {
         setSelectedId(id);
         setDialog({ type: 'candidateDetail', id });
     };
-
-    const openStopEdit = (id: string | null) => {
-        setDialog({ type: 'editStop', id: id });
-    };
+    const openStopEdit = (id: string | null) => setDialog({ type: 'editStop', id });
 
     /** 순서 편집 모드에서 드래그로 바뀐 순서 저장 */
     const reorderStops = (stops: Stop[]) => {
         reordered.current = true;
-        if (day) actions.reorderStops(day.id, stops);
+        editor.reorderStops(stops);
     };
-
     const toggleReorder = () => {
         if (reorder && reordered.current) toast('순서를 저장했습니다.');
         reordered.current = false;
@@ -229,144 +212,36 @@ export function TripPage({ initialTrip }: TripPageProps) {
         setReorder(!reorder);
     };
 
-    const deleteStop = async (id: string) => {
-        const title = day?.stops.find(stop => stop.id === id)?.title ?? '이 장소';
-        // await: 사용자가 확인창에서 고를 때까지 기다립니다. 취소하면 아무것도 하지 않음
-        if (!(await confirm({ title: `'${title}'을(를) 일정에서 삭제할까요?`, message: '삭제한 장소는 되돌릴 수 없습니다.', confirmLabel: '삭제', danger: true }))) return;
-        if (!day) return;
-        actions.deleteStop(day.id, id);
-        setSelectedId(current => current === id ? '' : current);
-        toast('일정에서 장소를 삭제했습니다.');
-    };
-
-    /** 장소 편집 저장. id 가 없으면 새 장소로 오늘 일정 끝에 추가합니다. */
-    const saveStop = (input: Omit<Stop, 'id'> & { id?: string }) => {
-        if (!day) return;
-        const stop = report(actions.saveStop(day.id, input));
-        if (!stop) return;
-        setSelectedId(stop.id);
-        closeDialog('editStop');
-        toast(input.id ? '일정 변경 내용을 저장했습니다.' : '일정을 추가했습니다.');
-    };
-
-    // ── 장소 후보 동작 ──
-
-    /** 새 장소 후보는 여행 공통 목록에 추가합니다. */
-    const saveCandidate = (input: Omit<Candidate, 'id'> & { id?: string }) => {
-        const candidate = report(actions.saveCandidate(input));
-        if (!candidate) return;
-        setSelectedId(candidate.id);
-        closeDialog('editCandidate');
-        toast((input.id ? '후보 변경 내용을 저장했습니다.' : '후보를 추가했습니다.') + (candidate.lat === null ? ' 위치를 지정하면 지도에서도 볼 수 있습니다.' : ''));
-    };
-
-    const deleteCandidate = async (id: string) => {
-        const name = trip.candidates?.find(candidate => candidate.id === id)?.name ?? '이 후보';
-        if (!(await confirm({ title: `'${name}' 후보를 삭제할까요?`, message: '후보함에서 삭제됩니다. 이미 추가한 일정은 유지됩니다.', confirmLabel: '삭제', danger: true }))) return;
-        actions.deleteCandidate(id);
-        closeDialog('editCandidate');
-        if (selectedId === id) setSelectedId('');
-    };
-
-    const addRegisteredStop = (place: CatalogPlace) => {
-        if (!day) return;
-        try {
-            const result = scheduleCatalogPlace(getTrip(), place, day.id);
-            if (!commitValidated(result.trip)) return;
-            closeDialog('addStop');
-            closeDialog('pickStop');
-            setSelectedId(result.stop.id);
-            setSearch('');
-            setReorder(false);
-            toast('일정에 장소를 추가했습니다.');
-        } catch (error) {
-            toast(error instanceof Error ? error.message : '장소를 추가하지 못했습니다.');
-        }
-    };
-
-    const addRegisteredCandidate = (place: CatalogPlace) => {
-        const candidate = report(actions.saveCandidate(createCatalogCandidate(getTrip(), place)));
-        if (!candidate) return;
-        closeDialog('pickCandidate');
-        setSelectedId(candidate.id);
-        toast('등록된 장소를 후보에 담았습니다.');
-    };
-
-    const addCandidateToSchedule = (input: ScheduleCandidateInput) => {
-        const result = report(actions.addCandidate(input));
-        if (!result) return;
-        closeDialog('scheduleCandidate');
-        setSelectedDayId(result.dayId);
-        setSelectedId(result.stopId);
-        setView('route');
-        setSearch('');
-        setReorder(false);
-        toast('선택한 위치에 일정을 추가했습니다.');
-    };
-
-    // ── 날짜 동작 ──
-
-    /** 날짜 저장. 편집 중인 날짜가 없으면 새 날짜를 맨 뒤에 추가하고 그 날짜로 이동합니다. */
-    const saveDay = (fields: DayFields) => {
-        const targetId = report(actions.saveDay(editDayId, fields));
-        if (!targetId) return;
-        closeDialog('editDay');
-        selectDay(targetId);
-        toast(editDayId ? '날짜 정보를 저장했습니다.' : '새 날짜를 추가했습니다. ‘장소 추가’로 일정을 채우세요.');
-    };
-
-    const deleteDay = async () => {
-        if (!editDay) return;
-        const ok = await confirm({
-            title: `'${editDay.title || shortDate(editDay.date) || '이 날짜'}'을(를) 삭제할까요?`,
-            message: `이 날짜의 일정 ${editDay.stops.length}곳도 함께 삭제됩니다. 여행 공통 후보함은 유지됩니다.`,
-            confirmLabel: '날짜 삭제',
-            danger: true,
-        });
-        if (!ok) return;
-        const nextDayId = actions.deleteDay(editDay.id);
-        closeDialog('editDay');
-        selectDay(nextDayId);
-        toast('날짜를 삭제했습니다.');
-    };
-
-    // ── 기타 ──
-
-    const saveInfo = (info: TripInfo) => {
-        if (commitValidated({ ...getTrip(), ...info })) closeDialog('info');
-    };
-
     // ── 화면 조각 ──
     // 넓은 화면(일반 구성)과 휴대폰(지도 + 바텀시트 구성)이 같은 조각을 배치만 다르게 해서 씁니다.
 
-    /** 상단 바: 저장 상태 + 저장·백업 + 설정 */
-    const [sharingOpen, setSharingOpen] = useState(false);
-    const openSharing = () => setSharingOpen(true);
+    /** 여행 도구 메뉴 (PC·휴대폰 공통 항목) */
+    const toolsMenuProps = {
+        editable, owner,
+        onShare: () => setDialog({ type: 'sharing' }),
+        onEditInfo: () => setDialog({ type: 'info' }),
+        onCorrect: () => setDialog({ type: 'correction' }),
+        onStorage: () => setDialog({ type: 'storage' }),
+        onExport: () => exportTrip(getTrip()),
+    };
+
+    /** 상단 바: 저장 상태 + 여행 공유 + 여행 도구 메뉴 */
     const header = (
         <AppHeader>
             {!editable ? <span className="rounded-md bg-sunken px-2 py-1 text-xs font-semibold text-muted">보기 전용</span> : syncState === 'conflict' ? (
                 // 충돌을 '나중에'로 미뤘다면 여기를 눌러 선택창을 다시 엽니다.
-                <button type="button" role="status" className="text-xs font-semibold text-danger underline max-tab:text-xs" onClick={() => requestConflictPrompt(trip.id)}>
+                <button type="button" role="status" className="text-xs font-semibold text-danger underline" onClick={() => requestConflictPrompt(trip.id)}>
                     {saveStatus}
                 </button>
             ) : (
                 // 실패 사유는 마우스를 올리면 보이게 합니다. (휴대폰에서는 공간이 좁아 숨김)
-                <span role="status" title={syncMessage || undefined} className={`text-xs max-tab:text-xs max-phone:hidden ${syncState === 'error' ? 'text-danger' : 'text-muted'}`}>
+                <span role="status" title={syncMessage || undefined} className={`text-xs max-phone:hidden ${syncState === 'error' ? 'text-danger' : 'text-muted'}`}>
                     {saveStatus}
-                    {/* 클라우드 저장 완료면 초록 체크 SVG 아이콘 */}
                     {syncState === 'saved' && <Check className="icon ml-0.5 text-success" />}
                 </span>
             )}
-            {owner && <button type="button" className={headerButton} onClick={openSharing}><Users className="size-4 shrink-0" />여행 공유</button>}
-            <Dropdown label="여행 도구" className="relative z-30 shrink-0" triggerClassName={headerIconButton}
-                panelClassName="mt-2 grid w-52 rounded-xl border border-line bg-paper p-1.5 shadow-pop" trigger={<Ellipsis className="size-5" />}>
-                {close => ([
-                    ...(editable ? [['여행 편집', Pencil, () => setDialog({ type: 'info' })] as const] : []),
-                    ...(editable ? [['전체 동선 좌표 보정', MapPin, () => setDialog({ type: 'correction' })] as const] : []),
-                    [editable ? '저장·백업' : '백업 내려받기', Cloud, () => editable ? setDialog({ type: 'storage' }) : exportTrip(getTrip())] as const,
-                ]).map(([label, Icon, action]) => <button key={label} type="button" className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium hover:bg-sunken"
-                    onClick={() => { close(); action(); }}><Icon className="size-4 text-muted" />{label}</button>)}
-            </Dropdown>
+            {owner && <button type="button" className={headerButton} onClick={toolsMenuProps.onShare}><Users className="size-4 shrink-0" />여행 공유</button>}
+            <TripToolsMenu variant="desktop" triggerClassName={headerIconButton} {...toolsMenuProps} />
         </AppHeader>
     );
 
@@ -418,7 +293,7 @@ export function TripPage({ initialTrip }: TripPageProps) {
     };
     const heading = (layout: 'desktop' | 'phone' | 'regular') => day && <PlannerHeading day={day} candidates={view === 'candidates'} tripTitle={trip.title} layout={layout}
         onEditDay={editable ? () => setDialog({ type: 'editDay', id: day.id }) : undefined}
-        onAdd={editable ? () => view === 'candidates' ? setDialog({ type: 'pickCandidate' }) : setDialog({ type: 'pickStop' }) : undefined} />;
+        onAdd={editable ? () => setDialog({ type: view === 'candidates' ? 'pickCandidate' : 'pickStop' }) : undefined} />;
 
     /** 지도 (휴대폰: 영역을 꽉 채우는 fill 모드 + 바텀시트 높이만큼 아래 여백) */
     const tripMap = day && (
@@ -432,12 +307,12 @@ export function TripPage({ initialTrip }: TripPageProps) {
             onCandidateDetail={openCandidateDetail}
             variant={phoneLayout ? 'fill' : desktopLayout ? 'panel' : 'card'}
             bottomInset={bottomInset}
-            routePanelOpen={routePanelOpen}
+            routePanelOpen={sheet.routePanelOpen}
             onRoutePanelChange={open => {
-                if (open && phoneLayout) setSheetSnap('peek');
-                setRoutePanelOpen(open);
+                if (open && phoneLayout) sheet.setSnap('peek');
+                sheet.setRoutePanelOpen(open);
             }}
-            mapControlsHidden={phoneLayout && sheetSnap === 'full'}
+            mapControlsHidden={phoneLayout && sheet.snap === 'full'}
             route={route}
             searchPins={searchPins}
         />
@@ -445,36 +320,25 @@ export function TripPage({ initialTrip }: TripPageProps) {
 
     /** 비용 합계·주의 문구·여행 인원·안내 (넓은 화면은 지도 아래, 휴대폰은 바텀시트 목록 아래) */
     const dayInfo = day && !searchPins && (!editable || !reorder) && <DayInfoPanel day={day} trip={trip}
-        onTravelersChange={editable ? actions.setTravelers : undefined} onEditInfo={editable ? () => setDialog({ type: 'info' }) : undefined} />;
+        onTravelersChange={editable ? editor.setTravelers : undefined} onEditInfo={editable ? () => setDialog({ type: 'info' }) : undefined} />;
 
     const schedule = day && <ScheduleList day={day} stops={visibleStops ?? day.stops}
-        matchingIds={searchPins} routeResults={route.currentRoute?.results} selectedId={selectedId} timeZone={trip.timeZone} onFocus={focusItem} onToggleDone={editable ? toggleDone : undefined}
+        matchingIds={searchPins} routeResults={route.currentRoute?.results} selectedId={selectedId} timeZone={trip.timeZone} onFocus={focusItem} onToggleDone={editable ? editor.toggleDone : undefined}
         onDetail={openDetail} />;
 
     const listSection = day && <TripListSection stops={day.stops} candidateCount={trip.candidates?.length ?? 0}
-        layout={phoneLayout ? 'phone' : desktopLayout ? 'desktop' : 'regular'} view={view} onViewChange={next => { if (next !== view) { setView(next); setReorder(false); setSearch(''); setFocusRequest(null); } }}
+        layout={phoneLayout ? 'phone' : desktopLayout ? 'desktop' : 'regular'} view={view} onViewChange={next => { if (next !== view) { setView(next); resetList(); setFocusRequest(null); } }}
         search={search} onSearchChange={value => {
             setSearch(value);
             setFocusRequest(null);
-            if (value.trim() && phoneLayout && sheetSnap === 'full') setSheetSnap('half');
+            if (value.trim() && phoneLayout && sheet.snap === 'full') sheet.setSnap('half');
         }} reorder={editable && reorder} toggleReorder={editable ? toggleReorder : undefined} reorderStops={reorderStops}
-        category={category} onCategoryChange={changeCategory} onEditStop={openStopEdit} onDeleteStop={deleteStop} candidates={candidateList} schedule={schedule} />;
+        category={category} onCategoryChange={changeCategory} onEditStop={openStopEdit} onDeleteStop={editor.deleteStop} candidates={candidateList} schedule={schedule} />;
 
-    /** 모달 모음 (두 구성 공통) */
-
-    const onApplyCoordinates = (changes: Parameters<typeof applyCoordinateChanges>[1]) => {
-        const result = applyCoordinateChanges(getTrip(), changes);
-        if (result.applied && !commitValidated(result.trip)) return;
-        closeDialog('correction');
-        toast(`${result.applied}개 좌표를 저장했습니다.${result.applied < changes.length ? ' 조회 후 수정된 위치는 다시 조회해 주세요.' : ''}`);
-    };
-    const dialogs = <>{sharingOpen && owner && <TripCollaboratorsDialog id={trip.id} onClose={() => setSharingOpen(false)} />}<TripDialogs onPickCandidate={id => setDialog({ type: 'scheduleCandidate', id })} onAddRegistered={addRegisteredStop} onAddRegisteredCandidate={addRegisteredCandidate} openNewCandidate={() => setDialog({ type: 'editCandidate', id: null })} dialog={editable || dialog?.type === 'detail' || dialog?.type === 'candidateDetail' ? dialog : null} closeDialog={closeDialog} trip={trip} day={day}
-        visibleStops={visibleStops} catalog={catalog} catalogLoading={catalogLoading} editable={editable}
-        openCandidateEdit={id => setDialog({ type: 'editCandidate', id })}
-        onApplyCoordinates={onApplyCoordinates} addCandidateToSchedule={addCandidateToSchedule}
-        openStopEdit={openStopEdit} saveStop={saveStop} saveDay={saveDay} deleteDay={deleteDay}
-        saveCandidate={saveCandidate} deleteCandidate={deleteCandidate} saveInfo={saveInfo}
-        getTrip={getTrip} replace={replace} saveStatus={saveStatus} /></>;
+    /** 모달 모음 (모든 구성 공통) */
+    const dialogs = <TripDialogs dialog={dialog} open={setDialog} close={closeDialog} trip={trip} day={day} visibleStops={visibleStops}
+        catalog={catalog} catalogLoading={catalogLoading} editable={editable} owner={owner} editor={editor}
+        getTrip={getTrip} replace={replace} saveStatus={saveStatus} />;
 
     // ── PC: 왼쪽 일정 목록 / 오른쪽 지도. 전체 탭 없이 날짜별로 선택합니다. ──
     if (desktopLayout && day) {
@@ -497,27 +361,13 @@ export function TripPage({ initialTrip }: TripPageProps) {
                         <TriangleAlert className="icon mr-0.5" />충돌
                     </button>
                 )}
-                <Dropdown label="여행 도구 및 회원 메뉴" className="relative z-30 shrink-0" triggerClassName={PHONE_ICON_BUTTON}
-                    panelClassName="mt-1 grid min-w-52 rounded-xl border border-line bg-paper p-1.5 shadow-pop" trigger={<Ellipsis className="size-5" />}>
-                    {close => <>
-                        {owner && <button type="button" className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium hover:bg-sunken"
-                            onClick={() => { close(); openSharing(); }}><Users className="size-4" />여행 공유</button>}
-                        {([
-                            ...(editable ? [['여행 편집', Pencil, () => setDialog({ type: 'info' })] as const] : []),
-                            ...(editable ? [['전체 동선 좌표 보정', MapPin, () => setDialog({ type: 'correction' })] as const] : []),
-                            [editable ? '저장·백업' : '백업', Cloud, () => editable ? setDialog({ type: 'storage' }) : exportTrip(getTrip())],
-                        ] as const).map(([label, Icon, action]) => <button key={label} type="button"
-                            className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium hover:bg-sunken"
-                            onClick={() => { close(); action(); }}><Icon className="size-4" />{label}</button>)}
-                        <div className="mt-1 border-t border-line pt-1"><MemberNavigationLinks onNavigate={close} /></div>
-                    </>}
-                </Dropdown>
+                <TripToolsMenu variant="phone" triggerClassName={PHONE_ICON_BUTTON} {...toolsMenuProps} />
             </header>
         );
 
         return <PhonePlannerLayout header={phoneHeader} dayTabs={dayTabs} heading={heading('phone')}
             map={tripMap} list={listSection} dayInfo={dayInfo} intro={introSection} dialogs={dialogs}
-            snap={sheetSnap} onSnapChange={setSheetSnap} onHeightsChange={setSheetHeights} scrollerRef={sheetScrollerRef} />;
+            snap={sheet.snap} onSnapChange={sheet.setSnap} onHeightsChange={sheet.setHeights} scrollerRef={sheet.scrollerRef} />;
     }
 
     // ── 일반 구성 (태블릿·PC, 또는 날짜가 없는 휴대폰) ──

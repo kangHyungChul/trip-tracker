@@ -77,9 +77,9 @@ export function TripCollaboratorsDialog({ id, onClose }: { id: string; onClose: 
             <form className="grid gap-2" onSubmit={submit}>
                 <label htmlFor={emailId} className="text-sm font-medium">회원 이메일</label>
                 <div className="flex items-center gap-2">
-                    <input id={emailId} type="email" className="h-11 min-w-0 flex-1" autoComplete="email" required maxLength={320}
+                    <input id={emailId} type="email" className="h-10 min-w-0 flex-1" autoComplete="email" required maxLength={320}
                         disabled={!!pending} value={email} onChange={event => { setEmail(event.target.value); setVerified(''); setNotice(''); }} />
-                    {!verified && <button type="submit" className="btn btn-outline h-11 shrink-0 px-3" disabled={!!pending || !email.trim()}>회원 확인</button>}
+                    {!verified && <button type="submit" className="btn btn-outline h-10 shrink-0 px-3" disabled={!!pending || !email.trim()}>회원 확인</button>}
                 </div>
                 {verified && <div className="flex flex-wrap items-end gap-2">
                     <PermissionSelect label="공유 권한" value={role} disabled={!!pending} onChange={setRole} />

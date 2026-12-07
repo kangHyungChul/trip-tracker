@@ -3,7 +3,6 @@ import { createTrip, parseTrip } from './trip';
 import { createCatalogCandidate } from './placeCatalog';
 import type { CatalogPlace } from './placeCatalog';
 import { catalogCandidateView, matchTripCatalogPlaces, tripCatalogLookup, type TripCatalogReference } from './tripCatalog';
-import { toTripPayload } from './tripPayload';
 
 const cafe: CatalogPlace = {
     id: '00000000-0000-0000-0000-000000000011', name: '하코다테 카페', local_name: '函館カフェ',
@@ -32,7 +31,7 @@ it('uses the explicit published place and only links a legacy stop to a unique n
 it('round-trips personal fields and refreshes public content without replacing overrides', () => {
     const trip = createTrip('카탈로그 여행');
     const candidate = { ...createCatalogCandidate(trip, cafe), note: '케이크 먹기', catalogIcon: 'restaurant' as const, catalogIconColor: '#224466' };
-    const restored = parseTrip(toTripPayload({ ...trip, candidates: [candidate] })).candidates![0];
+    const restored = parseTrip({ ...trip, candidates: [candidate] }).candidates![0];
     const updated = catalogCandidateView(restored, { ...cafe, hours: '10:00–18:00', name: '새 이름' });
     expect(updated).toMatchObject({ name: '새 이름', hours: '10:00–18:00', note: '케이크 먹기', catalogIcon: 'restaurant', iconColor: '#224466' });
     expect(createCatalogCandidate({ ...trip, candidates: [restored] }, cafe)).toMatchObject({ note: '케이크 먹기', catalogIconColor: '#224466' });

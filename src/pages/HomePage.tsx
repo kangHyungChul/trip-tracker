@@ -92,7 +92,7 @@ export function HomePage() {
         if (stored.status !== 'ok') { setEditId(undefined); refresh(); return; }
         try {
             const trip = validateTrip({ ...stored.trip, ...info, updatedAt: new Date().toISOString() });
-            const saved = writeTrip(trip, stored.currentWriter);
+            const saved = writeTrip(trip);
             markDirty(trip.id);
             setEditId(undefined);
             refresh();

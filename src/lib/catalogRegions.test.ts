@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { catalogRegionOf, catalogRegionsFromRows, groupCatalogPlaces, matchesCatalogRegion } from './catalogRegions';
 import { createTrip, parseTrip } from './trip';
-import { toTripPayload } from './tripPayload';
 
 const station = { lat: 41.774, lng: 140.726 };
 const onsen = { lat: 41.779594, lng: 140.785688 };
@@ -37,7 +36,7 @@ describe('catalog regions', () => {
     });
     it('preserves a new travel base across payload serialization and reads old trips', () => {
         const baseRegion = { region: 'osaka', area: 'namba' };
-        expect(parseTrip(toTripPayload(createTrip('여행', baseRegion))).baseRegion).toEqual(baseRegion);
-        expect(parseTrip(toTripPayload(createTrip('이전 여행'))).baseRegion).toBeUndefined();
+        expect(parseTrip(createTrip('여행', baseRegion)).baseRegion).toEqual(baseRegion);
+        expect(parseTrip(createTrip('이전 여행')).baseRegion).toBeUndefined();
     });
 });

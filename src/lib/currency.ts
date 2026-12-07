@@ -4,8 +4,6 @@
 
 /** 새 여행의 기본 통화 */
 export const DEFAULT_CURRENCY = 'KRW';
-/** 통화 필드가 없던 예전 데이터의 통화 (기존 앱은 엔화 고정이었음) */
-export const LEGACY_CURRENCY = 'JPY';
 /** 통화 코드 형식: 영문 대문자 세 글자 */
 export const CURRENCY_PATTERN = /^[A-Z]{3}$/;
 

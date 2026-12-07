@@ -1,11 +1,9 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { useMediaQuery } from '../hooks/useMediaQuery';
+import { SHEET_QUERY, useMediaQuery } from '../hooks/useMediaQuery';
 import { BottomSheet, type SheetHeights, type SheetSnap } from './BottomSheet';
 
-const PLACE_SHEET_QUERY = 'not all and (min-width: 48rem)';
-
 export function usePlaceSheetLayout() {
-    return useMediaQuery(PLACE_SHEET_QUERY);
+    return useMediaQuery(SHEET_QUERY);
 }
 
 export function PlaceMapLayout({ map, heading, children, label, mapActions }: {
@@ -19,7 +17,7 @@ export function PlaceMapLayout({ map, heading, children, label, mapActions }: {
         ? 'min-h-0 flex-1' : 'grid rounded-2xl border border-line h-[clamp(30rem,72dvh,48rem)] grid-cols-[minmax(0,1fr)_minmax(18rem,0.62fr)]'}`}>
         <div className="relative h-full min-h-0 min-w-0">{map}</div>
         {compact && heights && snap !== 'full' && mapActions &&
-            <div className="pointer-events-none absolute inset-x-3 z-[2] flex min-h-11 items-center justify-center transition-[bottom] [&>*]:pointer-events-auto"
+            <div className="pointer-events-none absolute inset-x-3 z-[2] flex min-h-10 items-center justify-center transition-[bottom] [&>*]:pointer-events-auto"
                 style={{ bottom: heights[snap] + 10 }}>{mapActions}</div>}
         {compact
             ? <BottomSheet snap={snap} onSnapChange={setSnap} onHeightsChange={mapActions ? setHeights : undefined}

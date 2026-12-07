@@ -4,7 +4,6 @@ import { errorMessage } from './errors';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getMemberClient, getMemberDataClient, memberAuthConfigured, memberProjectUrl } from './memberAuth';
 import { tripMemberId } from './storage';
-import { toTripPayload } from './tripPayload';
 import { parseTrip } from './trip';
 import type { TripPermission } from './tripStore';
 import type { Trip } from '../types';
@@ -129,10 +128,9 @@ function mapRpcError(error: { message: string }): Error {
  * @returns 저장 후 새 revision
  * @throws ConflictError 다른 기기가 먼저 저장·삭제한 경우
  */
-export async function saveCloudTrip(trip: Trip, expected: number, currentWriter = true): Promise<number> {
+export async function saveCloudTrip(trip: Trip, expected: number): Promise<number> {
     const client = await requireClient();
-    const args = { p_id: trip.id, p_payload: toTripPayload(trip), p_expected_revision: expected };
-    if (!currentWriter) throw new ConflictError('구버전에서 작성한 기기 데이터는 자동으로 저장할 수 없습니다.');
+    const args = { p_id: trip.id, p_payload: trip, p_expected_revision: expected };
     const { data, error } = await client.rpc('save_member_trip', args);
     if (error) throw mapRpcError(error);
     return data as number;

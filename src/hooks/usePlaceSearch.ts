@@ -1,19 +1,14 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { getCurrentPosition } from '../lib/geolocation';
-import { framePlacePoints } from '../lib/mapCamera';
+import { currentLocation } from '../lib/geolocation';
+import { framePoints } from '../lib/mapCamera';
 import { errorMessage } from '../lib/errors';
 import { memberAuthConfigured } from '../lib/memberAuth';
-import { findCatalogPlaces, type PlaceResult, type SearchArea } from '../lib/placeCatalog';
+import { findCatalogPlaces, radiusLabel, type PlaceResult, type SearchArea } from '../lib/placeCatalog';
 import { ALL_CATALOG_REGIONS, type CatalogRegionFilter } from '../lib/catalogRegions';
 import type { LatLng } from '../lib/coordinates';
 
 type Bounds = Extract<SearchArea, { south: number }>;
 type SearchMode = { mode: 'viewport' } | { mode: 'keyword' } | { mode: 'nearby'; radius: number; center?: LatLng };
-
-export function currentLocation() {
-    return getCurrentPosition({ enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
-        '기기에서 현재 위치를 지원하지 않습니다.', '기기의 위치 권한을 확인해 주세요.');
-}
 
 export function usePlaceSearch(map: RefObject<google.maps.Map | undefined>, viewport: Bounds | undefined,
     waitForViewport: boolean, initialPosition: LatLng | undefined, onSelectionChange: (id: string | undefined) => void) {
@@ -70,12 +65,12 @@ export function usePlaceSearch(map: RefObject<google.maps.Map | undefined>, view
             if (search.mode === 'viewport' && area && 'south' in area) setSearchedViewport(area);
             setMode(search.mode);
             setSubmittedKeyword(keyword);
-            if (search.mode !== 'viewport' && map.current) framePlacePoints(map.current, results.map(({ place }) => place));
+            if (search.mode !== 'viewport' && map.current) framePoints(map.current, results.map(({ place }) => place));
             setInitialized(true);
             onSelectionChange(undefined);
             if (area && 'radius_m' in area) {
                 setNearbyArea({ lat: area.center_lat, lng: area.center_lng, radius: area.radius_m });
-                setStatus('내 위치에서 반경 ' + (area.radius_m === 1000 ? '1km' : area.radius_m + 'm') + ' · 직선거리');
+                setStatus('내 위치에서 반경 ' + radiusLabel(area.radius_m) + ' · 직선거리');
             } else {
                 setNearbyArea(undefined);
             }
