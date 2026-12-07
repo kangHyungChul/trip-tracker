@@ -12,7 +12,7 @@ import { CatalogRegionList } from '../components/CatalogRegionList';
 import { useCatalogRegions } from '../hooks/useCatalogRegions';
 import { ALL_CATALOG_REGIONS, groupCatalogPlaces, type CatalogRegionFilter } from '../lib/catalogRegions';
 import { PlaceCategoryChips } from '../components/PlaceCategoryChips';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AdvancedMarker, Map, type MapCameraChangedEvent, type MapEvent } from '@vis.gl/react-google-maps';
 import { AppHeader } from '../components/AppHeader';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
@@ -51,8 +51,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     const [selected, setSelected] = useState<CatalogPlace>();
     const [snap, setSnap] = useState<SheetSnap>('half');
     const [bottomInset, setBottomInset] = useState(0);
-    const [cameraPlace, setCameraPlace] = useState<CatalogPlace>();
-    const previousCameraPlace = useRef<CatalogPlace>(undefined);
+    const [cameraRequest, setCameraRequest] = useState<{ place: CatalogPlace }>();
     const listRef = useRef<HTMLDivElement>(null);
     const dockRef = useRef<HTMLElement>(null);
     const closeRef = useRef<HTMLButtonElement>(null);
@@ -68,7 +67,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     const { places, initialized, nearbyArea, mode, searchedViewport, submittedKeyword, loading, status, error, setError, runSearch }
         = usePlaceSearch(map, viewport, ready || mapLoading, initialPosition, id => {
             setActivePlaceId(id);
-            setCameraPlace(undefined);
+            setCameraRequest(undefined);
             setSelected(undefined);
         });
     const field = 'place-field';
@@ -134,16 +133,15 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
             });
     }
 
-    useEffect(() => {
-        if (!ready || !map.current || !cameraPlace || cameraPlace.lat === null || cameraPlace.lng === null) return;
-        const repeated = previousCameraPlace.current === cameraPlace;
-        previousCameraPlace.current = cameraPlace;
-        focusMapPoint(map.current, { lat: cameraPlace.lat, lng: cameraPlace.lng }, {
-            minZoom: repeated ? 0 : undefined,
+    const focusSelectedPlace = useEffectEvent(() => {
+        const place = cameraRequest?.place;
+        if (!ready || !map.current || !place || place.lat === null || place.lng === null) return;
+        focusMapPoint(map.current, { lat: place.lat, lng: place.lng }, {
             leftInset: dockRef.current?.offsetWidth ?? 0,
-            inset: bottomInset,
+            inset: compact ? bottomInset : 0,
         });
-    }, [ready, cameraPlace, bottomInset, compact, selected]);
+    });
+    useEffect(() => { focusSelectedPlace(); }, [ready, cameraRequest]);
 
     useLayoutEffect(() => {
         if (selected) {
@@ -162,7 +160,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
         if (!selected) previousList.current = { top: listRef.current?.scrollTop ?? 0, opener };
         if (compact && snap === 'peek') setSnap('half');
         setActivePlaceId(place.id);
-        setCameraPlace(place);
+        setCameraRequest({ place });
         setSelected(place);
     }
 
@@ -288,7 +286,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                                         className="icon-btn mr-2 shrink-0" onClick={() => {
                                             closeDetails();
                                             setActivePlaceId(place.id);
-                                            setCameraPlace(place);
+                                            setCameraRequest({ place });
                                         }}><MapPin className="size-4" aria-hidden="true" /></button>
                                 )}
                             </li>} />)}

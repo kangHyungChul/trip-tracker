@@ -1,6 +1,6 @@
 import { focusMapPoint, framePoints } from '../lib/mapCamera';
 import { groupByPosition } from '../lib/coordinates';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useMemo, useState } from 'react';
 import { AdvancedMarker, APILoadingStatus, InfoWindow, Map as GoogleMap, useMap } from '@vis.gl/react-google-maps';
 import { isMapsLoading, useMaps } from '../hooks/useMaps';
 import { BASE_MAP_OPTIONS, DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM } from '../lib/googleMaps';
@@ -83,14 +83,15 @@ function CatalogMapCamera({ places, latitude, longitude, focusVersion, bottomIns
 }) {
     const map = useMap();
 
-    useEffect(() => {
+    const positionCamera = useEffectEvent(() => {
         if (!map) return;
         if (latitude != null && longitude != null) {
             focusMapPoint(map, { lat: latitude, lng: longitude }, { inset: bottomInset });
             return;
         }
         framePoints(map, places, { inset: bottomInset });
-    }, [map, places, latitude, longitude, focusVersion, bottomInset]);
+    });
+    useEffect(() => { positionCamera(); }, [map, places, latitude, longitude, focusVersion]);
 
     return null;
 }
