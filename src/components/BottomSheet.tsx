@@ -24,7 +24,8 @@ interface BottomSheetProps {
     snap: SheetSnap;
     onSnapChange: (snap: SheetSnap) => void;
     /** 단계별 높이가 바뀔 때(화면 크기·제목 높이 변화) 알려 줍니다. 지도 여백 계산용 */
-    onHeightsChange: (heights: SheetHeights) => void;
+    onHeightsChange?: (heights: SheetHeights) => void;
+    label?: string;
     /** 손잡이 아래 고정 영역 (peek 일 때 보이는 부분) */
     header: ReactNode;
     /** 스크롤되는 본문 */
@@ -45,7 +46,7 @@ function pickSnap(height: number, velocity: number, heights: SheetHeights): Shee
     return order.reduce((best, snap) => (Math.abs(heights[snap] - height) < Math.abs(heights[best] - height) ? snap : best));
 }
 
-export function BottomSheet({ snap, onSnapChange, onHeightsChange, header, children, scrollerRef }: BottomSheetProps) {
+export function BottomSheet({ snap, onSnapChange, onHeightsChange, label = '일정·후보 목록', header, children, scrollerRef }: BottomSheetProps) {
     const sheetRef = useRef<HTMLDivElement>(null);
     const headerRef = useRef<HTMLDivElement>(null);
     /** 시트가 놓인 영역(지도 영역) 높이 */
@@ -85,7 +86,7 @@ export function BottomSheet({ snap, onSnapChange, onHeightsChange, header, child
 
     // 단계 높이가 바뀌면 바깥(지도 여백 계산)에 알려 줍니다.
     useEffect(() => {
-        if (areaHeight > 0) onHeightsChange({ peek, half, full });
+        if (areaHeight > 0) onHeightsChange?.({ peek, half, full });
     }, [peek, half, full, areaHeight, onHeightsChange]);
 
     // ── 터치로 끌기 ──
@@ -174,7 +175,7 @@ export function BottomSheet({ snap, onSnapChange, onHeightsChange, header, child
         <div
             ref={sheetRef}
             role="region"
-            aria-label="일정·후보 목록"
+            aria-label={label}
             // 처음 크기를 재기 전(areaHeight 0)에는 보이지 않게 둡니다.
             style={{ height: areaHeight ? height : undefined, visibility: areaHeight ? undefined : 'hidden' }}
             className={[

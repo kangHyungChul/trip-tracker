@@ -4,6 +4,7 @@ import { useSavedPlaces } from '../hooks/useSavedPlaces';
 import { stopPosition } from '../lib/itinerary';
 import { distanceKilometers } from '../lib/coordinates';
 import { CatalogPlaceDetail } from '../components/CatalogPlaceDetail';
+import { PlaceMapLayout } from '../components/PlaceMapLayout';
 import { CatalogRegionFilters } from '../components/CatalogRegionFilters';
 import { CatalogRegionList } from '../components/CatalogRegionList';
 import { useCatalogRegions } from '../hooks/useCatalogRegions';
@@ -19,7 +20,7 @@ import { CatalogMapPin } from '../components/CatalogMapPin';
 import { MapClusters } from '../components/MapClusters';
 import { focusMapPoint } from '../lib/mapCamera';
 import { MAP_DETAIL_ZOOM } from '../lib/mapClusters';
-import { Bookmark, ChevronDown, ChevronRight, LocateFixed, MapPin, Search } from 'lucide-react';
+import { Bookmark, ChevronRight, LocateFixed, MapPin, Search } from 'lucide-react';
 import { isMapsLoading, useMaps, useMapsReady } from '../hooks/useMaps';
 import { PHONE_QUERY, useMediaQuery } from '../hooks/useMediaQuery';
 import { errorMessage } from '../lib/errors';
@@ -42,7 +43,6 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     const isPhone = useMediaQuery(PHONE_QUERY);
     const { config, status: mapsStatus } = useMaps();
     const mapLoading = isMapsLoading(mapsStatus);
-    const [listExpanded, setListExpanded] = useState(false);
     const [viewport, setViewport] = useState<Bounds>();
     const map = useRef<google.maps.Map>(undefined);
     const [locating, setLocating] = useState(false);
@@ -85,9 +85,6 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     const nearestDistance = pickedPosition && targetStops.length
         ? Math.min(...targetStops.map(stop => distanceKilometers(pickedPosition, stopPosition(stop)))) : undefined;
     const field = 'place-field';
-    const chosenRegion = regions.find(item => item.key === region.region);
-    const chosenArea = chosenRegion?.areas.find(item => item.key === region.area);
-    const regionLabel = region.region === 'other' ? '미분류 지역' : chosenArea?.label ?? chosenRegion?.label ?? '지역';
 
     const visible = useMemo(() => {
         const filtered = authenticated && savedOnly ? places.filter(result => saved.includes(result.place.id)) : places;
@@ -178,44 +175,35 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                         <button className="btn btn-primary shrink-0" disabled={!memberAuthConfigured || loading}>검색</button>
                     </form>
                     <PlaceCategoryChips value={category} onChange={selectCategory} disabled={!memberAuthConfigured || !initialized} scroll className="-mx-4 px-4 sm:mx-0 sm:px-0" />
-                    <div className="flex min-w-0 flex-wrap items-start gap-2">
-                        <details className="group min-w-0 max-w-full open:basis-full">
-                            <summary className="btn btn-outline btn-sm cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-                                <span className="truncate">{regionLabel}</span><ChevronDown className="size-4 shrink-0" aria-hidden="true" />
-                            </summary>
-                            <fieldset aria-label="지역" disabled={!memberAuthConfigured || !initialized || loading} className="mt-2 min-w-0 w-full max-w-md">
-                                <CatalogRegionFilters value={region} onChange={selectRegion} />
-                            </fieldset>
-                        </details>
-                        <details className="group min-w-0 max-w-full open:basis-full">
-                            <summary className="btn btn-outline btn-sm cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-                                <LocateFixed className="size-4 shrink-0" aria-hidden="true" />{nearbyArea ? `내 주변 · ${nearbyArea.radius === 1000 ? '1km' : nearbyArea.radius + 'm'}` : '내 주변'}<ChevronDown className="size-4 shrink-0" aria-hidden="true" />
-                            </summary>
-                            <div className="mt-2 flex flex-wrap items-center gap-2">
-                                <label className="inline-flex items-center gap-2 text-sm font-medium">
-                                    내 위치 반경
-                                    <select className="text-sm" value={radius} onChange={event => setRadius(Number(event.target.value))}>
-                                        {distances.map(value => <option key={value} value={value}>{value === 1000 ? '1km' : value + 'm'}</option>)}
-                                    </select>
-                                </label>
-                                <button type="button" className="btn btn-outline" disabled={!memberAuthConfigured || loading || locating} onClick={() => void runSearch({ mode: 'nearby', radius }, keyword, category, region)}>
-                                    <LocateFixed className="size-4" aria-hidden="true" />내 주변 검색
-                                </button>
-                            </div>
-                        </details>
+                    <div className="grid min-w-0 gap-2 border-t border-line pt-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                        <fieldset disabled={!memberAuthConfigured || !initialized || loading} className="min-w-0 max-w-xl">
+                            <legend className="mb-1 text-xs font-semibold text-muted">지역별 검색</legend>
+                            <CatalogRegionFilters value={region} onChange={selectRegion} />
+                        </fieldset>
+                        <div className="flex min-w-0 items-end gap-2">
+                            <label className="grid min-w-0 flex-1 gap-1 text-xs font-semibold text-muted sm:flex-none">내 위치 반경
+                                <select className="place-field min-w-0" value={radius} onChange={event => setRadius(Number(event.target.value))}>
+                                    {distances.map(value => <option key={value} value={value}>{value === 1000 ? '1km' : value + 'm'}</option>)}
+                                </select>
+                            </label>
+                            <button type="button" className="btn btn-outline min-h-11 shrink-0" disabled={!memberAuthConfigured || loading || locating}
+                                onClick={() => void runSearch({ mode: 'nearby', radius }, keyword, category, region)}>
+                                <LocateFixed className="size-4" aria-hidden="true" />내 주변 검색
+                            </button>
+                        </div>
                     </div>
                 </div>
                 {error && <p role="alert" className="mb-3 rounded-lg border border-danger/20 bg-paper p-3 text-sm text-danger">{error}</p>}
 
-                <div className="grid min-w-0 overflow-hidden rounded-2xl border border-line bg-paper lg:h-[clamp(30rem,72dvh,48rem)] lg:grid-cols-[minmax(0,1fr)_minmax(20rem,0.58fr)]">
-                    {mapLoading && <LoadingSkeleton label="지도 불러오는 중" shape="map" className="h-[39dvh] min-h-56 bg-bg p-3 lg:h-full" />}
+                <PlaceMapLayout label="장소 목록" map={<>
+                    {mapLoading && <LoadingSkeleton label="지도 불러오는 중" shape="map" className="h-full bg-bg p-3" />}
                     {!mapLoading && !ready && (
-                        <div className="grid min-h-28 place-items-center border-b border-line bg-bg px-4 text-center text-sm text-muted lg:border-r lg:border-b-0">
+                        <div className="grid h-full min-h-28 place-items-center max-md:content-start max-md:pt-6 border-b border-line bg-bg px-4 text-center text-sm text-muted lg:border-r lg:border-b-0">
                             지도에 연결할 수 없습니다. 목록에서 장소를 찾을 수 있습니다.
                         </div>
                     )}
                     {ready && (
-                        <div className="relative h-[39dvh] min-h-56 min-w-0 overflow-hidden lg:h-full">
+                        <div className="relative h-full min-w-0 overflow-hidden">
                             <Map mapId={config.mapId} defaultZoom={initialPosition ? PLACE_MAP_ZOOM : DEFAULT_MAP_ZOOM}
                                 defaultCenter={initialPosition ?? DEFAULT_MAP_CENTER} {...BASE_MAP_OPTIONS} fullscreenControl={!isPhone}
                                 onBoundsChanged={(event: MapCameraChangedEvent) => { map.current = event.map; }}
@@ -237,26 +225,26 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                                     <Search className="size-4" aria-hidden="true" />이 지역에서 검색
                                 </button>
                             </div>
-                            <button type="button" className="icon-btn absolute right-3 bottom-8 border border-line bg-paper text-ink shadow-pop"
+                            <button type="button" className="icon-btn absolute right-3 top-3 border border-line bg-paper text-ink shadow-pop"
                                 aria-label="내 위치로 이동" title="내 위치로 이동" disabled={locating} onClick={locate}>
                                 <LocateFixed className="size-5" aria-hidden="true" />
                             </button>
                         </div>
                     )}
-                    <section className="flex min-h-0 min-w-0 flex-col border-t border-line lg:col-end-3 lg:border-t-0 lg:border-l" aria-label="장소 목록">
+                </>} heading={
                         <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line px-4 py-2">
                             <div>
                                 <h2 className="font-semibold">{ready ? '지도에 보이는 장소' : '검색 결과'} {!loading && <span className="text-sm font-normal tabular-nums text-muted">{visible.length}</span>}</h2>
                                 {status && !loading && <p role="status" className="mt-1 text-xs text-muted">{status}</p>}
                             </div>
-                            {ready && <button type="button" aria-expanded={listExpanded} aria-controls="explorer-results" className="btn btn-text min-h-10 lg:hidden" onClick={() => setListExpanded(value => !value)}>{listExpanded ? '목록 줄이기' : '목록 펼치기'}</button>}
                             {authenticated && <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={savedOnly} onChange={event => setSavedOnly(event.target.checked)} />저장한 장소만</label>}
                         </div>
+                }>
                         {authenticated && savedError && <p role="alert" className="px-4 py-2 text-sm text-danger">저장한 장소를 불러오지 못했습니다. <button type="button" className="underline" onClick={retry}>다시 불러오기</button></p>}
                         {!loading && places.length >= CATALOG_SEARCH_LIMIT && <p role="status" className="shrink-0 border-b border-line bg-primary-soft px-4 py-2 text-xs text-primary-ink">
                             검색 한도인 {CATALOG_SEARCH_LIMIT}곳까지 불러왔습니다. 검색 조건을 좁히거나 지도를 확대하고 ‘이 지역에서 검색’을 눌러 더 좁은 범위를 확인하세요.
                         </p>}
-                        <div id="explorer-results" className={`min-h-0 min-w-0 lg:flex-1 lg:overflow-y-auto ${ready && !listExpanded ? 'max-h-56 overflow-y-auto lg:max-h-none' : ''}`}>
+                        <div id="explorer-results" className="min-w-0">
                             {loading ? <LoadingSkeleton label="장소 검색 중" count={5} className="p-2" /> : (
                             <CatalogRegionList groups={groups} className="min-w-0"
                                 renderPlace={place => <li key={place.id} className={`flex items-center border-l-2 ${activePlaceId === place.id ? 'border-primary bg-primary-soft' : 'border-transparent'}`}>
@@ -291,8 +279,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                                 </div>
                             )}
                         </div>
-                    </section>
-                </div>
+                </PlaceMapLayout>
             </main>
             <Modal open={Boolean(selected)} onClose={() => setSelected(undefined)} labelledBy="catalog-place-title">
                 {selected && <>

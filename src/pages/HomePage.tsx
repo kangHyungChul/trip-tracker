@@ -3,17 +3,18 @@
 
 import { errorMessage } from '../lib/errors';
 import { useEffect, useState } from 'react';
-import { Bookmark, CalendarDays, Check, Cloud, Ellipsis, MapPin, Plus, Settings, Trash2 } from 'lucide-react';
+import { Bookmark, CalendarDays, Check, Cloud, Ellipsis, MapPin, Pencil, Plus, Settings, Trash2 } from 'lucide-react';
 import { Dropdown } from '../components/Dropdown';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { AppHeader, headerButton, headerIconButton } from '../components/AppHeader';
 import { HomeStorageDialog } from '../components/HomeStorageDialog';
+import { TripInfoDialog, tripInfoOf, type TripInfo } from '../components/TripInfoDialog';
 import { NewTripDialog } from '../components/NewTripDialog';
 import { downloadText, exportTrip } from '../lib/backup';
 import { isCloudEnabled } from '../lib/cloudTrips';
-import { isTripOwner } from '../lib/tripStore';
+import { isTripOwner, tripPermission } from '../lib/tripStore';
 import { discardBlockedTrip, markDirty, onSyncEvent, removeTrip, syncAll } from '../lib/sync';
-import { createTrip } from '../lib/trip';
+import { createTrip, validateTrip } from '../lib/trip';
 import { readMeta } from '../lib/syncMetadata';
 import { countItems, formatDateRange } from '../lib/tripSummary';
 import { canAddTrip, deleteTrip, MAX_TRIPS, readAllTrips, readTrip, writeTrip, type StoredTrip } from '../lib/tripStore';
@@ -83,6 +84,27 @@ export function HomePage({ onOpenSettings }: HomePageProps) {
         goTrip(trip.id); // 바로 새 여행 화면으로 이동
     };
 
+    const [editId, setEditId] = useState<string>();
+    const editing = entries.find(entry => entry.id === editId && entry.status === 'ok');
+    const saveInfo = (info: TripInfo) => {
+        if (!editId || tripPermission(editId) === 'viewer' || readMeta(editId)?.accessBlocked) {
+            toast('이 여행을 편집할 수 없습니다.');
+            setEditId(undefined);
+            return;
+        }
+        const stored = readTrip(editId);
+        if (stored.status !== 'ok') { setEditId(undefined); refresh(); return; }
+        try {
+            const trip = validateTrip({ ...stored.trip, ...info, updatedAt: new Date().toISOString() });
+            const saved = writeTrip(trip, stored.currentWriter);
+            markDirty(trip.id);
+            setEditId(undefined);
+            refresh();
+            toast(saved ? '여행 정보를 저장했습니다.' : '기기 공간이 부족해 온라인 저장을 시도합니다.');
+        } catch (problem) {
+            toast(errorMessage(problem, '여행 정보를 저장하지 못했습니다.'));
+        }
+    };
     const remove = async (id: string, title: string) => {
         if (readMeta(id)?.accessBlocked) {
             if (!await confirm({ title: '이 기기의 여행 사본을 삭제할까요?', danger: true, confirmLabel: '기기 사본 삭제',
@@ -161,7 +183,7 @@ export function HomePage({ onOpenSettings }: HomePageProps) {
                     <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4 p-0 max-phone:grid-cols-1">
                         {entries.map(entry => (
                             <li key={entry.id}>
-                                <TripCard entry={entry} onDelete={remove} />
+                                <TripCard entry={entry} onDelete={remove} onEdit={setEditId} />
                             </li>
                         ))}
                     </ul>
@@ -171,6 +193,7 @@ export function HomePage({ onOpenSettings }: HomePageProps) {
 
             
 
+            {editing?.status === 'ok' && <TripInfoDialog key={editing.id} open info={tripInfoOf(editing.trip)} onClose={() => setEditId(undefined)} onSave={saveInfo} />}
             <NewTripDialog open={newOpen} onClose={() => setNewOpen(false)} onCreate={create} />
             <HomeStorageDialog open={storageOpen} onClose={() => setStorageOpen(false)} onChanged={refresh} />
         </>
@@ -178,7 +201,7 @@ export function HomePage({ onOpenSettings }: HomePageProps) {
 }
 
 /** 여행 카드 1개 */
-function TripCard({ entry, onDelete }: { entry: StoredTrip; onDelete: (id: string, title: string) => void }) {
+function TripCard({ entry, onDelete, onEdit }: { entry: StoredTrip; onDelete: (id: string, title: string) => void; onEdit: (id: string) => void }) {
     // 저장값을 읽지 못한 여행: 원문 내려받기·삭제만 제공
     if (entry.status !== 'ok') {
         return (
@@ -202,9 +225,9 @@ function TripCard({ entry, onDelete }: { entry: StoredTrip; onDelete: (id: strin
     const range = formatDateRange(trip);
     const counts = countItems(trip);
     return (
-        <article className="journey-card group relative h-full transition-colors">
+        <article className="journey-card group relative flex h-full flex-col transition-colors">
             {/* 카드 전체를 여행 화면 링크로 (삭제 버튼은 링크 위에 따로 배치) */}
-            <a href={`#/trip/${trip.id}`} className="flex h-full min-w-0 flex-col p-5 no-underline">
+            <a href={`#/trip/${trip.id}`} className="flex min-w-0 flex-1 flex-col p-5 no-underline">
                 <p className="mb-2 flex flex-wrap items-center gap-2 pr-10 text-sm font-medium text-muted"><span className="tabular-nums">{range || '날짜 미정'}</span>{!isTripOwner(trip.id) && <span className="rounded bg-primary-soft px-1.5 text-xs font-semibold text-primary-ink">공유받음</span>}</p>
                 {accessBlocked && <p className="mb-1 text-xs font-semibold text-danger">기기에 보관된 미동기화 여행</p>}
                 <h2 className="m-0 pr-8 text-xl leading-snug font-bold wrap-anywhere">{trip.title}</h2>
@@ -219,6 +242,9 @@ function TripCard({ entry, onDelete }: { entry: StoredTrip; onDelete: (id: strin
                     </div>
                 </div>
             </a>
+            {!accessBlocked && tripPermission(trip.id) !== 'viewer' && <div className="px-5 pb-4">
+                <button type="button" className="btn btn-outline min-h-11" aria-label={trip.title + ' 여행 편집'} onClick={() => onEdit(trip.id)}><Pencil className="size-4" aria-hidden="true" />여행 편집</button>
+            </div>}
             {accessBlocked && <div className="px-5 pb-5"><button type="button" className="btn btn-outline btn-sm" onClick={() => exportTrip(trip)}>미동기화 여행 백업</button></div>}
             {(isTripOwner(trip.id) || accessBlocked) && <Dropdown label={trip.title + ' 더보기'} className="absolute top-3 right-3 z-20"
                 triggerClassName="icon-btn"

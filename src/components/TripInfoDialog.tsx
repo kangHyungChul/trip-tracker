@@ -11,6 +11,10 @@ import { ALL_CATALOG_REGIONS } from '../lib/catalogRegions';
 /** 이 모달에서 편집하는 필드 */
 export type TripInfo = Pick<Trip, 'title' | 'companion' | 'tagline' | 'highlight' | 'highlightSub' | 'currency' | 'notes' | 'timeZone' | 'baseRegion'>;
 
+export function tripInfoOf({ title, companion, tagline, highlight, highlightSub, currency, notes, timeZone, baseRegion }: Trip): TripInfo {
+    return { title, companion, tagline, highlight, highlightSub, currency, notes, timeZone, baseRegion };
+}
+
 interface TripInfoDialogProps {
     open: boolean;
     info: TripInfo;

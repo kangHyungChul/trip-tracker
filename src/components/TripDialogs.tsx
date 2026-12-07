@@ -10,7 +10,7 @@ import { addDays } from '../lib/datetime';
 import { CandidateEditDialog } from './CandidateEditDialog';
 import { CoordinateCorrection } from './CoordinateCorrection';
 import { StopDetailDialog } from './StopDetailDialog';
-import { TripInfoDialog } from './TripInfoDialog';
+import { TripInfoDialog, tripInfoOf } from './TripInfoDialog';
 import { catalogCandidateView, tripStopNote } from '../lib/tripCatalog';
 import { TripCatalogPlaceDialog } from './TripCatalogPlaceDialog';
 import { StopWeather } from './StopWeather';
@@ -158,7 +158,7 @@ export function TripDialogs({ dialog, onPickCandidate, onAddRegistered, onAddReg
             )}
             <TripInfoDialog
                 open={dialog?.type === 'info'}
-                info={{ title: trip.title, companion: trip.companion, tagline: trip.tagline, highlight: trip.highlight, highlightSub: trip.highlightSub, currency: trip.currency, notes: trip.notes, timeZone: trip.timeZone, baseRegion: trip.baseRegion }}
+                info={tripInfoOf(trip)}
                 onClose={() => closeDialog('info')}
                 onSave={saveInfo}
             />

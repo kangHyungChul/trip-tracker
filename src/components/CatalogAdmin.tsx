@@ -15,6 +15,7 @@ import { useToast } from '../hooks/useToast';
 import { useConfirm } from '../hooks/useConfirm';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { CatalogAdminList, PublicationStatus, publicationLabels } from './CatalogAdminList';
+import { PlaceMapLayout } from './PlaceMapLayout';
 import { CatalogPlacesMap } from './CatalogPlacesMap';
 import { CatalogRegionFilters } from './CatalogRegionFilters';
 import { ManageCatalogRegions } from './ManageCatalogRegions';
@@ -226,9 +227,9 @@ export function CatalogAdmin() {
 
             {feedback && editor === null && <div className="mb-4">{feedback}</div>}
 
-            <div className="grid overflow-hidden rounded-xl border border-line bg-paper lg:grid-cols-[minmax(0,2fr)_minmax(19rem,1fr)]">
-                {loading ? <LoadingSkeleton label="관리 지도 불러오는 중" shape="map" className="h-[42dvh] bg-bg p-3 lg:h-[min(70dvh,720px)]" /> : <CatalogPlacesMap places={visibleDrafts} selectedId={selection} onSelect={id => { setSelection(id); setListReveal(version => version + 1); }} focusVersion={focusVersion} label="관리 장소 지도" className="h-[42dvh] lg:h-[min(70dvh,720px)]" />}
-                <section aria-label="관리할 장소 목록" className="flex min-w-0 flex-col border-t border-line lg:h-[min(70dvh,720px)] lg:border-t-0 lg:border-l">
+            <PlaceMapLayout label="관리할 장소 목록" map={<>
+                {loading ? <LoadingSkeleton label="관리 지도 불러오는 중" shape="map" className="h-full bg-bg p-3" /> : <CatalogPlacesMap places={visibleDrafts} selectedId={selection} onSelect={id => { setSelection(id); setListReveal(version => version + 1); }} focusVersion={focusVersion} label="관리 장소 지도" className="h-full" />}
+            </>} heading={
                     <header className="grid shrink-0 gap-3 border-b border-line p-3 sm:p-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <h2 className="font-semibold">장소 목록 <span className="text-sm font-normal text-muted">{loading ? '' : visibleDrafts.length}</span></h2>
@@ -236,6 +237,9 @@ export function CatalogAdmin() {
                                 <Plus className="size-4" aria-hidden="true" />새 장소
                             </button>
                         </div>
+                    </header>
+            }>
+<div className="grid gap-3 border-b border-line p-3 sm:p-4">
                         <div className="flex flex-wrap gap-2">
                             <button type="button" className="btn btn-text min-h-10" onClick={() => setManageRegions(true)}>지역 관리</button>
                             <label className="relative inline-flex rounded-lg focus-within:ring-2 focus-within:ring-primary">
@@ -258,7 +262,8 @@ export function CatalogAdmin() {
                             <CatalogRegionFilters value={region} onChange={value => { setRegion(value); setSelection(''); }} />
                             <PlaceCategoryChips value={category} onChange={setCategory} scroll />
                         </div>
-                    </header>
+</div>
+
 
                     {loading ? <LoadingSkeleton label="관리자 장소 목록 불러오는 중" count={6} className="p-2" /> : (
                         <CatalogAdminList groups={groupedDrafts} selection={selection} publications={publications} busy={busy} reveal={listReveal}
@@ -268,8 +273,7 @@ export function CatalogAdmin() {
                         <p>{filtered ? '조건에 맞는 장소가 없습니다.' : '등록된 장소가 없습니다.'}</p>
                         {filtered && <button type="button" className="btn btn-outline btn-mini" onClick={() => { setFilter(''); setCategory(''); setRegion(ALL_CATALOG_REGIONS); setSelection(''); setPublication('all'); }}>필터 초기화</button>}
                     </div>}
-                </section>
-            </div>
+            </PlaceMapLayout>
 
             {manageRegions && <ManageCatalogRegions onClose={() => setManageRegions(false)} />}
             <Modal open={editor !== null} onClose={closeEditor} onCancel={closeEditor} labelledBy="catalog-editor-title">

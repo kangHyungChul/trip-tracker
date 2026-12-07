@@ -23,7 +23,7 @@ export function CatalogAdminList({ groups, selection, publications, busy, reveal
         if (reveal) selectedRow.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }, [reveal]);
     return (
-        <CatalogRegionList groups={groups} className="max-h-[55dvh] min-h-0 flex-1 overflow-y-auto lg:max-h-none"
+        <CatalogRegionList groups={groups} className="min-h-0"
             renderPlace={item => <li key={item.id} ref={selection === item.id ? selectedRow : undefined} className="flex scroll-mt-9 items-center gap-1 pr-2">
                 <button type="button" aria-pressed={selection === item.id} disabled={busy}
                     className={`flex min-w-0 flex-1 items-center gap-3 border-l-2 px-3 py-3 text-left hover:bg-bg ${selection === item.id ? 'border-primary bg-primary-soft' : 'border-transparent'}`}
