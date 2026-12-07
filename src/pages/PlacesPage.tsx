@@ -21,7 +21,7 @@ import { PlaceMarker } from '../components/PlaceMarker';
 import { MyLocationMarker } from '../components/MyLocationMarker';
 import { MapClusters } from '../components/MapClusters';
 import { focusMapPoint } from '../lib/mapCamera';
-import { ChevronDown, LocateFixed, MapPin, Radar, Search } from 'lucide-react';
+import { Bookmark, ChevronDown, LocateFixed, MapPin, Radar, Search } from 'lucide-react';
 import { isMapsLoading, useMaps, useMapsReady } from '../hooks/useMaps';
 import { errorMessage } from '../lib/errors';
 import { BASE_MAP_OPTIONS, DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM, PLACE_MAP_ZOOM } from '../lib/googleMaps';
@@ -188,7 +188,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     </form>;
     const detail = selected ? {
         id: selected.id,
-        heading: <PlaceDetailHeading place={selected} onClose={closeDetails} closeRef={closeRef} compact={compact} />,
+        heading: <PlaceDetailHeading place={selected} onClose={closeDetails} closeRef={closeRef} />,
         body: <PlaceDetail key={selected.id} place={selected} target={target}
             saving={authenticated ? { saved: saved.includes(selected.id), busy: saving, toggle: () => toggle(selected.id) } : undefined} />,
     } : undefined;
@@ -263,8 +263,11 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                                     <PlaceCategoryIcon {...catalogPlaceMarker(place)} />
                                     <span className="min-w-0">
                                         <span className="block break-words font-semibold">{place.name}</span>
-                                        <span className="block text-sm text-muted">{placeCategoryLabel(place.category)}{place.distance_m !== null && ' · ' + Math.round(place.distance_m) + 'm'}{saved.includes(place.id) && authenticated && ' · 저장됨'}</span>
+                                        <span className="block text-sm text-muted">{placeCategoryLabel(place.category)}{place.distance_m !== null && ' · ' + Math.round(place.distance_m) + 'm'}</span>
                                     </span>
+                                    {authenticated && saved.includes(place.id) && <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-md bg-primary-soft px-1.5 py-1 text-xs font-semibold text-primary-ink">
+                                        <Bookmark className="size-3.5 fill-current" aria-hidden="true" />저장됨
+                                    </span>}
                                 </button>
                                 {ready && place.lat !== null && place.lng !== null && (
                                     <button type="button" aria-label={place.name + " 지도 보기"}

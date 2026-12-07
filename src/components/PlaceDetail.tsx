@@ -1,7 +1,7 @@
 // 장소 탐색 상세 패널: 장소 정보 + 저장 + '일정에 담기'
 
 import { useState, type FormEvent, type Ref } from 'react';
-import { ArrowLeft, Bookmark, MapPin, X } from 'lucide-react';
+import { Bookmark, MapPin, X } from 'lucide-react';
 import { PlaceCategoryIcon } from './PlaceCategoryIcon';
 import { CatalogPlaceDetail, PLACE_ACTION } from './CatalogPlaceDetail';
 import type { TripTarget } from '../hooks/useTripTarget';
@@ -18,17 +18,15 @@ interface Props {
     saving?: { saved: boolean; busy: boolean; toggle: () => Promise<void> };
 }
 
-export function PlaceDetailHeading({ place, onClose, closeRef, compact }: {
-    place: CatalogPlace; onClose: () => void; closeRef: Ref<HTMLButtonElement>; compact: boolean;
+export function PlaceDetailHeading({ place, onClose, closeRef }: {
+    place: CatalogPlace; onClose: () => void; closeRef: Ref<HTMLButtonElement>;
 }) {
     return <header className="flex min-w-0 items-start gap-2.5 border-b border-line px-4 pt-2 pb-3">
-        {compact && <button ref={closeRef} type="button" className="icon-btn size-10 shrink-0 border border-line bg-bg text-ink"
-            aria-label="장소 목록으로" onClick={onClose}><ArrowLeft className="size-4" aria-hidden="true" /></button>}
         <div className="mt-1"><PlaceCategoryIcon {...catalogPlaceMarker(place)} /></div>
         <div className="min-w-0 flex-1 pt-0.5"><h2 className="line-clamp-2 wrap-anywhere font-semibold leading-snug" title={place.name}>{place.name}</h2>
             <p className="truncate text-xs text-muted">{[placeCategoryLabel(place.category), place.local_name].filter(Boolean).join(" · ")}</p>
             {place.address?.trim() && <p className="mt-1 flex items-start gap-1 text-xs text-muted"><MapPin className="size-3.5 shrink-0" aria-hidden="true" /><span className="wrap-anywhere">{place.address}</span></p>}</div>
-        {!compact && <button ref={closeRef} type="button" className="icon-btn shrink-0" aria-label="상세 닫기" onClick={onClose}><X className="size-4" aria-hidden="true" /></button>}
+        <button ref={closeRef} type="button" className="icon-btn size-10 shrink-0" aria-label="상세 닫기" title="닫기" onClick={onClose}><X className="size-5" aria-hidden="true" /></button>
     </header>;
 }
 
