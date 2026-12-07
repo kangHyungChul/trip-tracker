@@ -32,6 +32,7 @@ interface BottomSheetProps {
     children: ReactNode;
     /** 본문 스크롤 영역 요소 (바깥에서 특정 카드로 스크롤할 때 사용) */
     scrollerRef: RefObject<HTMLDivElement | null>;
+    contentPadding?: string;
 }
 
 /** 값을 최소~최대 사이로 자르기 */
@@ -46,7 +47,7 @@ function pickSnap(height: number, velocity: number, heights: SheetHeights): Shee
     return order.reduce((best, snap) => (Math.abs(heights[snap] - height) < Math.abs(heights[best] - height) ? snap : best));
 }
 
-export function BottomSheet({ snap, onSnapChange, onHeightsChange, label = '일정·후보 목록', header, children, scrollerRef }: BottomSheetProps) {
+export function BottomSheet({ snap, onSnapChange, onHeightsChange, label = '일정·후보 목록', header, children, scrollerRef, contentPadding = 'px-3' }: BottomSheetProps) {
     const sheetRef = useRef<HTMLDivElement>(null);
     const headerRef = useRef<HTMLDivElement>(null);
     /** 시트가 놓인 영역(지도 영역) 높이 */
@@ -197,7 +198,7 @@ export function BottomSheet({ snap, onSnapChange, onHeightsChange, label = '일�
                 {header}
             </div>
             {/* overscroll-contain: 목록 끝까지 스크롤해도 바깥(페이지)이 같이 움직이지 않게 */}
-            <div ref={scrollerRef} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-3 pb-[max(2rem,env(safe-area-inset-bottom))]">
+            <div ref={scrollerRef} className={`min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-[max(2rem,env(safe-area-inset-bottom))] ${contentPadding}`}>
                 {children}
             </div>
         </div>

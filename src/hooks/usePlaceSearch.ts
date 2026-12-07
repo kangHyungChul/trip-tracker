@@ -4,7 +4,7 @@ import { framePlacePoints } from '../lib/mapCamera';
 import { errorMessage } from '../lib/errors';
 import { memberAuthConfigured } from '../lib/memberAuth';
 import { findCatalogPlaces, type PlaceResult, type SearchArea } from '../lib/placeCatalog';
-import type { CatalogRegionFilter } from '../lib/catalogRegions';
+import { ALL_CATALOG_REGIONS, type CatalogRegionFilter } from '../lib/catalogRegions';
 import type { LatLng } from '../lib/coordinates';
 
 type Bounds = Extract<SearchArea, { south: number }>;
@@ -64,7 +64,7 @@ export function usePlaceSearch(map: RefObject<google.maps.Map | undefined>, view
                 if (request !== sequence.current) return;
                 area = { center_lat: point.lat, center_lng: point.lng, radius_m: search.radius };
             }
-            const results = await findCatalogPlaces(keyword, category, area, region);
+            const results = await findCatalogPlaces(keyword, category, area, search.mode === 'nearby' ? ALL_CATALOG_REGIONS : region);
             if (request !== sequence.current) return;
             setPlaces(results);
             if (search.mode === 'viewport' && area && 'south' in area) setSearchedViewport(area);
@@ -79,6 +79,7 @@ export function usePlaceSearch(map: RefObject<google.maps.Map | undefined>, view
             } else {
                 setNearbyArea(undefined);
             }
+            return true;
         } catch (problem) {
             if (request === sequence.current) setError(errorMessage(problem, '장소를 검색하지 못했습니다.'));
         } finally {

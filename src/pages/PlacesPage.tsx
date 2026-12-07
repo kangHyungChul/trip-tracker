@@ -8,7 +8,7 @@ import { PlaceMapLayout, usePlaceSheetLayout } from '../components/PlaceMapLayou
 import { CatalogRegionFilters } from '../components/CatalogRegionFilters';
 import { CatalogRegionList } from '../components/CatalogRegionList';
 import { useCatalogRegions } from '../hooks/useCatalogRegions';
-import { groupCatalogPlaces, type CatalogRegionFilter } from '../lib/catalogRegions';
+import { ALL_CATALOG_REGIONS, groupCatalogPlaces, type CatalogRegionFilter } from '../lib/catalogRegions';
 import { PlaceCategoryChips } from '../components/PlaceCategoryChips';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AdvancedMarker, Map, useMap, type MapCameraChangedEvent, type MapEvent } from '@vis.gl/react-google-maps';
@@ -20,7 +20,7 @@ import { CatalogMapPin } from '../components/CatalogMapPin';
 import { MapClusters } from '../components/MapClusters';
 import { focusMapPoint } from '../lib/mapCamera';
 import { MAP_DETAIL_ZOOM } from '../lib/mapClusters';
-import { Bookmark, ChevronDown, ChevronRight, LocateFixed, MapPin, Search } from 'lucide-react';
+import { Bookmark, ChevronDown, ChevronRight, LocateFixed, MapPin, Radar, Search } from 'lucide-react';
 import { isMapsLoading, useMaps, useMapsReady } from '../hooks/useMaps';
 import { PHONE_QUERY, useMediaQuery } from '../hooks/useMediaQuery';
 import { errorMessage } from '../lib/errors';
@@ -51,7 +51,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     const [detailMessage, setDetailMessage] = useState<{ text: string; error?: boolean }>();
     const [keyword, setKeyword] = useState('');
     const [category, setCategory] = useState('');
-    const [region, setRegion] = useState<CatalogRegionFilter>({ region: '', area: '' });
+    const [region, setRegion] = useState<CatalogRegionFilter>(ALL_CATALOG_REGIONS);
     const [radius, setRadius] = useState(500);
     const [mapFilter, setMapFilter] = useState<'region' | 'nearby'>();
     const [draftRegion, setDraftRegion] = useState(region);
@@ -126,8 +126,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
 
     function search(event: FormEvent) {
         event.preventDefault();
-        const fromMap = (event.nativeEvent as SubmitEvent).submitter?.hasAttribute('data-viewport-search');
-        void runSearch(fromMap || (!region.region && !keyword.trim()) ? { mode: 'viewport' } : { mode: 'keyword' }, keyword, category, region);
+        void runSearch(!region.region && !keyword.trim() ? { mode: 'viewport' } : { mode: 'keyword' }, keyword, category, region);
     }
 
     function selectCategory(next: string) {
@@ -138,9 +137,18 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     }
 
     function selectRegion(next: CatalogRegionFilter) {
-        setRegion(next);
-        void runSearch(nearbyArea ? { mode: 'nearby', radius: nearbyArea.radius, center: nearbyArea }
-            : { mode: next.region || submittedKeyword.trim() ? 'keyword' : 'viewport' }, submittedKeyword, category, next);
+        void runSearch({ mode: next.region || submittedKeyword.trim() ? 'keyword' : 'viewport' }, submittedKeyword, category, next)
+            .then(success => { if (success) setRegion(next); });
+    }
+
+    function searchNearby(nextRadius: number) {
+        void runSearch({ mode: 'nearby', radius: nextRadius }, submittedKeyword, category, ALL_CATALOG_REGIONS)
+            .then(success => {
+                if (success) {
+                    setRegion(ALL_CATALOG_REGIONS);
+                    setRadius(nextRadius);
+                }
+            });
     }
 
     function openDetails(place: CatalogPlace) {
@@ -172,6 +180,16 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     }
 
 
+    const viewportSearch = <button type="button" className="btn min-h-11 rounded-full border-line bg-paper px-3 text-ink shadow-pop hover:bg-bg"
+        disabled={!memberAuthConfigured || loading}
+        onClick={() => void runSearch({ mode: 'viewport' }, submittedKeyword, category, region)}>
+        <Search className="size-4" aria-hidden="true" />이 지역에서 검색
+    </button>;
+    const gpsButton = <button type="button" className="icon-btn size-11 shrink-0 border border-line bg-paper text-ink shadow-pop"
+        aria-label="내 위치로 이동" title="내 위치로 이동" disabled={locating} onClick={locate}>
+        <LocateFixed className="size-5" aria-hidden="true" />
+    </button>;
+
     return (
         <div className="max-md:flex max-md:h-dvh max-md:flex-col max-md:overflow-hidden">
             <AppHeader>{initialTripId && <a href={`#/trip/${initialTripId}`} className="btn btn-outline">일정으로</a>}</AppHeader>
@@ -201,8 +219,8 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                                     </select>
                                 </label>
                                 <button type="button" className="btn btn-outline h-11 min-h-11 shrink-0" disabled={!memberAuthConfigured || loading || locating}
-                                    onClick={() => void runSearch({ mode: 'nearby', radius }, keyword, category, region)}>
-                                    <LocateFixed className="size-4" aria-hidden="true" />내 주변 검색
+                                    onClick={() => searchNearby(radius)}>
+                                    <Radar className="size-4" aria-hidden="true" />내 주변 검색
                                 </button>
                             </div>
                         </div>}
@@ -210,7 +228,10 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                     {error && <p role="alert" className="mb-3 rounded-lg border border-danger/20 bg-paper p-3 text-sm text-danger">{error}</p>}
                 </div>
 
-                <PlaceMapLayout label="장소 목록" map={<>
+                <PlaceMapLayout label="장소 목록" mapActions={ready && <>
+                    {viewportChanged && viewportSearch}
+                    <div className="absolute right-0">{gpsButton}</div>
+                </>} map={<>
                     {mapLoading && <LoadingSkeleton label="지도 불러오는 중" shape="map" className="h-full bg-bg p-3" />}
                     {!mapLoading && !ready && (
                         <div className="grid h-full min-h-28 place-items-center max-md:content-start max-md:pt-16 border-b border-line bg-bg px-4 text-center text-sm text-muted lg:border-r lg:border-b-0">
@@ -235,25 +256,20 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                                     );
                                 }} />
                             </Map>
-                            {(!compact || viewportChanged) && <div className="pointer-events-none absolute inset-x-2 top-3 flex items-start justify-center max-md:top-16">
-                                <button form="place-search" type="submit" data-viewport-search className="btn btn-sm pointer-events-auto rounded-full border-line bg-paper text-ink shadow-pop hover:bg-bg" disabled={!memberAuthConfigured || loading}>
-                                    <Search className="size-4" aria-hidden="true" />이 지역에서 검색
-                                </button>
-                            </div>}
-                            <button type="button" className="icon-btn absolute right-3 top-3 border border-line bg-paper text-ink shadow-pop max-md:top-16"
-                                aria-label="내 위치로 이동" title="내 위치로 이동" disabled={locating} onClick={locate}>
-                                <LocateFixed className="size-5" aria-hidden="true" />
-                            </button>
+                            {!compact && <>
+                                <div className="pointer-events-none absolute inset-x-2 top-3 flex justify-center [&>*]:pointer-events-auto">{viewportSearch}</div>
+                                <div className="absolute right-3 top-3">{gpsButton}</div>
+                            </>}
                         </div>
                     )}
                     {compact && <div className="pointer-events-none absolute inset-x-3 top-2 flex items-start gap-2">
-                        <button type="button" aria-haspopup="dialog" className="btn btn-outline pointer-events-auto min-h-11 min-w-0 rounded-full px-3 shadow-pop"
+                        <button type="button" aria-haspopup="dialog" className={`btn pointer-events-auto min-h-11 min-w-0 rounded-full px-3 shadow-pop ${region.region ? 'btn-soft' : 'btn-outline'}`}
                             disabled={!memberAuthConfigured || !initialized || loading} onClick={() => { setDraftRegion(region); setMapFilter('region'); }}>
                             <span className="truncate">{regionLabel}</span><ChevronDown className="size-4 shrink-0" aria-hidden="true" />
                         </button>
-                        <button type="button" aria-haspopup="dialog" className="btn btn-outline pointer-events-auto min-h-11 shrink-0 rounded-full px-3 shadow-pop"
+                        <button type="button" aria-haspopup="dialog" className={`btn pointer-events-auto min-h-11 shrink-0 rounded-full px-3 shadow-pop ${nearbyArea ? 'btn-soft' : 'btn-outline'}`}
                             disabled={!memberAuthConfigured || loading || locating} onClick={() => { setDraftRadius(radius); setMapFilter('nearby'); }}>
-                            <LocateFixed className="size-4" aria-hidden="true" />내 주변 · {radiusLabel(radius)}
+                            <Radar className="size-4" aria-hidden="true" />내 주변 · {radiusLabel(radius)}
                         </button>
                     </div>}
                 </>} heading={
@@ -265,7 +281,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                             {authenticated && <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={savedOnly} onChange={event => setSavedOnly(event.target.checked)} />저장한 장소만</label>}
                         </div>
                 }>
-                        {compact && <div className="border-b border-line py-2">{categoryFilters}</div>}
+                        {compact && <div className="border-b border-line px-3 py-2">{categoryFilters}</div>}
                         {authenticated && savedError && <p role="alert" className="px-4 py-2 text-sm text-danger">저장한 장소를 불러오지 못했습니다. <button type="button" className="underline" onClick={retry}>다시 불러오기</button></p>}
                         {!loading && places.length >= CATALOG_SEARCH_LIMIT && <p role="status" className="shrink-0 border-b border-line bg-primary-soft px-4 py-2 text-xs text-primary-ink">
                             검색 한도인 {CATALOG_SEARCH_LIMIT}곳까지 불러왔습니다. 검색 조건을 좁히거나 지도를 확대하고 ‘이 지역에서 검색’을 눌러 더 좁은 범위를 확인하세요.
@@ -313,10 +329,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                     event.preventDefault();
                     setMapFilter(undefined);
                     if (mapFilter === 'region') selectRegion(draftRegion);
-                    if (mapFilter === 'nearby') {
-                        setRadius(draftRadius);
-                        void runSearch({ mode: 'nearby', radius: draftRadius }, submittedKeyword, category, region);
-                    }
+                    if (mapFilter === 'nearby') searchNearby(draftRadius);
                 }}>
                     {mapFilter === 'region' ? <CatalogRegionFilters value={draftRegion} onChange={setDraftRegion} />
                         : <label className="place-field-label">내 위치 반경

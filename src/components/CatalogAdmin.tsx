@@ -243,7 +243,7 @@ export function CatalogAdmin() {
                         </button>
                     </header>
             }>
-                    <div className="grid gap-3 border-b border-line py-3 md:p-4">
+                    <div className="grid gap-3 border-b border-line px-3 py-3 md:p-4">
                         <label className="relative">
                             <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-muted" aria-hidden="true" />
                             <input type="search" aria-label="장소 검색" placeholder="이름·현지어·주소 검색"
