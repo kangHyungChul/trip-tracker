@@ -9,8 +9,9 @@ import type { CatalogPlace } from '../lib/placeCatalog';
 import { stopDestination } from '../lib/itinerary';
 import { gmaps } from '../lib/links';
 import { STOP_ICON_LABELS } from '../lib/stopIcons';
+import { dragScrollRef } from '../lib/dragScroll';
 import { placeCategoryLabel } from '../lib/placeCategories';
-import { CatalogPlaceDetail } from './CatalogPlaceDetail';
+import { CatalogPlaceDetail, hasEmbeddedCatalogDetails } from './CatalogPlaceDetail';
 import { CatalogImageStrip } from './CatalogImageGallery';
 import { SourceLink } from './common';
 import { HoursSummary } from './ScheduleExtras';
@@ -30,7 +31,9 @@ interface DetailNav {
 }
 
 /** 상세 머리 공통: 이전·다음 / 닫기 + 종류 줄 + 이름 + 보조 정보 */
-function DetailHeading({ label, title, meta, number, total, onBack, onPrev, onNext, backRef }: DetailNav & { label: string; title: string; meta?: ReactNode }) {
+function DetailHeading({ label, title, meta, address, number, total, onBack, onPrev, onNext, backRef }: DetailNav & {
+    label: string; title: string; meta?: ReactNode; address?: string;
+}) {
     return <header className="grid gap-1 border-b border-line px-4 pt-1 pb-4">
         <div className="flex items-center justify-between gap-2">
             {total > 1 ? <div role="group" aria-label="다른 장소 보기" className="-ml-2 flex items-center text-sm tabular-nums text-muted">
@@ -48,14 +51,17 @@ function DetailHeading({ label, title, meta, number, total, onBack, onPrev, onNe
         </div>
         <p className="text-sm text-muted">{label}</p>
         <h2 className="wrap-anywhere text-xl font-bold leading-snug">{title}</h2>
+        {address?.trim() && <p className="flex items-start gap-1.5 text-sm text-muted">
+            <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden="true" /><span className="wrap-anywhere">{address}</span>
+        </p>}
         {meta && <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">{meta}</div>}
     </header>;
 }
 
 /** 일정 상세 머리: 종류·방문 순서 / 이름 / 시간·영업 상태 */
-export function StopDetailHeading({ stop, date, ...nav }: DetailNav & { stop: Stop; date: string }) {
+export function StopDetailHeading({ stop, date, address, ...nav }: DetailNav & { stop: Stop; date: string; address?: string }) {
     const time = [stop.start && (stop.end ? `${stop.start}–${stop.end}` : stop.start), stop.timeNote].filter(Boolean).join(' · ');
-    return <DetailHeading {...nav} label={`${STOP_ICON_LABELS[stopIconName(stop)]} · ${nav.number}번째 방문`} title={stop.title}
+    return <DetailHeading {...nav} label={`${STOP_ICON_LABELS[stopIconName(stop)]} · ${nav.number}번째 방문`} title={stop.title} address={address}
         meta={(time || stop.businessHours) && <>
             {time && <span className="font-semibold">{time}</span>}
             {time && stop.businessHours && <span aria-hidden="true" className="text-faint">·</span>}
@@ -64,9 +70,9 @@ export function StopDetailHeading({ stop, date, ...nav }: DetailNav & { stop: St
 }
 
 /** 후보 상세 머리: 종류·후보 / 이름 / 일정 포함·위치 상태 */
-export function CandidateDetailHeading({ candidate, scheduled, ...nav }: DetailNav & { candidate: Candidate; scheduled: boolean }) {
+export function CandidateDetailHeading({ candidate, scheduled, address, ...nav }: DetailNav & { candidate: Candidate; scheduled: boolean; address?: string }) {
     const located = candidate.lat !== null && candidate.lng !== null;
-    return <DetailHeading {...nav} label={`${placeCategoryLabel(candidate.category)} · 장소 후보`} title={candidate.name}
+    return <DetailHeading {...nav} label={`${placeCategoryLabel(candidate.category)} · 장소 후보`} title={candidate.name} address={address}
         meta={(scheduled || !located) && <>
             {scheduled && <span className="rounded bg-primary-soft px-1.5 text-xs font-medium text-primary-ink">일정에 있음</span>}
             {!located && <span className="inline-flex items-center gap-1 text-xs text-muted"><MapPinOff className="size-3.5" aria-hidden="true" />위치 미등록</span>}
@@ -79,6 +85,12 @@ function InfoRow({ icon, label, children }: { icon: ReactNode; label: string; ch
         <span className="mt-0.5 shrink-0 text-faint" aria-hidden="true">{icon}</span>
         <div className="min-w-0 flex-1 wrap-anywhere"><span className="sr-only">{label}: </span>{children}</div>
     </li>;
+}
+
+function DetailActions({ children }: { children: ReactNode }) {
+    return <div ref={dragScrollRef} role="group" aria-label="장소 바로가기"
+        onDragStart={event => event.preventDefault()}
+        className="drag-scroll flex min-w-0 gap-2 overflow-x-auto px-4 [scrollbar-width:none]">{children}</div>;
 }
 
 export function StopDetailPanel({ stop, place, linked, loading, date, timeZone, checkedAt, onEdit }: {
@@ -96,7 +108,7 @@ export function StopDetailPanel({ stop, place, linked, loading, date, timeZone, 
         <CatalogImageStrip name={stop.title} images={place?.image_paths?.map(path => ({ path })) ?? []} />
 
         {/* 바로가기: 가로로 넘겨 보는 알약 버튼 줄 */}
-        <div className="flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
+        <DetailActions>
             <a href={gmaps(stopDestination(stop), true, stop.mode)} target="_blank" rel="noopener noreferrer"
                 className={PILL + ' border-primary bg-primary text-white hover:bg-primary-hover'}>길찾기<span className="sr-only"> (새 창)</span></a>
             <a href={gmaps(stop.query || stop.title)} target="_blank" rel="noopener noreferrer" className={PILL}>
@@ -105,10 +117,9 @@ export function StopDetailPanel({ stop, place, linked, loading, date, timeZone, 
                 <ParkingSquare className="size-4" aria-hidden="true" />주차장<span className="sr-only"> 길찾기 (새 창)</span></a>}
             {stop.localQuery && <a href={gmaps(stop.localQuery)} target="_blank" rel="noopener noreferrer" className={PILL}>현지어 검색<span className="sr-only"> (새 창)</span></a>}
             {onEdit && <button type="button" className={PILL} onClick={onEdit}>편집</button>}
-        </div>
+        </DetailActions>
 
         <ul className="divide-y divide-line border-y border-line px-4">
-            {place?.address && <InfoRow icon={<MapPin className={icon} />} label="주소">{place.address}</InfoRow>}
             {(stop.businessHours || place?.hours) && <InfoRow icon={<Clock className={icon} />} label="영업">
                 {stop.businessHours ? <HoursSummary stop={stop} date={date} inline /> : <p className="whitespace-pre-line text-muted">{place?.hours}</p>}
             </InfoRow>}
@@ -132,6 +143,7 @@ export function StopDetailPanel({ stop, place, linked, loading, date, timeZone, 
 
 /** 등록 장소의 소개·메뉴 등 (접어 둔 '정보 더보기') */
 function CatalogMore({ place, loading, linked }: { place?: CatalogPlace; loading: boolean; linked: boolean }) {
+    if (place ? !hasEmbeddedCatalogDetails(place) : !loading && !linked) return null;
     return <div className="px-4">
         {place ? <details className="group rounded-xl border border-line">
             <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center gap-1 font-semibold [&::-webkit-details-marker]:hidden">
@@ -157,19 +169,16 @@ export function CandidateDetailPanel({ candidate, place, linked, loading, onSche
     return <div className="grid gap-4 py-4 text-sm">
         <CatalogImageStrip name={candidate.name} images={place?.image_paths?.map(path => ({ path })) ?? []} />
 
-        <div className="flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
-            {onSchedule && <button type="button" onClick={onSchedule} className={PILL + ' border-primary bg-primary text-white hover:bg-primary-hover'}>
-                <Plus className="size-4" aria-hidden="true" />일정에 추가</button>}
+        <DetailActions>
             <a href={gmaps(candidate.query, true, 'walking')} target="_blank" rel="noopener noreferrer"
                 className={onSchedule ? PILL : PILL + ' border-primary bg-primary text-white hover:bg-primary-hover'}>길찾기<span className="sr-only"> (새 창)</span></a>
             <a href={gmaps(candidate.query || candidate.name)} target="_blank" rel="noopener noreferrer" className={PILL}>
                 <MapPin className="size-4" aria-hidden="true" />구글지도<span className="sr-only"> (새 창)</span></a>
             {candidate.localQuery && <a href={gmaps(candidate.localQuery)} target="_blank" rel="noopener noreferrer" className={PILL}>현지어 검색<span className="sr-only"> (새 창)</span></a>}
             {onEdit && <button type="button" className={PILL} onClick={onEdit}>편집</button>}
-        </div>
+        </DetailActions>
 
         <ul className="divide-y divide-line border-y border-line px-4">
-            {place?.address && <InfoRow icon={<MapPin className={icon} />} label="주소">{place.address}</InfoRow>}
             {hours && <InfoRow icon={<Clock className={icon} />} label="영업"><p className="whitespace-pre-line">{hours}</p></InfoRow>}
             {candidate.menu && <InfoRow icon={<UtensilsCrossed className={icon} />} label="메뉴"><span className="mr-1.5 text-muted">메뉴</span>{candidate.menu}</InfoRow>}
             {candidate.budget && <InfoRow icon={<Wallet className={icon} />} label="비용"><span className="mr-1.5 text-muted">비용</span>{candidate.budget}</InfoRow>}
@@ -184,5 +193,10 @@ export function CandidateDetailPanel({ candidate, place, linked, loading, onSche
         </ul>
 
         <CatalogMore place={place} loading={loading} linked={linked} />
+        {onSchedule && <div className="border-t border-line px-4 pt-3">
+            <button type="button" onClick={onSchedule} className="btn btn-primary w-full">
+                <Plus className="size-4" aria-hidden="true" />일정에 추가
+            </button>
+        </div>}
     </div>;
 }

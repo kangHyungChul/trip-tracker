@@ -1,8 +1,7 @@
-// 장소 탐색 상세 창: 장소 정보 + 저장 + '일정에 담기'
+// 장소 탐색 상세 패널: 장소 정보 + 저장 + '일정에 담기'
 
-import { useState, type FormEvent } from 'react';
-import { Bookmark } from 'lucide-react';
-import { Modal, ModalHead } from './Modal';
+import { useState, type FormEvent, type Ref } from 'react';
+import { ArrowLeft, Bookmark, MapPin, X } from 'lucide-react';
 import { PlaceCategoryIcon } from './PlaceCategoryIcon';
 import { CatalogPlaceDetail, PLACE_ACTION } from './CatalogPlaceDetail';
 import type { TripTarget } from '../hooks/useTripTarget';
@@ -13,23 +12,26 @@ import { catalogPlaceMarker, type CatalogPlace } from '../lib/placeCatalog';
 import { placeCategoryLabel } from '../lib/placeCategories';
 
 interface Props {
-    place?: CatalogPlace;
-    onClose: () => void;
+    place: CatalogPlace;
     target: TripTarget;
     /** 로그인한 경우에만 저장 버튼을 보여 줍니다. */
     saving?: { saved: boolean; busy: boolean; toggle: () => Promise<void> };
 }
 
-export function PlaceDetailModal({ place, onClose, ...props }: Props) {
-    return (
-        <Modal open={Boolean(place)} onClose={onClose} labelledBy="catalog-place-title">
-            {/* key: 다른 장소를 열면 안내 문구를 비우고 새로 시작합니다. */}
-            {place && <PlaceDetail key={place.id} place={place} onClose={onClose} {...props} />}
-        </Modal>
-    );
+export function PlaceDetailHeading({ place, onClose, closeRef, compact }: {
+    place: CatalogPlace; onClose: () => void; closeRef: Ref<HTMLButtonElement>; compact: boolean;
+}) {
+    return <header className="flex min-w-0 items-center gap-2 border-b border-line px-4 py-2">
+        {compact && <button ref={closeRef} type="button" className="icon-btn shrink-0" aria-label="장소 목록으로" onClick={onClose}><ArrowLeft className="size-4" aria-hidden="true" /></button>}
+        <PlaceCategoryIcon {...catalogPlaceMarker(place)} />
+        <div className="min-w-0 flex-1"><h2 className="truncate font-semibold" title={place.name}>{place.name}</h2>
+            <p className="truncate text-xs text-muted">{[placeCategoryLabel(place.category), place.local_name].filter(Boolean).join(" · ")}</p>
+            {place.address?.trim() && <p className="mt-1 flex items-start gap-1 text-xs text-muted"><MapPin className="size-3.5 shrink-0" aria-hidden="true" /><span className="wrap-anywhere">{place.address}</span></p>}</div>
+        {!compact && <button ref={closeRef} type="button" className="icon-btn shrink-0" aria-label="상세 닫기" onClick={onClose}><X className="size-4" aria-hidden="true" /></button>}
+    </header>;
 }
 
-function PlaceDetail({ place, onClose, target, saving }: Props & { place: CatalogPlace }) {
+export function PlaceDetail({ place, target, saving }: Props) {
     const [message, setMessage] = useState<{ text: string; error?: boolean }>();
     const { trip, trips, days, day, fixedDay } = target;
     const position = place.lat !== null && place.lng !== null ? { lat: place.lat, lng: place.lng } : undefined;
@@ -55,12 +57,8 @@ function PlaceDetail({ place, onClose, target, saving }: Props & { place: Catalo
         }
     }
 
-    return <>
-        <ModalHead id="catalog-place-title" title={place.name} onClose={onClose}
-            icon={<PlaceCategoryIcon {...catalogPlaceMarker(place)} />}
-            subtitle={[placeCategoryLabel(place.category), place.local_name].filter(Boolean).join(' · ')} />
-        <div className="grid min-w-0 gap-4 p-4 sm:gap-5 sm:p-6">
-            <CatalogPlaceDetail place={place} actions={saving && <button type="button" className={PLACE_ACTION} aria-pressed={saving.saved}
+    return <div className="grid min-w-0 gap-4 p-4">
+            <CatalogPlaceDetail place={place} hideAddress actions={saving && <button type="button" className={PLACE_ACTION} aria-pressed={saving.saved}
                 disabled={saving.busy} onClick={() => void toggleSaved()}>
                 <Bookmark className={`size-5 ${saving.saved ? 'fill-current text-primary' : ''}`} aria-hidden="true" />{saving.saved ? '저장됨' : '저장'}
             </button>} />
@@ -82,6 +80,5 @@ function PlaceDetail({ place, onClose, target, saving }: Props & { place: Catalo
                 {!position && <p className="text-sm text-muted sm:col-span-2">좌표 등록 후 일정에 담을 수 있습니다.</p>}
             </form> : <p className="text-sm text-muted">여행 목록에서 날짜를 만든 뒤 일정을 담을 수 있습니다.</p>}
             {message && <p role={message.error ? 'alert' : 'status'} className={message.error ? 'text-danger' : 'text-primary-ink'}>{message.text}</p>}
-        </div>
-    </>;
+    </div>;
 }

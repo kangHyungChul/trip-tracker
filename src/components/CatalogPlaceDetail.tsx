@@ -10,20 +10,28 @@ import type { CatalogImage } from '../lib/catalogImages';
 /** 장소 상세의 바로가기 버튼 모양 (지도 열기·공식 사이트·저장) */
 export const PLACE_ACTION = 'flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-lg border border-line bg-paper px-1 py-2 text-xs font-semibold text-ink hover:bg-bg disabled:opacity-50';
 
-/** embedded: 일정 상세 안에 넣을 때. 주소·영업·바로가기는 바깥 정보 목록에 이미 있으므로 생략합니다. */
-export function CatalogPlaceDetail({ place, actions, images, hideImages = false, embedded = false }: {
-    place: CatalogPlace; actions?: ReactNode; images?: readonly CatalogImage[]; hideImages?: boolean; embedded?: boolean;
+function catalogFacts(place: CatalogPlace, embedded: boolean, hideAddress = false) {
+    return ([
+        ['소개', place.description],
+        ['주소', embedded || hideAddress ? '' : place.address],
+        ['영업 정보', embedded ? '' : place.hours],
+        ...categoryPlaceFields(place.category).map(([key, label]) => [label, catalogDetailText(place.category_details, key)] as const),
+    ] as const).filter(([, value]) => value?.trim());
+}
+
+export function hasEmbeddedCatalogDetails(place: CatalogPlace) {
+    return catalogFacts(place, true).length > 0 || (hasCatalogMenu(place.category) && catalogMenu(place.category_details).length > 0);
+}
+
+/** embedded: 주소·영업·바로가기가 상세 패널에 이미 표시됩니다. */
+export function CatalogPlaceDetail({ place, actions, images, hideImages = false, embedded = false, hideAddress = false }: {
+    place: CatalogPlace; actions?: ReactNode; images?: readonly CatalogImage[]; hideImages?: boolean; embedded?: boolean; hideAddress?: boolean;
 }) {
     const website = safeURL(place.website);
     return <>
     {!hideImages && <CatalogImageGallery name={place.name} images={images ?? place.image_paths?.map(path => ({ path })) ?? []} />}
     <dl className="grid gap-4 text-sm">
-        {([
-            ['소개', place.description],
-            ['주소', embedded ? '' : place.address],
-            ['영업 정보', embedded ? '' : place.hours],
-            ...categoryPlaceFields(place.category).map(([key, label]) => [label, catalogDetailText(place.category_details, key)] as const),
-        ] as const).filter(([, value]) => value).map(([label, value]) => (
+        {catalogFacts(place, embedded, hideAddress).map(([label, value]) => (
             <div key={label}>
                 <dt className="mb-1 font-semibold">{label}</dt>
                 <dd className="whitespace-pre-line break-words text-muted">{value}</dd>

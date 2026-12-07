@@ -12,6 +12,20 @@ interface PlannerSlots {
     detail?: { id: string; heading: ReactNode; body: ReactNode };
 }
 
+export function DesktopMapWorkspace({ list, map, detail, dockRef, listLabel, mapLabel, detailLabel }: {
+    list: ReactNode; map: ReactNode; detail?: PlannerSlots['detail']; dockRef?: RefObject<HTMLElement | null>;
+    listLabel: string; mapLabel: string; detailLabel?: string;
+}) {
+    return <main className="flex min-h-0 flex-1 overflow-hidden">
+        <aside aria-label={listLabel} className="flex min-w-0 w-[clamp(380px,35vw,496px)] shrink-0 flex-col overflow-hidden border-r border-line bg-paper">{list}</aside>
+        <section aria-label={mapLabel} className="relative min-h-0 min-w-0 flex-1">
+            {map}
+            {detail && <DetailPane dockRef={dockRef} detail={detail} label={detailLabel}
+                className="absolute inset-y-0 left-0 z-[4] w-[min(25rem,calc(100%-6rem))] border-r border-line pt-2 shadow-pop print:hidden" />}
+        </section>
+    </main>;
+}
+
 export function DesktopPlannerLayout({ header, dayTabs, heading, list, dayInfo, map, dialogs, detail, dockRef, tagline, scrollerRef }: PlannerSlots & {
     dockRef: RefObject<HTMLElement | null>;
     tagline: string;
@@ -20,8 +34,8 @@ export function DesktopPlannerLayout({ header, dayTabs, heading, list, dayInfo, 
     return <>
         <div className="flex h-dvh min-h-0 flex-col overflow-hidden">
             <div className="shrink-0">{header}</div>
-            <main className="flex min-h-0 flex-1 overflow-hidden">
-                <aside aria-label="여행 일정 목록" className="flex min-w-0 w-[clamp(380px,35vw,496px)] shrink-0 flex-col overflow-hidden border-r border-line bg-paper">
+            <DesktopMapWorkspace listLabel="여행 일정 목록" mapLabel="일별 여행 지도" map={map} detail={detail} dockRef={dockRef}
+                list={<>
                     {dayTabs}
                     <div ref={scrollerRef} className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pb-5 wrap-anywhere">
                         {heading}
@@ -29,14 +43,7 @@ export function DesktopPlannerLayout({ header, dayTabs, heading, list, dayInfo, 
                         <div className="mt-5">{dayInfo}</div>
                         {tagline && <details className="mt-4 border-t border-line pt-3 text-xs"><summary className="cursor-pointer text-muted">여행 소개</summary><p className="mt-2 whitespace-pre-wrap">{tagline}</p></details>}
                     </div>
-                </aside>
-                <section aria-label="일별 여행 지도" className="relative min-h-0 min-w-0 flex-1">
-                    {map}
-                    {/* 장소 상세: 목록 바로 옆, 지도 왼쪽에 붙는 패널 (네이버·구글 지도 방식). 목록과 지도 오른쪽은 계속 보입니다. */}
-                    {detail && <DetailPane dockRef={dockRef} detail={detail}
-                        className="absolute inset-y-0 left-0 z-[4] w-[min(25rem,calc(100%-6rem))] border-r border-line pt-2 shadow-pop print:hidden" />}
-                </section>
-            </main>
+                </>} />
         </div>
         {dialogs}
     </>;
@@ -118,10 +125,10 @@ export function RegularPlannerLayout({ header, intro, dayTabs, empty, heading, m
     );
 }
 
-function DetailPane({ detail, className, dockRef }: {
-    detail: NonNullable<PlannerSlots["detail"]>; className: string; dockRef?: RefObject<HTMLElement | null>;
+function DetailPane({ detail, className, dockRef, label = '일정 장소 상세' }: {
+    detail: NonNullable<PlannerSlots["detail"]>; className: string; dockRef?: RefObject<HTMLElement | null>; label?: string;
 }) {
-    return <section ref={dockRef} aria-label="일정 장소 상세" className={"flex min-w-0 flex-col overflow-hidden bg-paper " + className}>
+    return <section ref={dockRef} aria-label={label} className={"flex min-w-0 flex-col overflow-hidden bg-paper " + className}>
         {detail.heading}
         <div key={detail.id} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{detail.body}</div>
     </section>;
