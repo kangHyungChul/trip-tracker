@@ -1,20 +1,27 @@
+.catalog-image-swiper::after {
+    position: absolute;
+    z-index: 2;
+    inset: auto 0 0;
+    height: 52px;
+    background: linear-gradient(to top, rgb(0 0 0 / 36%), transparent);
+    pointer-events: none;
+    content: '';
+}
+
 .catalog-image-swiper .swiper-pagination {
     right: auto;
     bottom: 10px;
     left: 50%;
     display: flex;
     width: max-content;
-    padding: 0 5px;
     transform: translateX(-50%);
-    border-radius: 999px;
-    background: rgb(0 0 0 / 48%);
 }
 
 .catalog-image-swiper .swiper-pagination-bullet {
     position: relative;
     display: grid;
-    width: 23px;
-    height: 26px;
+    width: 24px;
+    height: 24px;
     margin: 0;
     padding: 0;
     place-items: center;
@@ -26,12 +33,11 @@
     width: 6px;
     height: 6px;
     border-radius: 999px;
-    background: rgb(255 255 255 / 58%);
+    background: rgb(255 255 255 / 48%);
     content: '';
 }
 
 .catalog-image-swiper .swiper-pagination-bullet-active::before {
-    width: 15px;
     background: white;
 }
 
