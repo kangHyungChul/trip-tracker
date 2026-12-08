@@ -119,6 +119,6 @@ export function PlaceDetail({ place, target, saving }: Props) {
                 {!position && <p className="text-sm text-muted sm:col-span-2">좌표 등록 후 일정에 담을 수 있습니다.</p>}
             </form> : <p className="text-sm text-muted">여행 목록에서 날짜를 만든 뒤 일정을 담을 수 있습니다.</p>}
             {message && <p role={message.error ? 'alert' : 'status'} className={message.error ? 'text-danger' : 'text-primary-ink'}>{message.text}</p>}
-            {saving && <PlaceErrorReport key={place.id} placeId={place.id} />}
+            {saving && <PlaceErrorReport key={place.id} place={place} />}
     </div>;
 }

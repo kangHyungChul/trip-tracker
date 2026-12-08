@@ -1,13 +1,18 @@
 import { useState, type FormEvent } from 'react';
 import { errorMessage } from '../lib/errors';
 import { safeURL } from '../lib/links';
-import { reportReasons, submitCatalogReport, submitNewPlaceReport, type CatalogReportReason } from '../lib/catalogWorkspace';
+import { reportReasons, submitCatalogReport, submitMapPlaceReport, type CatalogReportReason } from '../lib/catalogWorkspace';
+import { isLatLng, parseCoordinateFields, type LatLng } from '../lib/coordinates';
+import type { CatalogPlace } from '../lib/placeCatalog';
 import { Modal, ModalHead } from './Modal';
+import { PlaceRegistrationFields } from './PlaceRegistrationFields';
 
-function ReportForm({ placeId, initialName, onBusy }: { placeId?: string; initialName?: string; onBusy?: (busy: boolean) => void }) {
+function ReportForm({ place, bias, onBusy }: { place?: CatalogPlace; bias?: LatLng; onBusy?: (busy: boolean) => void }) {
     const [busy, setBusy] = useState(false);
     const [status, setStatus] = useState<{ text: string; ok: boolean }>();
-    const isNew = placeId === undefined;
+    const [reason, setReason] = useState<CatalogReportReason>('location');
+    const isNew = !place;
+    const usesMap = isNew || reason === 'location';
 
     async function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -19,17 +24,17 @@ function ReportForm({ placeId, initialName, onBusy }: { placeId?: string; initia
         onBusy?.(true);
         setStatus(undefined);
         try {
-            if (isNew) {
+            if (usesMap) {
+                if (values.has('location_pending')) throw new Error('지도 정보 조회가 끝난 뒤 제보해 주세요.');
                 const name = text('name');
                 const address = text('address');
                 const url = text('url');
-                if (!name || (!address && !url)) throw new Error('장소 이름과 주소 또는 지도 링크를 입력해 주세요.');
+                const position = parseCoordinateFields(text('lat'), text('lng'));
+                if (!position && (text('lat') || text('lng'))) throw new Error('위도와 경도를 확인해 주세요.');
+                if (isNew && (!name || (!position && !address && !url))) throw new Error('장소 이름과 위치를 입력해 주세요.');
                 if (url && !safeURL(url)) throw new Error('올바른 지도 링크를 입력해 주세요.');
-                await submitNewPlaceReport(name, address, url, text('note'));
-            } else {
-                await submitCatalogReport(placeId, text('reason') as CatalogReportReason, text('note'));
-            }
-            form.reset();
+                await submitMapPlaceReport(place ? { placeId: place.id } : { name }, address, url, text('note'), position);
+            } else await submitCatalogReport(place.id, reason, text('note'));
             setStatus({ text: isNew ? '신규 장소 제보를 접수했습니다. 관리자가 확인합니다.' : '오류 제보를 접수했습니다.', ok: true });
         } catch (problem) {
             setStatus({ text: errorMessage(problem, '제보를 보내지 못했습니다.'), ok: false });
@@ -39,41 +44,54 @@ function ReportForm({ placeId, initialName, onBusy }: { placeId?: string; initia
         }
     }
 
+    if (status?.ok) return <div className="grid gap-2">
+        <p role="status" className="rounded-lg bg-primary-soft p-3 text-sm text-primary-ink">{status.text}</p>
+        {!isNew && <button type="button" className="btn btn-outline justify-self-start" onClick={() => {
+            setReason('location');
+            setStatus(undefined);
+        }}>다른 오류 제보</button>}
+    </div>;
+
     return <form className="grid gap-3 text-sm" onSubmit={event => void submit(event)}>
         <fieldset className="grid min-w-0 gap-3" disabled={busy}>
-            {isNew ? <>
-                <label className="grid gap-1">장소 이름
-                    <input className="place-field" name="name" maxLength={250} required defaultValue={initialName} />
-                </label>
-                <p className="text-xs text-muted">주소와 지도 링크 중 하나 이상을 입력해 주세요.</p>
-                <label className="grid gap-1">주소
-                    <input className="place-field" name="address" maxLength={500} />
-                </label>
-                <label className="grid gap-1">지도 링크
-                    <input className="place-field" name="url" type="url" maxLength={2000} placeholder="https://…" />
-                </label>
-            </> : <label className="grid gap-1">제보 유형<select name="reason" className="place-field">
+            {!isNew && <label className="grid gap-1">제보 유형<select name="reason" className="place-field" value={reason} onChange={event => {
+                setReason(event.target.value as CatalogReportReason); setStatus(undefined);
+            }}>
                 {Object.entries(reportReasons).map(([key, value]) => <option key={key} value={key}>{value}</option>)}
             </select></label>}
+            {usesMap && <>
+                <PlaceRegistrationFields reportMode={isNew ? 'new' : 'location'} bias={bias} initial={place ? {
+                    name: place.name, category: place.category, lat: null, lng: null,
+                } : undefined} />
+                <details className="text-sm">
+                    <summary className="cursor-pointer font-medium text-muted">지도 링크만 첨부</summary>
+                    <label className="mt-2 grid gap-1">지도 링크
+                        <input className="place-field" name="url" type="url" maxLength={2000} placeholder="https://…" />
+                    </label>
+                </details>
+            </>}
             <label className="grid gap-1">설명 (선택)<textarea name="note" maxLength={500} rows={3} /></label>
             <button className="btn btn-primary min-h-11 justify-self-start" disabled={busy}>{busy ? '보내는 중…' : '제보 보내기'}</button>
         </fieldset>
-        {status && <p role={status.ok ? 'status' : 'alert'} className={status.ok ? 'text-muted' : 'text-danger'}>{status.text}</p>}
+        {status && <p role="alert" className="text-danger">{status.text}</p>}
     </form>;
 }
 
-export function PlaceErrorReport({ placeId }: { placeId: string }) {
-    return <details className="rounded-xl border border-line p-3 text-sm">
+export function PlaceErrorReport({ place }: { place: CatalogPlace }) {
+    const [started, setStarted] = useState(false);
+    return <details className="rounded-xl border border-line p-3 text-sm" onToggle={event => {
+        if (event.currentTarget.open) setStarted(true);
+    }}>
         <summary className="cursor-pointer font-semibold">장소 정보 오류 제보</summary>
-        <div className="mt-3"><ReportForm placeId={placeId} /></div>
+        {started && <div className="mt-3"><ReportForm place={place} bias={isLatLng(place) ? place : undefined} /></div>}
     </details>;
 }
 
-export function NewPlaceReportDialog({ onClose, initialName }: { onClose: () => void; initialName?: string }) {
+export function NewPlaceReportDialog({ onClose, bias }: { onClose: () => void; bias?: LatLng }) {
     const [busy, setBusy] = useState(false);
     const close = () => { if (!busy) onClose(); };
-    return <Modal open onClose={close} onCancel={close} labelledBy="new-place-report-title" size="small">
+    return <Modal open onClose={close} onCancel={close} labelledBy="new-place-report-title">
         <ModalHead id="new-place-report-title" title="신규 장소 제보" onClose={close} />
-        <div className="p-4"><ReportForm initialName={initialName} onBusy={setBusy} /></div>
+        <div className="p-4"><ReportForm bias={bias} onBusy={setBusy} /></div>
     </Modal>;
 }

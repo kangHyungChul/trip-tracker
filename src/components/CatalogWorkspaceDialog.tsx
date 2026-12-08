@@ -11,7 +11,7 @@ import { memberRoleLabels, type AssignableMemberRole } from '../lib/memberRole';
 import { formatCatalogFieldValue, catalogImportFields } from '../lib/catalogDataImport';
 import { Modal, ModalHead } from './Modal';
 import { ExternalLink } from './common';
-import { safeURL } from '../lib/links';
+import { gmaps, safeURL } from '../lib/links';
 import { completeNewPlaceReport } from '../lib/catalogWorkspace';
 import type { PlaceDraft } from '../lib/placeCatalog';
 import { matchesPlaceSearch, placeSearchKeyword } from '../lib/placeSearchText';
@@ -171,6 +171,8 @@ function Reports({ onEdit, onNewReport, placeIds, places }: { onEdit: (id: strin
             <p className="text-xs text-muted">{dateLabel(report.created_at)} · {reportLabels[report.status]}</p>
             {report.note && <p className="whitespace-pre-wrap break-words text-sm">{report.note}</p>}
             {report.proposed_address && <p className="break-words text-sm text-muted">{report.proposed_address}</p>}
+            {report.proposed_lat != null && report.proposed_lng != null && <ExternalLink
+                href={gmaps(`${report.proposed_lat},${report.proposed_lng}`)} className="text-sm text-primary-ink">제보 위치를 지도에서 확인</ExternalLink>}
             {report.proposed_url && safeURL(report.proposed_url) && <ExternalLink href={safeURL(report.proposed_url)} className="text-sm text-primary-ink">제보 지도 링크</ExternalLink>}
             {report.linked_place_id && <p className="text-sm text-muted">연결 장소 · {places.find(place => place.id === report.linked_place_id)?.name ?? '현재 관리 목록에 없음'}</p>}
             <div className="flex flex-wrap gap-2">

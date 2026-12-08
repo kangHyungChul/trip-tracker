@@ -67,7 +67,8 @@ export function CatalogPlaceEditor({ editorId, draft, proposal, status, bias, bu
         setPreview(undefined);
         setImages(draft?.image_paths?.map(path => ({ path })) ?? []);
     }
-    const place = draft ?? (proposal ? { ...blank, name: proposal.place_name, address: proposal.proposed_address ?? '' } : blank);
+    const place = draft ?? (proposal ? { ...blank, name: proposal.place_name, address: proposal.proposed_address ?? '',
+        lat: proposal.proposed_lat ?? null, lng: proposal.proposed_lng ?? null } : blank);
     const proposedUrl = safeURL(proposal?.proposed_url ?? '');
 
     async function close() {

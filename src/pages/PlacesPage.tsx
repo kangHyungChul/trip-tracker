@@ -31,6 +31,7 @@ import { memberAuthConfigured } from '../lib/memberAuth';
 import { CATALOG_SEARCH_LIMIT, catalogPlaceMarker, radiusLabel, type CatalogPlace, type PlaceResult, type SearchArea } from '../lib/placeCatalog';
 import { matchesPlaceSearch, placeSearchKeyword } from '../lib/placeSearchText';
 import { categoryMatches, placeCategoryLabel } from '../lib/placeCategories';
+import type { LatLng } from '../lib/coordinates';
 
 type Bounds = Extract<SearchArea, { south: number }>;
 const placeResultPosition = ({ place }: PlaceResult) => place.lat === null || place.lng === null ? null : { lat: place.lat, lng: place.lng };
@@ -51,6 +52,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     const [radius, setRadius] = useState(500);
     const [nearbyOpen, setNearbyOpen] = useState(false);
     const [reportOpen, setReportOpen] = useState(false);
+    const [reportBias, setReportBias] = useState<LatLng>();
     const keywordTimer = useRef<number>(undefined);
     const [selected, setSelected] = useState<CatalogPlace>();
     const [snap, setSnap] = useState<SheetSnap>('half');
@@ -273,7 +275,10 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                         </div>
                         {authenticated && <div className="flex flex-wrap items-center gap-2">
                             <button type="button" className="chip" aria-pressed={savedOnly} onClick={() => setSavedOnly(value => !value)}>{savedOnly ? '지도 결과 보기' : '저장한 장소 보기'}</button>
-                            <button type="button" className="btn btn-text px-2" onClick={() => setReportOpen(true)}>신규 장소 제보</button>
+                            <button type="button" className="btn btn-text px-2" onClick={() => {
+                                setReportBias(map.current?.getCenter()?.toJSON() ?? initialPosition);
+                                setReportOpen(true);
+                            }}>신규 장소 제보</button>
                         </div>}
                     </div>
             }>
@@ -326,7 +331,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
             </PlaceMapLayout>
             <PlaceMapFilterDialog open={nearbyOpen} radius={radius} loading={loading}
                 onClose={() => setNearbyOpen(false)} onNearby={searchNearby} />
-            {reportOpen && authenticated && <NewPlaceReportDialog onClose={() => setReportOpen(false)} />}
+            {reportOpen && authenticated && <NewPlaceReportDialog bias={reportBias} onClose={() => setReportOpen(false)} />}
 
         </div>
     );

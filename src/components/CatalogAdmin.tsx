@@ -12,7 +12,7 @@ import { useCatalogAdminData } from '../hooks/useCatalogAdminData';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { CatalogAdminList } from './CatalogAdminList';
 import { CatalogPlaceEditor } from './CatalogPlaceEditor';
-import { Modal, ModalHead } from './Modal';
+import { CatalogAdminTools } from './CatalogAdminTools';
 import { PlaceMapLayout, usePlaceSheetLayout } from './PlaceMapLayout';
 import type { SheetSnap } from './BottomSheet';
 import { CatalogPlacesMap } from './CatalogPlacesMap';
@@ -248,45 +248,26 @@ export function CatalogAdmin() {
                     </div>}
             </PlaceMapLayout>
 
-            <Modal open={panel?.type === 'tools'} onClose={() => closePanel()} labelledBy="catalog-tools" size="small">
-                <ModalHead id="catalog-tools" title="장소 관리 도구" onClose={() => closePanel()} />
-                <div className="grid gap-2 p-4">
-                    <button type="button" className="btn btn-outline" onClick={() => openPanel({ type: 'dashboard' })}>작업 현황과 데이터 점검</button>
-                    <button type="button" className="btn btn-outline" onClick={() => openTask({ type: 'workspace', section: 'members' })}>회원 및 권한 관리</button>
-                    <button type="button" className="btn btn-outline" onClick={() => openTask({ type: 'workspace', section: 'reports' })}>장소 오류 제보함</button>
-                    <button type="button" className="btn btn-outline" onClick={() => openTask({ type: 'workspace', section: 'history' })}>작업 이력</button>
-                    <button type="button" className="btn btn-outline" disabled={!visibleDrafts.length || loading} onClick={() => { openPanel({ type: 'bulk' }); }}>선택 장소 일괄 편집</button>
-                    <button type="button" className="btn btn-outline" disabled={drafts.length < 2 || loading} onClick={() => { openTask({ type: 'merge', pair: [selection, ''] }); }}>중복 장소 병합</button>
-                    <button type="button" className="btn btn-outline" onClick={() => { openPanel({ type: 'regions' }); }}>지역 관리</button>
-                    <button type="button" className="btn btn-outline" disabled={busy || loading} onClick={() => {
-                        openPanel({ type: 'trash' });
-                    }}>장소 휴지통 ({trashed.length})</button>
-                    <button type="button" className="btn btn-outline" disabled={busy || loading}
-                        onClick={() => { openPanel({ type: 'import' }); }}>JSON 가져오기 및 변경 검토</button>
-                    <details className="rounded-lg border border-line p-3">
-                        <summary className="cursor-pointer text-sm font-semibold">내보내기 · {visibleDrafts.length}곳</summary>
-                        <fieldset className="mt-2 grid gap-2" disabled={busy || loading || !visibleDrafts.length}>
-                        <button type="button" className="btn btn-outline" onClick={() => {
+            <CatalogAdminTools open={panel?.type === 'tools'} onClose={closePanel} total={drafts.length}
+                visibleCount={visibleDrafts.length} trashCount={trashed.length} busy={busy || loading}
+                onAction={action => {
+                    switch (action) {
+                        case 'dashboard': case 'bulk': case 'regions': case 'trash': case 'import':
+                            openPanel({ type: action }); break;
+                        case 'members': case 'reports': case 'history':
+                            openTask({ type: 'workspace', section: action }); break;
+                        case 'merge': openTask({ type: 'merge', pair: [selection, ''] }); break;
+                        case 'correction': openTask({ type: 'correction' }); break;
+                        case 'trip-json': case 'backup': case 'excel':
                             closePanel();
-                            void run(async () => downloadCatalogJson(groupedDrafts.flatMap(group => group.places)), 'JSON을 내보내지 못했습니다.');
-                        }}>여행용 JSON</button>
-                        <button type="button" className="btn btn-outline" onClick={() => {
-                            closePanel();
-                            void run(async () => downloadCatalogBackup(groupedDrafts.flatMap(group => group.places), published), '장소 백업을 내보내지 못했습니다.');
-                        }}>관리자 장소 백업</button>
-                        <button type="button" className="btn btn-outline" onClick={() => {
-                            closePanel();
-                            void run(() => downloadCatalogExcel(groupedDrafts, publications), 'Excel을 내보내지 못했습니다.');
-                        }}>Excel</button>
-                        </fieldset>
-                    </details>
-                    <details className="rounded-lg border border-line p-3">
-                        <summary className="cursor-pointer text-sm font-semibold">고급 도구</summary>
-                        <button type="button" className="btn btn-outline mt-2 w-full" disabled={busy || loading || !visibleDrafts.length}
-                            onClick={() => openTask({ type: 'correction' })}>현재 목록 좌표 일괄 보정</button>
-                    </details>
-                </div>
-            </Modal>
+                            void run(async () => {
+                                const places = groupedDrafts.flatMap(group => group.places);
+                                if (action === 'trip-json') downloadCatalogJson(places);
+                                else if (action === 'backup') downloadCatalogBackup(places, published);
+                                else await downloadCatalogExcel(groupedDrafts, publications);
+                            }, '장소 목록을 내보내지 못했습니다.');
+                    }
+                }} />
             {panel?.type === 'regions' && <ManageCatalogRegions onClose={() => closePanel()} />}
             {panel?.type === 'trash' && <CatalogTrashDialog places={trashed} onClose={() => closePanel()} onChange={reload} />}
             {panel?.type === 'import' && <CatalogImportDialog drafts={[...drafts, ...trashed, ...merged]} onClose={() => closePanel()} onChange={reload} />}

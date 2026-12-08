@@ -407,7 +407,7 @@ export function TripPage({ initialTrip }: TripPageProps) {
     const dialogs = <><TripDialogs onOverviewDay={selectDay} dialog={dialog} open={setDialog} close={closeDialog} trip={trip} day={day}
         catalog={catalog} catalogLoading={catalogLoading} editable={editable} owner={owner} editor={editor}
         getTrip={getTrip} replace={replace} saveStatus={saveStatus} />
-        {reportOpen && user && <NewPlaceReportDialog onClose={() => setReportOpen(false)} />}
+        {reportOpen && user && <NewPlaceReportDialog bias={visibleStops?.[0]} onClose={() => setReportOpen(false)} />}
     </>;
     const candidateIndex = detailCandidate ? listedCandidates.indexOf(detailCandidate) : -1;
     const detail = detailStop && day ? {

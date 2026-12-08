@@ -1,12 +1,14 @@
 import { getMemberClient } from './memberAuth';
 import type { CatalogPlaceUsage } from './catalogAdmin';
 import type { AssignableMemberRole, MemberRole } from './memberRole';
+import type { LatLng } from './coordinates';
 export type CatalogMember = { user_id: string; email: string | null; role: MemberRole; confirmed: boolean };
 export type ReportStatus = 'open' | 'resolved' | 'dismissed';
 export const reportReasons = { location: '잘못된 위치', closed: '폐업', hours: '영업시간 오류', other: '기타' } as const;
 export type CatalogReportReason = keyof typeof reportReasons;
 export type CatalogReport = { id: string; place_id: string | null; place_name: string; reason: CatalogReportReason | 'new_place'; note: string;
-    proposed_address?: string; proposed_url?: string; linked_place_id?: string | null; created_at: string; status: ReportStatus };
+    proposed_address?: string; proposed_url?: string; proposed_lat?: number | null; proposed_lng?: number | null;
+    linked_place_id?: string | null; created_at: string; status: ReportStatus };
 export type CatalogHistory = { id: number; batch_id: string; place_id: string; place_name: string; actor: string | null;
     created_at: string; before_fields: Record<string, unknown> | null; after_fields: Record<string, unknown>; undone_at: string | null };
 export type ImportFailure = { place_id: string; place_name: string; reason: string; created_at: string };
@@ -24,7 +26,7 @@ function workspaceError(error: { code?: string; message: string }) {
         catalog_report_already_processed: '이미 처리된 제보입니다.',
         catalog_report_missing: '제보를 찾을 수 없습니다.',
         catalog_place_missing: '등록할 장소를 찾을 수 없습니다.',
-        catalog_new_place_details_required: '장소 이름과 주소 또는 지도 링크를 입력해 주세요.',
+        catalog_new_place_details_required: '장소 이름과 위치를 입력해 주세요.',
         catalog_sign_in_required: '로그인 후 제보할 수 있습니다.',
         catalog_history_unavailable: '이미 되돌렸거나 찾을 수 없는 작업입니다.',
     };
@@ -74,11 +76,12 @@ export async function submitCatalogReport(id: string, reason: CatalogReportReaso
     if (error) throw workspaceError(error);
 }
 
-export async function submitNewPlaceReport(name: string, address: string, url: string, note: string) {
+export async function submitMapPlaceReport(subject: { name: string } | { placeId: string }, address: string, url: string, note: string, position: LatLng | null) {
     const client = await getMemberClient();
-    const { error } = await client.rpc('submit_new_catalog_place_report', {
-        p_name: name, p_address: address, p_url: url, p_note: note,
-    });
+    const fields = { p_address: address, p_url: url, p_note: note, p_lat: position?.lat ?? null, p_lng: position?.lng ?? null };
+    const { error } = 'placeId' in subject
+        ? await client.rpc('submit_catalog_location_report', { p_place: subject.placeId, ...fields })
+        : await client.rpc('submit_new_catalog_place_report', { p_name: subject.name, ...fields });
     if (error) throw workspaceError(error);
 }
 

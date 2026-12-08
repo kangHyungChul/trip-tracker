@@ -141,7 +141,7 @@ export function StopDetailPanel({ stop, place, linked, loading, date, timeZone, 
         <div className="px-4"><StopWeather stop={stop} date={date} timeZone={timeZone} /></div>
 
         <CatalogMore place={place} loading={loading} linked={linked} />
-        {canReport && place && <div className="px-4"><PlaceErrorReport key={place.id} placeId={place.id} /></div>}
+        {canReport && place && <div className="px-4"><PlaceErrorReport key={place.id} place={place} /></div>}
     </div>;
 }
 
@@ -201,7 +201,7 @@ export function CandidateDetailPanel({ candidate, place, linked, loading, onSche
         </ul>
 
         <CatalogMore place={place} loading={loading} linked={linked} />
-        {canReport && place && <div className="px-4"><PlaceErrorReport key={place.id} placeId={place.id} /></div>}
+        {canReport && place && <div className="px-4"><PlaceErrorReport key={place.id} place={place} /></div>}
         {onSchedule && !place?.closed_at && <div className="border-t border-line px-4 pt-3">
             <button type="button" onClick={onSchedule} className="btn btn-primary w-full">
                 <Plus className="size-4" aria-hidden="true" />일정에 추가

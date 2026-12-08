@@ -15,9 +15,10 @@ interface Props {
     mapIcon?: { category: CandidateCategory; color?: string };
     onLocated?: () => void;
     onCategoryChange?: (category: CandidateCategory) => void;
+    reportMode?: 'new' | 'location';
 }
 
-export function PlaceRegistrationFields({ initial, bias, showAddress, regionFields, mapIcon, onLocated, onCategoryChange }: Props) {
+export function PlaceRegistrationFields({ initial, bias, showAddress, regionFields, mapIcon, onLocated, onCategoryChange, reportMode }: Props) {
     const [name, setName] = useState(initial?.name ?? '');
     const [address, setAddress] = useState(initial?.address ?? '');
     const [category, setCategory] = useState<CandidateCategory>(initial?.category ?? 'sightseeing');
@@ -42,6 +43,10 @@ export function PlaceRegistrationFields({ initial, bias, showAddress, regionFiel
 
     /** 찾은 장소(위치 가져오기·지도의 장소 이름)의 주소를 그대로 씁니다. */
     function applyAddress(value: string) {
+        if (reportMode) {
+            if (value) setAddress(value.slice(0, 500));
+            return;
+        }
         if (!showAddress) {
             // 주소를 보여 주지 않는 화면(일정·후보)은 비어 있을 때만 채웁니다.
             setAddress(current => current.trim() ? current : value.slice(0, 500));
@@ -77,11 +82,11 @@ export function PlaceRegistrationFields({ initial, bias, showAddress, regionFiel
 
     return (
         <div className="grid gap-3">
-            <div className="grid gap-3 sm:grid-cols-2">
+            {reportMode !== 'location' && <div className={reportMode ? 'grid gap-3' : 'grid gap-3 sm:grid-cols-2'}>
                 <label className={label}>장소 이름
                     <input className={field} name="name" value={name} onChange={event => setName(event.target.value)} maxLength={250} required />
                 </label>
-                <label className={label}>카테고리
+                {!reportMode && <label className={label}>카테고리
                     <select className={field} name="category" value={category} onChange={event => {
                         const value = event.target.value as CandidateCategory;
                         setCategory(value);
@@ -89,9 +94,9 @@ export function PlaceRegistrationFields({ initial, bias, showAddress, regionFiel
                     }}>
                         <PlaceCategoryOptions existing={initial?.category} />
                     </select>
-                </label>
-            </div>
-            <input type="hidden" name="address" value={address} />
+                </label>}
+            </div>}
+            {!reportMode && <input type="hidden" name="address" value={address} />}
             {regionFields}
             <section aria-label="지도 위치" className="grid min-w-0 gap-3 rounded-xl border border-line bg-bg/50 p-3">
                 <h3 className="text-sm font-semibold">지도 위치</h3>
@@ -106,7 +111,9 @@ export function PlaceRegistrationFields({ initial, bias, showAddress, regionFiel
                         setName(value => value.trim() ? value : place.name.slice(0, 250));
                         applyAddress(place.address);
                     }} />
-                {showAddress && <div className="grid gap-0.5 text-sm" aria-live="polite">
+                {reportMode ? <label className={label}>주소 (선택)
+                    <input className={field} name="address" value={address} onChange={event => setAddress(event.target.value)} maxLength={500} />
+                </label> : showAddress && <div className="grid gap-0.5 text-sm" aria-live="polite">
                     <span className="font-semibold">주소</span>
                     <p className={address ? 'wrap-anywhere text-ink' : 'text-muted'}>{address || addressNote || '아직 주소가 없습니다.'}</p>
                 </div>}
