@@ -107,7 +107,7 @@ export function PlaceErrorReport({ place }: { place: CatalogPlace }) {
 export function NewPlaceReportDialog({ onClose, bias }: { onClose: () => void; bias?: LatLng }) {
     const [busy, setBusy] = useState(false);
     const close = () => { if (!busy) onClose(); };
-    return <Modal open onClose={close} onCancel={close} labelledBy="new-place-report-title">
+    return <Modal guardEdits open onClose={close} onCancel={close} labelledBy="new-place-report-title">
         <div className="sticky top-0 z-10 bg-paper">
             <ModalHead id="new-place-report-title" title="신규 장소 제보" onClose={close} />
         </div>

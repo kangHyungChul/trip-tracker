@@ -7,6 +7,7 @@ import { CatalogPlaceDetail } from './CatalogPlaceDetail';
 import { CatalogPlaceFields } from './CatalogPlaceFields';
 import { PublicationStatus } from './CatalogAdminList';
 import { useConfirm } from '../hooks/useConfirm';
+import { dirtyEditors } from '../hooks/useHashRoute';
 import { readCatalogPlaceForm } from '../lib/catalogPlaceForm';
 import { errorMessage } from '../lib/errors';
 import type { CatalogPublication } from '../lib/catalogPublication';
@@ -48,6 +49,12 @@ export function CatalogPlaceEditor({ editorId, draft, proposal, status, bias, bu
     const confirm = useConfirm();
     const form = useRef<HTMLFormElement>(null);
     const [dirty, setDirty] = useState(false);
+    const unsaved = useRef({});
+    useEffect(() => {
+        const token = unsaved.current;
+        if (dirty && editorId !== null) dirtyEditors.add(token);
+        return () => { dirtyEditors.delete(token); };
+    }, [dirty, editorId]);
     const [revision, setRevision] = useState(0);
     const [preview, setPreview] = useState<CatalogPlace>();
     const [images, setImages] = useState<CatalogImage[]>(() => draft?.image_paths?.map(path => ({ path })) ?? []);
@@ -73,7 +80,7 @@ export function CatalogPlaceEditor({ editorId, draft, proposal, status, bias, bu
 
     async function close() {
         if (preview) { setPreview(undefined); return; }
-        if (busy || (dirty && !await confirm({ title: '저장하지 않은 변경사항을 버릴까요?', confirmLabel: '변경사항 버리기', danger: true }))) return;
+        if (busy || (dirty && dirtyEditors.has(unsaved.current) && !await confirm({ title: '저장하지 않은 변경사항을 버릴까요?', cancelLabel: '계속 편집', confirmLabel: '변경사항 버리기', danger: true }))) return;
         onClose();
     }
 

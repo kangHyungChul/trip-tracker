@@ -1,6 +1,8 @@
 // 여행 화면에서 날짜, 지도 선택과 편집 흐름을 조정합니다.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useUrlJson, useUrlText } from '../hooks/useHashRoute';
+
 import { ArrowLeft, Check, Plus, TriangleAlert, Users } from 'lucide-react';
 import { AppHeader, headerButton, headerIconButton } from '../components/AppHeader';
 import { TripToolsMenu } from '../components/TripToolsMenu';
@@ -36,6 +38,18 @@ import { useTripEditor } from '../hooks/useTripEditor';
 import { usePlannerSheet } from '../hooks/usePlannerSheet';
 import type { Day, Stop, Trip } from '../types';
 
+function isTripDetail(value: unknown) {
+    return !!value && typeof value === 'object' && 'kind' in value && 'id' in value
+        && (value.kind === 'stop' || value.kind === 'candidate') && typeof value.id === 'string';
+}
+
+function isTripDialog(value: unknown) {
+    if (!value || typeof value !== 'object' || !('type' in value) || typeof value.type !== 'string') return false;
+    if (['info', 'storage', 'sharing', 'pickStop', 'pickCandidate', 'overview'].includes(value.type)) return true;
+    if (!('id' in value)) return false;
+    if (value.type === 'scheduleCandidate') return typeof value.id === 'string';
+    return ['editStop', 'editDay', 'editCandidate'].includes(value.type) && (value.id === null || typeof value.id === 'string');
+}
 /** 휴대폰 바텀시트에서 카드로 스크롤할 때, 위에 고정된 ‘일정/후보’ 탭 줄에 가리지 않도록 띄울 높이(px) */
 const SHEET_STICKY_OFFSET = 60;
 /** 휴대폰 화면의 동그란 아이콘 버튼 공통 스타일 (상단바·시트 머리) */
@@ -48,7 +62,7 @@ interface TripPageProps {
 export function TripPage({ initialTrip }: TripPageProps) {
     const toast = useToast();
     const { user } = useMemberAccount();
-    const [reportOpen, setReportOpen] = useState(false);
+    const [reportOpen, setReportOpen] = useUrlJson('report', false, value => value === true);
     const { trip, saveStatus, syncState, syncMessage, commit, update, replace, getTrip } = useTrip(initialTrip);
     const permission = useTripPermission(trip.id);
     const editable = permission !== 'viewer';
@@ -56,9 +70,10 @@ export function TripPage({ initialTrip }: TripPageProps) {
     // 좌표 없는 후보가 있으면 지도 스크립트가 준비된 뒤 자동으로 위치를 찾아 채웁니다.
 
     // ── 화면 상태 ──
-    const [selectedDayId, setSelectedDayId] = useState(() => readItem(lastDayKey(trip.id)) ?? '');
+    const [initialDayId] = useState(() => readItem(lastDayKey(trip.id)) ?? '');
+    const [selectedDayId, setSelectedDayId] = useUrlText('day', initialDayId);
     /** 선택된 일정 또는 후보 ID (지도와 목록이 공유) */
-    const [selectedId, setSelectedId] = useState('');
+    const [selectedId, setSelectedId] = useUrlText('selected', '', true);
     const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
     /** 순서 편집 모드 (드래그로 장소 순서 변경) */
     const [reorder, setReorder] = useState(false);
@@ -72,9 +87,9 @@ export function TripPage({ initialTrip }: TripPageProps) {
     const activeChipRef = useRef<HTMLButtonElement>(null);
 
     // ── 모달 상태 ──
-    const [dialog, setDialog] = useState<TripDialog | null>(null);
+    const [requestedDialog, setDialog] = useUrlJson<TripDialog | null>('panel', null, isTripDialog);
     /** 상세를 연 장소 (일정 또는 후보). 일정·후보 모두 같은 자리(PC 패널·휴대폰 시트)에 엽니다. */
-    const [detailRef, setDetailRef] = useState<{ kind: 'stop' | 'candidate'; id: string }>();
+    const [detailRef, setDetailRef] = useUrlJson<{ kind: 'stop' | 'candidate'; id: string } | undefined>('detail', undefined, isTripDetail);
     const detailBackRef = useRef<HTMLButtonElement>(null);
     /** PC 장소 상세 패널 (지도 왼쪽). 지도가 이 너비만큼 피해서 위치를 보여 줍니다. */
     const detailDockRef = useRef<HTMLElement>(null);
@@ -88,6 +103,12 @@ export function TripPage({ initialTrip }: TripPageProps) {
 
     // 저장된 날짜가 삭제됐거나 없으면 첫째 날을 보여줍니다. 새 여행처럼 날짜가 하나도 없으면 null.
     const day: Day | null = trip.days.find(item => item.id === selectedDayId) ?? trip.days[0] ?? null;
+    const dialog = requestedDialog && (
+        requestedDialog.type === 'editStop' && requestedDialog.id !== null && !day?.stops.some(stop => stop.id === requestedDialog.id)
+        || requestedDialog.type === 'editDay' && requestedDialog.id !== null && !trip.days.some(item => item.id === requestedDialog.id)
+        || (requestedDialog.type === 'editCandidate' || requestedDialog.type === 'scheduleCandidate') && requestedDialog.id !== null
+            && !trip.candidates?.some(item => item.id === requestedDialog.id)
+    ) ? null : requestedDialog;
 
     // ── 파생 값 ──
     const { places: catalog, loading: catalogLoading } = useTripCatalog(trip);

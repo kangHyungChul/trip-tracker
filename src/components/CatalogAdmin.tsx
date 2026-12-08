@@ -1,6 +1,7 @@
 import { PlaceCategoryChips } from './PlaceCategoryChips';
 import { matchesPlaceSearch, placeSearchKeyword } from '../lib/placeSearchText';
 import { useMemo, useState } from 'react';
+import { isRegion, isStringList, NO_FILTERS, useUrlJson, useUrlText } from '../hooks/useHashRoute';
 import { Plus, Search, SlidersHorizontal, X } from 'lucide-react';
 import { categoryMatches } from '../lib/placeCategories';
 import { errorMessage } from '../lib/errors';
@@ -40,17 +41,18 @@ export function CatalogAdmin() {
     const confirm = useConfirm();
     const [notice, setNotice] = useState('');
     const { drafts, published, trashed, merged, reload, loading, publications, counts, save, unpublish, remove, correctCoordinates } = useCatalogAdminData({ onLoadError: setNotice });
-    const [selection, setSelection] = useState('');
+    const [selection, setSelection] = useUrlText('place');
     const [listReveal, setListReveal] = useState(0);
     const [focusVersion, setFocusVersion] = useState(0);
     const [bottomInset, setBottomInset] = useState(0);
     const [snap, setSnap] = useState<SheetSnap>('half');
-    const [region, setRegion] = useState(ALL_CATALOG_REGIONS);
-    const [filter, setFilter] = useState('');
-    const [category, setCategory] = useState<string[]>([]);
-    const [publication, setPublication] = useState<CatalogPublication[]>([]);
+    const [region, setRegion] = useUrlJson('region', ALL_CATALOG_REGIONS, isRegion, true);
+    const [filter, setFilter] = useUrlText('q', '', true);
+    const [category, setCategory] = useUrlJson<string[]>('categories', NO_FILTERS, isStringList, true);
+    const [publication, setPublication] = useUrlJson<CatalogPublication[]>('publication', NO_FILTERS as CatalogPublication[], isStringList, true);
     /** 편집 창에 연 장소 ID ('' 은 새 장소, null 은 닫힘) */
-    const [editor, setEditor] = useState<string | null>(null);
+    const [requestedEditor, setEditor] = useUrlJson<string | null>('edit', null, value => typeof value === 'string');
+    const editor = requestedEditor === '' || drafts.some(item => item.id === requestedEditor) ? requestedEditor : null;
     const [proposedPlace, setProposedPlace] = useState<CatalogReport>();
     const [reportRevision, setReportRevision] = useState(0);
     const [reportCompletionPending, setReportCompletionPending] = useState(false);

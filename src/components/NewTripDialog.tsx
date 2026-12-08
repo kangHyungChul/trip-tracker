@@ -14,7 +14,7 @@ interface NewTripDialogProps {
 
 export function NewTripDialog(props: NewTripDialogProps) {
     return (
-        <Modal open={props.open} onClose={props.onClose} labelledBy="new-trip-heading">
+        <Modal guardEdits open={props.open} onClose={props.onClose} labelledBy="new-trip-heading">
             <NewTripForm {...props} />
         </Modal>
     );

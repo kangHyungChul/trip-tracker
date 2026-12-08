@@ -25,7 +25,7 @@ interface DayEditDialogProps {
 
 export function DayEditDialog(props: DayEditDialogProps) {
     return (
-        <Modal open={props.open} onClose={props.onClose} labelledBy="day-heading">
+        <Modal guardEdits open={props.open} onClose={props.onClose} labelledBy="day-heading">
             <DayForm {...props} />
         </Modal>
     );

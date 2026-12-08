@@ -1,4 +1,6 @@
 import { usePlaceSearch } from '../hooks/usePlaceSearch';
+import { isRegion, isStringList, NO_FILTERS, useUrlJson, useUrlText } from '../hooks/useHashRoute';
+import { fetchTripCatalogPlaces } from '../lib/tripCatalog';
 import { useMyLocation } from '../hooks/useMyLocation';
 import { useTripTarget } from '../hooks/useTripTarget';
 import { NearbyCircle } from '../components/NearbyCircle';
@@ -46,15 +48,17 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     const map = useRef<google.maps.Map>(undefined);
     const myLocation = useMyLocation();
     const locating = myLocation.locating;
-    const [keyword, setKeyword] = useState('');
-    const [category, setCategory] = useState<string[]>([]);
-    const [region, setRegion] = useState<CatalogRegionFilter>(ALL_CATALOG_REGIONS);
+    const [keyword, setKeyword] = useUrlText('q', '', true);
+    const [category, setCategory] = useUrlJson<string[]>('categories', NO_FILTERS, isStringList, true);
+    const [region, setRegion] = useUrlJson<CatalogRegionFilter>('region', ALL_CATALOG_REGIONS, isRegion, true);
     const [radius, setRadius] = useState(500);
-    const [nearbyOpen, setNearbyOpen] = useState(false);
-    const [reportOpen, setReportOpen] = useState(false);
+    const [nearbyOpen, setNearbyOpen] = useUrlJson('nearby', false, value => value === true);
+    const [reportOpen, setReportOpen] = useUrlJson('report', false, value => value === true);
     const [reportBias, setReportBias] = useState<LatLng>();
     const keywordTimer = useRef<number>(undefined);
-    const [selected, setSelected] = useState<CatalogPlace>();
+    const [placeId, setPlaceId] = useUrlText('place');
+    const [selectedPlace, setSelected] = useState<CatalogPlace>();
+    const selected = selectedPlace?.id === placeId ? selectedPlace : undefined;
     const [snap, setSnap] = useState<SheetSnap>('half');
     const [bottomInset, setBottomInset] = useState(0);
     const [cameraRequest, setCameraRequest] = useState<{ place: CatalogPlace }>();
@@ -65,19 +69,29 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     const [activePlaceId, setActivePlaceId] = useState<string>();
     const { user } = useMemberAccount();
     const authenticated = Boolean(user);
-    const [savedOnly, setSavedOnly] = useState(false);
-    const [savedKeyword, setSavedKeyword] = useState('');
-    const [savedRegion, setSavedRegion] = useState(ALL_CATALOG_REGIONS);
+    const [savedOnly, setSavedOnly] = useUrlJson('saved', false, value => value === true);
+    const [savedKeyword, setSavedKeyword] = useUrlText('savedQ', '', true);
+    const [savedRegion, setSavedRegion] = useUrlJson('savedRegion', ALL_CATALOG_REGIONS, isRegion, true);
     const { saved, saving, savedError, savedLoading, savedDetails, retry, toggle } = useSavedPlaces(user?.id, savedOnly);
     const target = useTripTarget({ authenticated, initialTripId, initialDayId });
     const initialPosition = target.initialPosition;
-    const { places, initialized, nearbyArea, mode, searchedViewport, submittedKeyword, loading, error, setError, runSearch }
+    const { places, initialized, nearbyArea, mode, searchedViewport, loading, error, setError, runSearch }
         = usePlaceSearch(map, viewport, ready || mapLoading, initialPosition, id => {
             setActivePlaceId(id);
             setCameraRequest(undefined);
-            setSelected(undefined);
         });
     const field = 'place-field';
+    useEffect(() => {
+        if (!placeId || selected || !memberAuthConfigured) return;
+        let active = true;
+        void fetchTripCatalogPlaces([[placeId], []]).then(([place]) => {
+            if (!active || !place) return;
+            setSelected(place);
+            setActivePlaceId(place.id);
+            setCameraRequest({ place });
+        }, () => {});
+        return () => { active = false; };
+    }, [placeId, selected]);
     const viewportChanged = viewport && searchedViewport && (['north', 'south', 'east', 'west'] as const)
         .some(edge => Math.abs(viewport[edge] - searchedViewport[edge]) > 0.00001);
     const categoryFilters = <PlaceCategoryChips value={category} onChange={selectCategory}
@@ -118,32 +132,34 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     }
 
     const searchText = placeSearchKeyword(keyword);
+    const previousFilters = useRef('');
+    const filterKey = JSON.stringify([searchText, category, region]);
     const searchAfterTyping = useEffectEvent((text: string) => {
-        if (text === submittedKeyword && !loading) return;
         void runSearch(nearbyArea ? { mode: 'nearby', radius: nearbyArea.radius, center: nearbyArea }
             : { mode: region.region || text ? 'keyword' : 'viewport' }, text, category, region);
     });
     useEffect(() => {
         if (!memberAuthConfigured || !initialized || savedOnly) return;
-        const timer = window.setTimeout(() => searchAfterTyping(searchText), 250);
+        if (previousFilters.current === filterKey) return;
+        if (!previousFilters.current && !searchText && !category.length && !region.region) {
+            previousFilters.current = filterKey;
+            return;
+        }
+        const timer = window.setTimeout(() => {
+            previousFilters.current = filterKey;
+            searchAfterTyping(searchText);
+        }, 250);
         keywordTimer.current = timer;
         return () => window.clearTimeout(timer);
-    }, [initialized, savedOnly, searchText]);
+    }, [initialized, savedOnly, searchText, category.length, region.region, filterKey]);
 
     function selectCategory(next: string[]) {
         setCategory(next);
-        if (savedOnly) return;
-        window.clearTimeout(keywordTimer.current);
-        const keepViewport = mode === 'viewport' && searchText === submittedKeyword;
-        void runSearch(nearbyArea ? { mode: 'nearby', radius: nearbyArea.radius, center: nearbyArea }
-            : { mode: !keepViewport && (region.region || searchText) ? 'keyword' : 'viewport' }, searchText, next, region);
     }
 
     function selectRegion(next: CatalogRegionFilter) {
         if (savedOnly) return;
-        window.clearTimeout(keywordTimer.current);
         setRegion(next);
-        void runSearch({ mode: next.region || searchText ? 'keyword' : 'viewport' }, searchText, category, next);
     }
 
     function searchNearby(nextRadius: number) {
@@ -187,9 +203,11 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
         setActivePlaceId(place.id);
         setCameraRequest({ place });
         setSelected(place);
+        setPlaceId(place.id);
     }
 
     function closeDetails() {
+        setPlaceId('');
         setSelected(undefined);
     }
 

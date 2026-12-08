@@ -3,12 +3,16 @@
 
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { ArrowLeft, X } from 'lucide-react';
+import { dirtyEditors } from '../hooks/useHashRoute';
+import { useConfirm } from '../hooks/useConfirm';
 
 interface ModalProps {
     open: boolean;
     /** Esc 키·닫기 버튼 등으로 닫힐 때 호출됩니다. 부모는 여기서 open 을 false 로 바꿔야 합니다. */
     onClose: () => void;
     onCancel?: () => void;
+    /** 편집 폼의 변경사항을 닫기·뒤로가기 전에 확인합니다. */
+    guardEdits?: boolean;
     children: ReactNode;
     /** 모달 제목 요소의 id (화면 낭독기용) */
     labelledBy?: string;
@@ -20,9 +24,23 @@ interface ModalProps {
 
 const modalWidths = { default: 'max-w-[680px]', small: 'max-w-[420px]', wide: 'max-w-[1000px]' };
 
-export function Modal({ open, onClose, onCancel, children, labelledBy, size = 'default', scroll = 'content' }: ModalProps) {
+export function Modal({ open, onClose, onCancel, guardEdits, children, labelledBy, size = 'default', scroll = 'content' }: ModalProps) {
     const ref = useRef<HTMLDialogElement>(null);
     const opener = useRef<HTMLElement | null>(null);
+    const editToken = useRef({});
+    const confirm = useConfirm();
+    useLayoutEffect(() => {
+        const token = editToken.current;
+        return () => { dirtyEditors.delete(token); };
+    }, [open]);
+
+    async function allowClose() {
+        if (!dirtyEditors.has(editToken.current)) return true;
+        if (!await confirm({ title: '저장하지 않은 변경사항을 버릴까요?', cancelLabel: '계속 편집',
+            confirmLabel: '변경사항 버리기', danger: true })) return false;
+        dirtyEditors.delete(editToken.current);
+        return true;
+    }
 
     useLayoutEffect(() => {
         const dialog = ref.current;
@@ -57,7 +75,22 @@ export function Modal({ open, onClose, onCancel, children, labelledBy, size = 'd
             ref={ref}
             // Esc 키로 닫으면 브라우저가 close 이벤트를 보냅니다. 부모 상태도 닫힘으로 맞춥니다.
             onClose={event => { if (open && !event.currentTarget.open) onClose(); }}
-            onCancel={onCancel ? event => { event.preventDefault(); onCancel(); } : undefined}
+            onCancel={onCancel || guardEdits ? event => {
+                event.preventDefault();
+                if (onCancel) onCancel();
+                else void allowClose().then(allowed => { if (allowed) onClose(); });
+            } : undefined}
+            onChangeCapture={guardEdits ? event => {
+                if (event.target instanceof Element && event.target.closest('form')) dirtyEditors.add(editToken.current);
+            } : undefined}
+            onClickCapture={guardEdits ? event => {
+                if (!(event.target instanceof Element) || !dirtyEditors.has(editToken.current)) return;
+                const button = event.target.closest<HTMLButtonElement>('button');
+                if (!button || (!button.hasAttribute('data-modal-dismiss') && button.textContent?.trim() !== '취소')) return;
+                event.preventDefault();
+                event.stopPropagation();
+                void allowClose().then(allowed => { if (allowed) onClose(); });
+            } : undefined}
             aria-labelledby={labelledBy}
             tabIndex={-1}
             className={`outline-none max-h-[calc(100dvh-2rem)] w-[calc(100%-28px)] overflow-hidden ${modalWidths[size]} rounded-2xl border border-line bg-paper p-0 text-ink shadow-pop backdrop:bg-[#1c202466]`}
@@ -77,7 +110,7 @@ export function ModalHead({ id, icon, subtitle, title, onClose, backTo }: {
 }) {
     return (
         <div className="grid gap-1 border-b border-line px-6 py-4 max-phone:px-4">
-            {backTo && <button type="button" onClick={onClose} className="-ml-2 -mt-2 flex min-h-11 items-center gap-2 justify-self-start rounded-lg px-2 text-sm font-semibold text-primary-ink hover:bg-primary-soft">
+            {backTo && <button type="button" data-modal-dismiss="" onClick={onClose} className="-ml-2 -mt-2 flex min-h-11 items-center gap-2 justify-self-start rounded-lg px-2 text-sm font-semibold text-primary-ink hover:bg-primary-soft">
                 <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />{backTo}
             </button>}
             <div className="flex items-center justify-between gap-3">
@@ -91,7 +124,7 @@ export function ModalHead({ id, icon, subtitle, title, onClose, backTo }: {
                     </div>
                 </div>
 
-                {!backTo && <button type="button" onClick={onClose} aria-label="닫기" className="icon-btn -mr-2">
+                {!backTo && <button type="button" data-modal-dismiss="" onClick={onClose} aria-label="닫기" className="icon-btn -mr-2">
                     <X className="size-5" />
                 </button>}
             </div>

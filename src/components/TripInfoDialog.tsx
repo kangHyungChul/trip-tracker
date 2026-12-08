@@ -24,7 +24,7 @@ interface TripInfoDialogProps {
 
 export function TripInfoDialog(props: TripInfoDialogProps) {
     return (
-        <Modal open={props.open} onClose={props.onClose} labelledBy="trip-info-heading">
+        <Modal guardEdits open={props.open} onClose={props.onClose} labelledBy="trip-info-heading">
             <InfoForm {...props} />
         </Modal>
     );

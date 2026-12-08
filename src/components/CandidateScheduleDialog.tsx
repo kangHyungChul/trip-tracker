@@ -27,7 +27,7 @@ export function CandidateScheduleDialog({ candidate, days, initialDayId, onClose
         if (!position) { setError('후보의 위치를 먼저 지정해 주세요.'); return; }
         onSave({ candidateId: candidate.id, dayId, afterStopId, start: '', mode, position });
     };
-    return <Modal open onClose={onClose} labelledBy="candidate-schedule-title">
+    return <Modal guardEdits open onClose={onClose} labelledBy="candidate-schedule-title">
         <form onSubmit={submit}>
             <ModalHead id="candidate-schedule-title" title="후보를 일정에 추가" onClose={onClose} />
             <div className="px-6 py-5 max-phone:px-4">

@@ -19,7 +19,7 @@ import { readMeta } from '../lib/syncMetadata';
 import { countItems, formatDateRange } from '../lib/tripSummary';
 import { canAddTrip, deleteTrip, MAX_TRIPS, readAllTrips, readTrip, writeTrip, type StoredTrip } from '../lib/tripStore';
 import { useConfirm } from '../hooks/useConfirm';
-import { goTrip } from '../hooks/useHashRoute';
+import { goTrip, useUrlJson } from '../hooks/useHashRoute';
 import { useToast } from '../hooks/useToast';
 
 /** 클라우드 목록 동기화 상태: 진행 중 / 완료 / 실패(사유) */
@@ -32,8 +32,8 @@ export function HomePage() {
     // 기기 캐시의 모든 여행 (손상된 여행도 안내를 위해 포함)
     const [entries, setEntries] = useState<StoredTrip[]>(readAllTrips);
     const [cloudSync, setCloudSync] = useState<CloudSync>({ state: cloud ? 'syncing' : 'done' });
-    const [newOpen, setNewOpen] = useState(false);
-    const [storageOpen, setStorageOpen] = useState(false);
+    const [newOpen, setNewOpen] = useUrlJson('new', false, value => value === true);
+    const [storageOpen, setStorageOpen] = useUrlJson('backup', false, value => value === true);
     const refresh = () => setEntries(readAllTrips());
 
     useEffect(() => {
@@ -80,7 +80,7 @@ export function HomePage() {
         goTrip(trip.id); // 바로 새 여행 화면으로 이동
     };
 
-    const [editId, setEditId] = useState<string>();
+    const [editId, setEditId] = useUrlJson<string | undefined>('edit', undefined, value => typeof value === 'string');
     const editing = entries.find(entry => entry.id === editId && entry.status === 'ok');
     const saveInfo = (info: TripInfo) => {
         if (!editId || tripPermission(editId) === 'viewer' || readMeta(editId)?.accessBlocked) {

@@ -29,7 +29,7 @@ interface CandidateEditDialogProps {
 
 export function CandidateEditDialog(props: CandidateEditDialogProps) {
     return (
-        <Modal open={props.open} onClose={props.onClose} labelledBy="candidate-heading">
+        <Modal guardEdits open={props.open} onClose={props.onClose} labelledBy="candidate-heading">
             <CandidateForm {...props} />
         </Modal>
     );

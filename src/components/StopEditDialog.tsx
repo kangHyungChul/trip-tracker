@@ -63,7 +63,7 @@ const toCoord = (value: string) => (value.trim() !== '' && Number.isFinite(Numbe
 
 export function StopEditDialog(props: StopEditDialogProps) {
     return (
-        <Modal open={props.open} onClose={props.onClose} labelledBy="edit-heading">
+        <Modal guardEdits open={props.open} onClose={props.onClose} labelledBy="edit-heading">
             {/* Modal 은 열려 있을 때만 children 을 렌더링하므로, 열 때마다 EditForm 이 새로 만들어져 상태가 초기화됩니다. */}
             {props.stop
                 ? <EditForm {...props} />

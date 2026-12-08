@@ -1,14 +1,18 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { isStringList, useUrlJson, useUrlText } from './useHashRoute';
 import type { Candidate, Day, Stop } from '../types';
 import type { TripListView } from '../components/TripListSection';
 import { candidateMatches, stopMatches } from '../lib/tripSearch';
 import { categoryMatches, stopCategory } from '../lib/placeCategories';
 import { currentCandidateId } from '../lib/itinerary';
 
+const emptyCategories: Record<TripListView, string[]> = { route: [], candidates: [] };
+
 export function useTripListFilter(day: Day | null, visibleStops: Stop[] | undefined, candidates: Candidate[] | undefined, reorder: boolean) {
-    const [view, setView] = useState<TripListView>('route');
-    const [search, setSearch] = useState('');
-    const [categories, setCategories] = useState<Record<TripListView, string[]>>({ route: [], candidates: [] });
+    const [view, setView] = useUrlJson<TripListView>('view', 'route', value => value === 'route' || value === 'candidates');
+    const [search, setSearch] = useUrlText('q', '', true);
+    const [categories, setCategories] = useUrlJson('categories', emptyCategories, value => !!value && typeof value === 'object'
+        && 'route' in value && 'candidates' in value && isStringList(value.route) && isStringList(value.candidates), true);
     const category = categories[view];
     const query = search.trim();
     const searchPins = useMemo(() => {

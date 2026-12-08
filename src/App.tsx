@@ -15,7 +15,8 @@ import { tripMemberId } from './lib/storage';
 import { MemberAccountProvider, useMemberAccount } from './hooks/useMemberAccount';
 import { memberAuthConfigured } from './lib/memberAuth';
 import { readTrip, type StoredTrip } from './lib/tripStore';
-import { useHashRoute } from './hooks/useHashRoute';
+import { useHashRoute, watchHashNavigation } from './hooks/useHashRoute';
+import { useConfirm } from './hooks/useConfirm';
 import { HomePage } from './pages/HomePage';
 import { TripPage } from './pages/TripPage';
 import { MemberPage } from './pages/MemberPage';
@@ -27,6 +28,10 @@ export default function App() {
 }
 
 function AppRoutes() {
+    const confirm = useConfirm();
+    useEffect(() => watchHashNavigation(() => confirm({
+        title: '저장하지 않은 변경사항을 버릴까요?', cancelLabel: '계속 편집', confirmLabel: '변경사항 버리기', danger: true,
+    })), [confirm]);
     const route = useHashRoute();
     const { user, sessionError } = useMemberAccount();
     const memberReady = Boolean(user);
