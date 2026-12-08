@@ -14,11 +14,13 @@ interface ModalProps {
     labelledBy?: string;
     /** 지도와 목록을 함께 보여줄 때는 wide를 사용합니다. */
     size?: 'default' | 'small' | 'wide';
+    /** 본문이 자체 스크롤 영역을 제공하는 화면에 사용합니다. */
+    scroll?: 'content' | 'body';
 }
 
 const modalWidths = { default: 'max-w-[680px]', small: 'max-w-[420px]', wide: 'max-w-[1000px]' };
 
-export function Modal({ open, onClose, onCancel, children, labelledBy, size = 'default' }: ModalProps) {
+export function Modal({ open, onClose, onCancel, children, labelledBy, size = 'default', scroll = 'content' }: ModalProps) {
     const ref = useRef<HTMLDialogElement>(null);
     const opener = useRef<HTMLElement | null>(null);
 
@@ -58,10 +60,12 @@ export function Modal({ open, onClose, onCancel, children, labelledBy, size = 'd
             onCancel={onCancel ? event => { event.preventDefault(); onCancel(); } : undefined}
             aria-labelledby={labelledBy}
             tabIndex={-1}
-            className={`outline-none max-h-[calc(100dvh-2rem)] w-[calc(100%-28px)] overscroll-contain ${modalWidths[size]} rounded-2xl border border-line bg-paper p-0 text-ink shadow-pop backdrop:bg-[#1c202466]`}
+            className={`outline-none max-h-[calc(100dvh-2rem)] w-[calc(100%-28px)] overflow-hidden ${modalWidths[size]} rounded-2xl border border-line bg-paper p-0 text-ink shadow-pop backdrop:bg-[#1c202466]`}
         >
             {/* 닫혀 있을 때는 내용을 렌더링하지 않아, 다시 열 때마다 폼 상태가 새로 초기화됩니다. */}
-            {open && children}
+            {open && <div className={`max-h-[calc(100dvh-2rem-2px)] overscroll-contain ${scroll === 'body' ? 'overflow-hidden' : 'overflow-y-auto'}`}>
+                {children}
+            </div>}
         </dialog>
     );
 }

@@ -65,7 +65,7 @@ export function usePlaceSearch(map: RefObject<google.maps.Map | undefined>, view
             if (search.mode === 'viewport' && area && 'south' in area) setSearchedViewport(area);
             setMode(search.mode);
             setSubmittedKeyword(keyword);
-            if (search.mode !== 'viewport' && map.current) framePoints(map.current, results.map(({ place }) => place));
+            if (search.mode === 'nearby' && !search.center && map.current) framePoints(map.current, results.map(({ place }) => place));
             setInitialized(true);
             onSelectionChange(undefined);
             if (area && 'radius_m' in area) {

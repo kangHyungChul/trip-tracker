@@ -35,25 +35,27 @@ function useWorkspaceRows<T>(fetchRows: () => Promise<T[]>) {
     return { rows, error, loading, refresh, setError };
 }
 
-export function CatalogWorkspaceDialog({ section, onClose, onEdit, onCatalogChange }: {
+export function CatalogWorkspaceDialog({ section, placeIds, onClose, onEdit, onCatalogChange }: {
     section: WorkspaceSection;
+    placeIds?: readonly string[];
     onClose: () => void;
     onEdit: (id: string) => void;
     onCatalogChange: () => Promise<void>;
 }) {
     return <Modal open labelledBy="catalog-workspace-title" onClose={onClose} size="wide">
-        <ModalHead id="catalog-workspace-title" title={titles[section]} onClose={onClose} />
+        <ModalHead id="catalog-workspace-title" title={titles[section]} subtitle={placeIds !== undefined ? '작업 현황의 지역·카테고리 필터 적용 중' : undefined} onClose={onClose} />
         <div className="grid gap-3 p-4">
             {section === 'members' && <Members />}
-            {section === 'reports' && <Reports onEdit={onEdit} />}
-            {section === 'history' && <History onChange={onCatalogChange} />}
-            {section === 'failures' && <ImportFailures />}
+            {section === 'reports' && <Reports onEdit={onEdit} placeIds={placeIds} />}
+            {section === 'history' && <History onChange={onCatalogChange} placeIds={placeIds} />}
+            {section === 'failures' && <ImportFailures placeIds={placeIds} />}
         </div>
     </Modal>;
 }
 
-function ImportFailures() {
-    const { rows, error, loading, refresh, setError } = useWorkspaceRows(listCatalogFailures);
+function ImportFailures({ placeIds }: { placeIds?: readonly string[] }) {
+    const fetchRows = useCallback(() => listCatalogFailures(placeIds), [placeIds]);
+    const { rows, error, loading, refresh, setError } = useWorkspaceRows(fetchRows);
     async function clear(id: string) {
         try { await dismissCatalogFailure(id); refresh(); }
         catch (problem) { setError(errorMessage(problem, '실패 상태를 정리하지 못했습니다.')); }
@@ -124,10 +126,10 @@ function Members() {
     </>;
 }
 
-function Reports({ onEdit }: { onEdit: (id: string) => void }) {
+function Reports({ onEdit, placeIds }: { onEdit: (id: string) => void; placeIds?: readonly string[] }) {
     const [status, setStatus] = useState<ReportStatus>('open');
     const [busy, setBusy] = useState(false);
-    const fetchRows = useCallback(() => listCatalogReports(status), [status]);
+    const fetchRows = useCallback(() => listCatalogReports(status, placeIds), [status, placeIds]);
     const { rows, error, loading, refresh, setError } = useWorkspaceRows(fetchRows);
     async function resolve(report: CatalogReport, next: Exclude<ReportStatus, 'open'>) {
         setBusy(true);
@@ -157,12 +159,12 @@ function Reports({ onEdit }: { onEdit: (id: string) => void }) {
     </>;
 }
 
-function History({ onChange }: { onChange: () => Promise<void> }) {
+function History({ onChange, placeIds }: { onChange: () => Promise<void>; placeIds?: readonly string[] }) {
     const confirm = useConfirm();
     const [cursors, setCursors] = useState<number[]>([]);
     const [busy, setBusy] = useState(false);
     const cursor = cursors.at(-1);
-    const fetchRows = useCallback(() => listCatalogHistory(cursor), [cursor]);
+    const fetchRows = useCallback(() => listCatalogHistory(cursor, placeIds), [cursor, placeIds]);
     const { rows, error, loading, refresh, setError } = useWorkspaceRows(fetchRows);
     async function undo(row: CatalogHistory) {
         if (!await confirm({ title: `‘${row.place_name}’의 이 변경을 되돌릴까요?`,

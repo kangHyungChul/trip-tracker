@@ -40,6 +40,7 @@ export function CatalogAdmin() {
     const [importOpen, setImportOpen] = useState(false);
     const [dashboardOpen, setDashboardOpen] = useState(false);
     const [workspace, setWorkspace] = useState<WorkspaceSection>();
+    const [workspacePlaceIds, setWorkspacePlaceIds] = useState<readonly string[]>();
     const [bulkOpen, setBulkOpen] = useState(false);
     const [mergePair, setMergePair] = useState<readonly [string, string]>();
     const toast = useToast();
@@ -266,14 +267,14 @@ export function CatalogAdmin() {
             {trashOpen && <CatalogTrashDialog places={trashed} onClose={() => setTrashOpen(false)} onChange={reload} />}
             {importOpen && <CatalogImportDialog drafts={[...drafts, ...trashed, ...merged]} onClose={() => setImportOpen(false)} onChange={reload} />}
             {correcting && <CatalogCoordinateCorrection drafts={visibleDrafts} onClose={() => setCorrecting(false)} onApply={correctCoordinates} />}
-            {dashboardOpen && <CatalogAdminDashboard drafts={drafts} merged={merged} publications={publications} onClose={() => setDashboardOpen(false)}
+            {dashboardOpen && <CatalogAdminDashboard drafts={drafts} merged={merged} trashed={trashed} publications={publications} onClose={() => setDashboardOpen(false)}
                 taskOpen={Boolean(workspace || mergePair || editor !== null)}
                 onEdit={id => { focusPlace(id); openEditor(id); }}
                 onMerge={(first, second) => setMergePair([first, second])}
-                onReports={() => setWorkspace('reports')}
-                onHistory={() => setWorkspace('history')}
-                onFailures={() => setWorkspace('failures')} />}
-            {workspace && <CatalogWorkspaceDialog key={workspace} section={workspace} onClose={() => setWorkspace(undefined)} onCatalogChange={reload}
+                onReports={ids => { setWorkspacePlaceIds(ids); setWorkspace('reports'); }}
+                onHistory={ids => { setWorkspacePlaceIds(ids); setWorkspace('history'); }}
+                onFailures={ids => { setWorkspacePlaceIds(ids); setWorkspace('failures'); }} />}
+            {workspace && <CatalogWorkspaceDialog key={workspace} section={workspace} placeIds={dashboardOpen ? workspacePlaceIds : undefined} onClose={() => setWorkspace(undefined)} onCatalogChange={reload}
                 onEdit={id => {
                     if (!drafts.some(item => item.id === id)) { toast('장소가 휴지통에 있거나 삭제되었습니다.'); return; }
                     focusPlace(id); openEditor(id);

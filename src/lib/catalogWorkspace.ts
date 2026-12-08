@@ -28,26 +28,28 @@ function workspaceError(error: { code?: string; message: string }) {
     return new Error(key ? messages[key] : error.message);
 }
 
-async function workspace<T>(action: string, value?: string, id?: string, cursor?: number) {
+async function workspace<T>(action: string, value?: string, id?: string, cursor?: number, placeIds?: readonly string[]) {
     const client = await getMemberClient();
-    const { data, error } = await client.rpc('admin_catalog_workspace', {
+    const { data, error } = placeIds === undefined ? await client.rpc('admin_catalog_workspace', {
         p_action: action, p_value: value ?? null, p_id: id ?? null, p_cursor: cursor ?? null,
+    }) : await client.rpc('read_scoped_catalog_tasks', {
+        p_action: action, p_places: placeIds, p_status: value ?? null, p_cursor: cursor ?? null,
     });
     if (error) throw workspaceError(error);
     return data as T;
 }
 
-export const readWorkspaceSummary = () => workspace<{ reports: number; history: number; failures: number }>('summary');
+export const readWorkspaceSummary = (placeIds?: readonly string[]) => workspace<{ reports: number; history: number; failures: number }>('summary', undefined, undefined, undefined, placeIds);
 export const recordCatalogFailure = (id: string, reason: string) => workspace('record-failure', reason, id);
-export const listCatalogFailures = () => workspace<ImportFailure[]>('failures');
+export const listCatalogFailures = (placeIds?: readonly string[]) => workspace<ImportFailure[]>('failures', undefined, undefined, undefined, placeIds);
 export const dismissCatalogFailure = (id: string) => workspace('dismiss-failure', undefined, id);
 export const listCatalogMembers = (query: string) => workspace<CatalogMember[]>('members', query);
 export const updateCatalogMemberRole = (id: string, role: AssignableMemberRole) => workspace('role', role, id);
-export const listCatalogReports = (status: ReportStatus) => workspace<CatalogReport[]>('reports', status);
+export const listCatalogReports = (status: ReportStatus, placeIds?: readonly string[]) => workspace<CatalogReport[]>('reports', status, undefined, undefined, placeIds);
 export const resolveCatalogReport = (id: string, status: Exclude<ReportStatus, 'open'>) => workspace('resolve-report', status, id);
 export const setCatalogClosure = (id: string, closed: boolean) => workspace('closure', closed ? 'closed' : 'open', id);
 export const setCatalogPublication = (id: string, published: boolean) => workspace('publication', published ? 'published' : 'draft', id);
-export const listCatalogHistory = (cursor?: number) => workspace<CatalogHistory[]>('history', undefined, undefined, cursor);
+export const listCatalogHistory = (cursor?: number, placeIds?: readonly string[]) => workspace<CatalogHistory[]>('history', undefined, undefined, cursor, placeIds);
 
 export async function undoCatalogHistory(id: number) {
     const client = await getMemberClient();
