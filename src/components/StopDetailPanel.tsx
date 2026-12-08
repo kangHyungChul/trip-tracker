@@ -106,6 +106,7 @@ export function StopDetailPanel({ stop, place, linked, loading, date, timeZone, 
     const icon = 'size-5';
     return <div className="grid gap-4 py-4 text-sm">
         <CatalogImageStrip name={stop.title} images={place?.image_paths?.map(path => ({ path })) ?? []} />
+        {place?.closed_at && <p className="mx-4 rounded-lg bg-warning-soft px-3 py-2 font-semibold text-warning">폐업한 장소</p>}
 
         {/* 바로가기: 가로로 넘겨 보는 알약 버튼 줄 */}
         <DetailActions>
@@ -166,13 +167,16 @@ export function CandidateDetailPanel({ candidate, place, linked, loading, onSche
 }) {
     const icon = 'size-5';
     const hours = candidate.hours || place?.hours;
+    const destination = candidate.catalogKeepPosition && candidate.lat != null && candidate.lng != null
+        ? `${candidate.lat},${candidate.lng}` : candidate.query;
     return <div className="grid gap-4 py-4 text-sm">
         <CatalogImageStrip name={candidate.name} images={place?.image_paths?.map(path => ({ path })) ?? []} />
+        {place?.closed_at && <p className="mx-4 rounded-lg bg-warning-soft px-3 py-2 font-semibold text-warning">폐업한 장소</p>}
 
         <DetailActions>
-            <a href={gmaps(candidate.query, true, 'walking')} target="_blank" rel="noopener noreferrer"
+            <a href={gmaps(destination, true, 'walking')} target="_blank" rel="noopener noreferrer"
                 className={onSchedule ? PILL : PILL + ' border-primary bg-primary text-white hover:bg-primary-hover'}>길찾기<span className="sr-only"> (새 창)</span></a>
-            <a href={gmaps(candidate.query || candidate.name)} target="_blank" rel="noopener noreferrer" className={PILL}>
+            <a href={gmaps(destination || candidate.name)} target="_blank" rel="noopener noreferrer" className={PILL}>
                 <MapPin className="size-4" aria-hidden="true" />구글지도<span className="sr-only"> (새 창)</span></a>
             {candidate.localQuery && <a href={gmaps(candidate.localQuery)} target="_blank" rel="noopener noreferrer" className={PILL}>현지어 검색<span className="sr-only"> (새 창)</span></a>}
             {onEdit && <button type="button" className={PILL} onClick={onEdit}>편집</button>}
@@ -193,7 +197,7 @@ export function CandidateDetailPanel({ candidate, place, linked, loading, onSche
         </ul>
 
         <CatalogMore place={place} loading={loading} linked={linked} />
-        {onSchedule && <div className="border-t border-line px-4 pt-3">
+        {onSchedule && !place?.closed_at && <div className="border-t border-line px-4 pt-3">
             <button type="button" onClick={onSchedule} className="btn btn-primary w-full">
                 <Plus className="size-4" aria-hidden="true" />일정에 추가
             </button>

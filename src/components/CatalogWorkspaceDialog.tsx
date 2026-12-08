@@ -1,0 +1,193 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useConfirm } from '../hooks/useConfirm';
+import { errorMessage } from '../lib/errors';
+import {
+    dismissCatalogFailure, listCatalogFailures, listCatalogHistory, listCatalogMembers, listCatalogReports, reportReasons, resolveCatalogReport,
+    undoCatalogHistory, updateCatalogMemberRole, type CatalogHistory, type CatalogMember, type CatalogReport,
+    type MemberRole, type ReportStatus,
+} from '../lib/catalogWorkspace';
+import { catalogImportFields } from '../lib/catalogDataImport';
+import { Modal, ModalHead } from './Modal';
+
+export type WorkspaceSection = 'members' | 'reports' | 'history' | 'failures';
+const titles = { members: '회원 및 권한 관리', reports: '장소 오류 제보함', history: '장소 작업 이력', failures: '가져오기 실패' };
+const reportLabels = { open: '미처리', resolved: '처리 완료', dismissed: '반려' };
+const dateLabel = (value: string) => new Date(value).toLocaleString('ko-KR');
+const valueText = (value: unknown) => value == null || value === '' ? '—' : typeof value === 'object' ? JSON.stringify(value) : String(value);
+
+function useWorkspaceRows<T>(fetchRows: () => Promise<T[]>) {
+    const [rows, setRows] = useState<T[]>([]);
+    const [error, setError] = useState('');
+    const [loading, setLoading] = useState(true);
+    const [revision, setRevision] = useState(0);
+    useEffect(() => {
+        let active = true;
+        void fetchRows().then(items => {
+            if (active) { setRows(items); setError(''); }
+        }).catch(problem => {
+            if (active) setError(errorMessage(problem, '목록을 불러오지 못했습니다.'));
+        }).finally(() => { if (active) setLoading(false); });
+        return () => { active = false; };
+    }, [fetchRows, revision]);
+    const refresh = () => { setLoading(true); setRevision(value => value + 1); };
+    return { rows, error, loading, refresh, setError };
+}
+
+export function CatalogWorkspaceDialog({ section, onClose, onEdit, onCatalogChange }: {
+    section: WorkspaceSection;
+    onClose: () => void;
+    onEdit: (id: string) => void;
+    onCatalogChange: () => Promise<void>;
+}) {
+    return <Modal open labelledBy="catalog-workspace-title" onClose={onClose} size="wide">
+        <ModalHead id="catalog-workspace-title" title={titles[section]} onClose={onClose} />
+        <div className="grid gap-3 p-4">
+            {section === 'members' && <Members />}
+            {section === 'reports' && <Reports onEdit={onEdit} />}
+            {section === 'history' && <History onChange={onCatalogChange} />}
+            {section === 'failures' && <ImportFailures />}
+        </div>
+    </Modal>;
+}
+
+function ImportFailures() {
+    const { rows, error, loading, refresh, setError } = useWorkspaceRows(listCatalogFailures);
+    async function clear(id: string) {
+        try { await dismissCatalogFailure(id); refresh(); }
+        catch (problem) { setError(errorMessage(problem, '실패 상태를 정리하지 못했습니다.')); }
+    }
+    return <>
+        <Feedback error={error} loading={loading} empty={!rows.length} />
+        <ul className="divide-y divide-line">{rows.map(row => <li key={row.place_id} className="grid gap-2 py-3">
+            <p className="font-semibold">{row.place_name}</p>
+            <p className="text-xs text-muted">{dateLabel(row.created_at)}</p>
+            <p className="break-words text-sm">{row.reason}</p>
+            <button type="button" className="btn btn-outline justify-self-start" disabled={loading} onClick={() => void clear(row.place_id)}>확인 완료</button>
+        </li>)}</ul>
+    </>;
+}
+
+function Feedback({ error, loading, empty }: { error: string; loading: boolean; empty: boolean }) {
+    return <>
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+        {loading && <p role="status" className="text-sm text-muted">불러오는 중…</p>}
+        {!error && !loading && empty && <p className="text-sm text-muted">표시할 항목이 없습니다.</p>}
+    </>;
+}
+
+function Members() {
+    const confirm = useConfirm();
+    const [query, setQuery] = useState('');
+    const [busy, setBusy] = useState(false);
+    const fetchRows = useCallback(() => listCatalogMembers(query), [query]);
+    const { rows, error, loading, refresh, setError } = useWorkspaceRows(fetchRows);
+
+    async function change(member: CatalogMember, role: MemberRole) {
+        if (role === member.role || busy) return;
+        if (!await confirm({ title: '회원 권한을 변경할까요?', message: `${member.email ?? '이메일 없음'} · ${role === 'admin' ? '관리자로 지정' : '일반 회원으로 변경'}`,
+            confirmLabel: '권한 변경', danger: role === 'admin' })) return;
+        setError('');
+        setBusy(true);
+        try { await updateCatalogMemberRole(member.user_id, role); refresh(); }
+        catch (problem) { setError(errorMessage(problem, '권한을 변경하지 못했습니다.')); }
+        finally { setBusy(false); }
+    }
+    function search(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        setQuery(String(new FormData(event.currentTarget).get('query') ?? '').trim());
+        refresh();
+    }
+    return <>
+        <form className="flex gap-2" onSubmit={search}>
+            <input type="search" name="query" aria-label="회원 이메일 검색" placeholder="이메일 검색" className="place-field min-w-0 flex-1" />
+            <button className="btn btn-outline">검색</button>
+        </form>
+        <Feedback error={error} loading={loading} empty={!rows.length} />
+        <ul className="divide-y divide-line">{rows.map(member => <li key={member.user_id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+            <div className="min-w-0">
+                <p className="break-all text-sm font-semibold">{member.email ?? '이메일 없음'}</p>
+                <p className="text-xs text-muted">{member.confirmed ? '이메일 인증 완료' : '이메일 인증 대기'}</p>
+            </div>
+            <select aria-label={(member.email ?? member.user_id) + ' 권한'} value={member.role} disabled={busy || loading}
+                onChange={event => void change(member, event.target.value as MemberRole)} className="place-field">
+                <option value="member">회원</option><option value="admin">관리자</option>
+            </select>
+        </li>)}</ul>
+        {rows.length === 100 && <p className="text-sm text-muted">처음 100명입니다. 이메일로 검색해 대상을 좁힐 수 있습니다.</p>}
+    </>;
+}
+
+function Reports({ onEdit }: { onEdit: (id: string) => void }) {
+    const [status, setStatus] = useState<ReportStatus>('open');
+    const [busy, setBusy] = useState(false);
+    const fetchRows = useCallback(() => listCatalogReports(status), [status]);
+    const { rows, error, loading, refresh, setError } = useWorkspaceRows(fetchRows);
+    async function resolve(report: CatalogReport, next: Exclude<ReportStatus, 'open'>) {
+        setBusy(true);
+        setError('');
+        try { await resolveCatalogReport(report.id, next); refresh(); }
+        catch (problem) { setError(errorMessage(problem, '제보 상태를 바꾸지 못했습니다.')); }
+        finally { setBusy(false); }
+    }
+    return <>
+        <div className="flex flex-wrap gap-2">{(Object.keys(reportLabels) as ReportStatus[]).map(value =>
+            <button key={value} type="button" className="chip" aria-pressed={status === value} onClick={() => {
+                if (value !== status) { setStatus(value); refresh(); }
+            }}>{reportLabels[value]}</button>)}</div>
+        <Feedback error={error} loading={loading} empty={!rows.length} />
+        <ul className="divide-y divide-line">{rows.map(report => <li key={report.id} className="grid gap-2 py-3">
+            <p className="font-semibold">{report.place_name} · {reportReasons[report.reason]}</p>
+            <p className="text-xs text-muted">{dateLabel(report.created_at)} · {reportLabels[report.status]}</p>
+            {report.note && <p className="whitespace-pre-wrap break-words text-sm">{report.note}</p>}
+            <div className="flex flex-wrap gap-2">
+                <button type="button" className="btn btn-outline" onClick={() => onEdit(report.place_id)}>장소 편집</button>
+                {report.status === 'open' && <>
+                    <button type="button" className="btn btn-outline" disabled={busy || loading} onClick={() => void resolve(report, 'resolved')}>처리 완료</button>
+                    <button type="button" className="btn btn-outline" disabled={busy || loading} onClick={() => void resolve(report, 'dismissed')}>반려</button>
+                </>}
+            </div>
+        </li>)}</ul>
+    </>;
+}
+
+function History({ onChange }: { onChange: () => Promise<void> }) {
+    const confirm = useConfirm();
+    const [cursors, setCursors] = useState<number[]>([]);
+    const [busy, setBusy] = useState(false);
+    const cursor = cursors.at(-1);
+    const fetchRows = useCallback(() => listCatalogHistory(cursor), [cursor]);
+    const { rows, error, loading, refresh, setError } = useWorkspaceRows(fetchRows);
+    async function undo(row: CatalogHistory) {
+        if (!await confirm({ title: `‘${row.place_name}’의 이 변경을 되돌릴까요?`,
+            message: row.before_fields ? '변경된 항목을 이전 값으로 복원합니다.' : '이 작업으로 추가한 비공개 장소를 휴지통에 옮깁니다.',
+            confirmLabel: '되돌리기' })) return;
+        setBusy(true);
+        setError('');
+        try { await undoCatalogHistory(row.id); refresh(); await onChange(); }
+        catch (problem) { setError(errorMessage(problem, '되돌리지 못했습니다.')); }
+        finally { setBusy(false); }
+    }
+    return <>
+        <Feedback error={error} loading={loading} empty={!rows.length} />
+        <ul className="grid gap-2">{rows.map(row => <li key={row.id}>
+            <details className="rounded-lg border border-line p-3">
+                <summary className="cursor-pointer font-semibold">{row.place_name} · {row.undone_at ? '되돌림 완료' : row.before_fields ? '항목 변경' : '새 장소 등록'}</summary>
+                <p className="mt-2 text-xs text-muted">{dateLabel(row.created_at)} · {row.actor ?? '계정 정보 없음'}</p>
+                <dl className="my-2 grid gap-2 text-sm">{Object.entries(row.after_fields).map(([key, value]) =>
+                    <div key={key} className="border-t border-line pt-1 break-words">
+                        <dt className="font-semibold">{catalogImportFields.find(field => field.keys.some(fieldKey => fieldKey === key))?.label ?? key}</dt>
+                        <dd>{valueText(row.before_fields?.[key])} → {valueText(value)}</dd>
+                    </div>)}</dl>
+                {!row.undone_at && <button type="button" className="btn btn-outline" disabled={busy || loading} onClick={() => void undo(row)}>되돌리기</button>}
+            </details>
+        </li>)}</ul>
+        <div className="flex gap-2">
+            {cursors.length > 0 && <button type="button" className="btn btn-outline" disabled={loading} onClick={() => {
+                setCursors(items => items.slice(0, -1)); refresh();
+            }}>이전</button>}
+            {rows.length === 50 && <button type="button" className="btn btn-outline" disabled={loading} onClick={() => {
+                setCursors(items => [...items, rows.at(-1)!.id]); refresh();
+            }}>다음</button>}
+        </div>
+    </>;
+}

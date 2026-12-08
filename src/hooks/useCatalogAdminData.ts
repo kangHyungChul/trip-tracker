@@ -13,7 +13,8 @@ const byName = (a: PlaceDraft, b: PlaceDraft) => a.name.localeCompare(b.name, 'k
 export function useCatalogAdminData({ onLoadError }: { onLoadError: (message: string) => void }) {
     const [allDrafts, setDrafts] = useState<PlaceDraft[]>([]);
     const drafts = useMemo(() => allDrafts.filter(item => !item.trashed_at), [allDrafts]);
-    const trashed = useMemo(() => allDrafts.filter(item => item.trashed_at), [allDrafts]);
+    const trashed = useMemo(() => allDrafts.filter(item => item.trashed_at && !item.merged_into), [allDrafts]);
+    const merged = useMemo(() => allDrafts.filter(item => item.merged_into), [allDrafts]);
     const [published, setPublished] = useState<CatalogPlace[]>([]);
     const [loading, setLoading] = useState(true);
     const reportLoadError = useEffectEvent(onLoadError);
@@ -88,5 +89,5 @@ export function useCatalogAdminData({ onLoadError }: { onLoadError: (message: st
             : items.filter(item => item.id !== draft.id));
     }
 
-    return { drafts, published, trashed, reload, loading, publications, counts, save, unpublish, remove, correctCoordinates };
+    return { drafts, published, trashed, merged, reload, loading, publications, counts, save, unpublish, remove, correctCoordinates };
 }

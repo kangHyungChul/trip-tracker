@@ -18,7 +18,8 @@ export function isScheduledFrom(stops: readonly Stop[], candidateId: string) {
 }
 
 /** 길찾기 목적지: 구글지도 검색어 (장소 카드·지도 정보창이 함께 보여서 좌표보다 알아보기 쉬움) */
-export const stopDestination = (stop: Pick<Stop, 'query'>) => stop.query;
+export const stopDestination = (stop: Pick<Stop, 'query'> & Partial<Pick<Stop, 'lat' | 'lng' | 'catalogKeepPosition'>>) =>
+    stop.catalogKeepPosition && stop.lat != null && stop.lng != null ? stopCoordinates({ lat: stop.lat, lng: stop.lng }) : stop.query;
 
 export interface ScheduleCandidateInput {
     candidateId: string;
@@ -42,6 +43,7 @@ export function scheduleCandidate(trip: Trip, input: ScheduleCandidateInput) {
         ...input.position, icon: candidate.catalogIcon ?? candidate.category, iconColor: candidate.catalogIconColor ?? candidate.iconColor, kind: STOP_ICON_LABELS[candidate.category],
         start: input.start, duration: '', mode: input.mode, sourceCandidateId: candidate.id, catalogPlaceId: candidate.catalogPlaceId,
         catalogDetached: candidate.catalogDetached,
+        catalogKeepPosition: candidate.catalogKeepPosition,
         catalogIcon: candidate.catalogIcon, catalogIconColor: candidate.catalogIconColor,
         fee: candidate.budget, parking: candidate.parking, businessHours: candidate.businessHours,
         note: candidate.note ?? (!candidate.catalogDetached && (candidate.catalogPlaceId || candidate.id.startsWith('catalog-')) ? '' : [candidate.kind, candidate.menu, candidate.hours].filter(Boolean).join('\n')), source: candidate.source,

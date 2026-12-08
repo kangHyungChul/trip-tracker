@@ -79,7 +79,8 @@ export async function fetchTripCatalogPlaces([ids, names]: ReturnType<typeof tri
 export function catalogCandidateView(candidate: Candidate, place: CatalogPlace): Candidate {
     const marker = catalogPlaceMarker(place);
     return { ...candidate, name: place.name, query: place.address ? place.name + ' ' + place.address : place.name,
-        localQuery: place.local_name, category: place.category, lat: place.lat, lng: place.lng, hours: place.hours, source: place.website,
+        localQuery: place.local_name, category: place.category, lat: candidate.catalogKeepPosition ? candidate.lat : place.lat,
+        lng: candidate.catalogKeepPosition ? candidate.lng : place.lng, hours: place.hours, source: place.website,
         kind: place.description, budget: catalogDetailText(place.category_details, 'price') ?? '',
         menu: catalogMenu(place.category_details).filter(item => item.featured === true).map(item => item.name).join(' · '),
         catalogIcon: candidate.catalogIcon ?? marker.category, iconColor: candidate.catalogIconColor ?? marker.color };
@@ -95,7 +96,8 @@ export function tripStopNote(stop: Stop, candidates: readonly Candidate[] | unde
 export function catalogStopView(stop: Stop, place: CatalogPlace): Stop {
     const marker = catalogPlaceMarker(place);
     return { ...stop, title: place.name, query: place.address ? place.name + ' ' + place.address : place.name,
-        localQuery: place.local_name, lat: place.lat ?? stop.lat, lng: place.lng ?? stop.lng, source: place.website,
+        localQuery: place.local_name, lat: stop.catalogKeepPosition ? stop.lat : place.lat ?? stop.lat,
+        lng: stop.catalogKeepPosition ? stop.lng : place.lng ?? stop.lng, source: place.website,
         kind: STOP_ICON_LABELS[place.category],
         icon: stop.catalogIcon ?? marker.category, iconColor: stop.catalogIconColor ?? marker.color };
 }

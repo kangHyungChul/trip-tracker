@@ -14,6 +14,7 @@ import type { LatLng } from '../lib/coordinates';
 import type { CatalogPlace, PlaceDraft } from '../lib/placeCatalog';
 import { uploadCatalogImage, validateCatalogImages, type CatalogImage } from '../lib/catalogImages';
 import { CatalogImageManager } from './CatalogImageGallery';
+import { CatalogUsage } from './CatalogUsage';
 
 const blank = { name: '', local_name: '', aliases: '', category: 'sightseeing', lat: null, lng: null,
     address: '', description: '', hours: '', website: '', review_note: '' } satisfies Omit<PlaceDraft, 'id'>;
@@ -36,9 +37,10 @@ interface Props {
     onSave: (input: PlaceDraft, publish: boolean) => Promise<boolean>;
     onDelete: () => void;
     onArchive: () => void;
+    onToggleClosure: () => void;
 }
 
-export function CatalogPlaceEditor({ editorId, draft, status, bias, busy: saving, feedback, onNotice, onClose, onSave, onDelete, onArchive }: Props) {
+export function CatalogPlaceEditor({ editorId, draft, status, bias, busy: saving, feedback, onNotice, onClose, onSave, onDelete, onArchive, onToggleClosure }: Props) {
     const confirm = useConfirm();
     const form = useRef<HTMLFormElement>(null);
     const [dirty, setDirty] = useState(false);
@@ -187,9 +189,11 @@ export function CatalogPlaceEditor({ editorId, draft, status, bias, busy: saving
                         </Disclosure>
                         {draft && <section aria-labelledby="catalog-manage-title" className="grid gap-2 border-t border-line pt-4">
                             <h3 id="catalog-manage-title" className="text-sm font-semibold">장소 관리</h3>
+                            <CatalogUsage key={draft.id} id={draft.id} />
                             <p className="text-xs text-muted">공개 중단 후에도 관리 목록에서 편집할 수 있습니다. 휴지통에 옮긴 장소는 복구할 수 있습니다.</p>
                             <div className="flex flex-wrap gap-2">
                                 {published && <button type="button" className="btn btn-outline" onClick={onArchive}>공개 중단</button>}
+                                <button type="button" className="btn btn-outline" onClick={onToggleClosure}>{draft.closed_at ? '폐업 표시 해제' : '폐업으로 표시'}</button>
                                 <button type="button" className="btn btn-outline border-danger/30 text-danger hover:bg-danger-soft" onClick={onDelete}>휴지통으로 이동</button>
                             </div>
                         </section>}

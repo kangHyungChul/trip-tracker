@@ -275,7 +275,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                                     <PlaceCategoryIcon {...catalogPlaceMarker(place)} />
                                     <span className="min-w-0">
                                         <span className="block break-words font-semibold">{place.name}</span>
-                                        <span className="block text-sm text-muted">{placeCategoryLabel(place.category)}{place.distance_m !== null && ' · ' + Math.round(place.distance_m) + 'm'}</span>
+                                        <span className="block text-sm text-muted">{placeCategoryLabel(place.category)}{place.closed_at && ' · 폐업'}{place.distance_m !== null && ' · ' + Math.round(place.distance_m) + 'm'}</span>
                                     </span>
                                     {authenticated && saved.includes(place.id) && <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-md bg-primary-soft px-1.5 py-1 text-xs font-semibold text-primary-ink">
                                         <Bookmark className="size-3.5 fill-current" aria-hidden="true" />저장됨

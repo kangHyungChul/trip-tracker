@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { applyCatalogImport } from '../lib/catalogAdmin';
 import { catalogImportChanges, catalogImportHasValue, catalogImportValues, planCatalogImport, type CatalogImportEntry } from '../lib/catalogDataImport';
 import { errorMessage } from '../lib/errors';
+import { dismissCatalogFailure, recordCatalogFailure } from '../lib/catalogWorkspace';
 import type { PlaceDraft } from '../lib/placeCatalog';
 import { Modal, ModalFooter, ModalHead } from './Modal';
 
@@ -72,8 +73,10 @@ export function CatalogImportDialog({ drafts, onChange, onClose }: {
                     await applyCatalogImport(batch, operation.id, operation.patch, operation.before);
                     applied += 1;
                     result = { ok: true, message: '적용 완료' };
+                    await dismissCatalogFailure(operation.id).catch(() => undefined);
                 } catch (problem) {
                     result = { ok: false, message: errorMessage(problem, '이 장소를 적용하지 못했습니다.') };
+                    await recordCatalogFailure(operation.id, result.message).catch(() => undefined);
                 }
                 setResults(previous => ({ ...previous, [operation.index]: result }));
             }

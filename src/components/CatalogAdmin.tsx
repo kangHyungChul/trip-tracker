@@ -21,9 +21,14 @@ import { ManageCatalogRegions } from './ManageCatalogRegions';
 import { CatalogCoordinateCorrection } from './CatalogCoordinateCorrection';
 import { CatalogTrashDialog } from './CatalogTrashDialog';
 import { CatalogImportDialog } from './CatalogImportDialog';
+import { CatalogAdminDashboard } from './CatalogAdminDashboard';
+import { CatalogWorkspaceDialog, type WorkspaceSection } from './CatalogWorkspaceDialog';
+import { CatalogBulkEditDialog } from './CatalogBulkEditDialog';
+import { CatalogMergeDialog } from './CatalogMergeDialog';
 import { downloadCatalogBackup, downloadCatalogExcel, downloadCatalogJson } from '../lib/catalogExport';
 import { useCatalogRegions } from '../hooks/useCatalogRegions';
 import { ALL_CATALOG_REGIONS, groupCatalogPlaces, matchesCatalogRegion } from '../lib/catalogRegions';
+import { setCatalogClosure } from '../lib/catalogWorkspace';
 
 export function CatalogAdmin() {
     const compact = usePlaceSheetLayout();
@@ -33,10 +38,14 @@ export function CatalogAdmin() {
     const [correcting, setCorrecting] = useState(false);
     const [trashOpen, setTrashOpen] = useState(false);
     const [importOpen, setImportOpen] = useState(false);
+    const [dashboardOpen, setDashboardOpen] = useState(false);
+    const [workspace, setWorkspace] = useState<WorkspaceSection>();
+    const [bulkOpen, setBulkOpen] = useState(false);
+    const [mergePair, setMergePair] = useState<readonly [string, string]>();
     const toast = useToast();
     const confirm = useConfirm();
     const [notice, setNotice] = useState('');
-    const { drafts, published, trashed, reload, loading, publications, counts, save, unpublish, remove, correctCoordinates } = useCatalogAdminData({ onLoadError: setNotice });
+    const { drafts, published, trashed, merged, reload, loading, publications, counts, save, unpublish, remove, correctCoordinates } = useCatalogAdminData({ onLoadError: setNotice });
     const [selection, setSelection] = useState('');
     const [listReveal, setListReveal] = useState(0);
     const [focusVersion, setFocusVersion] = useState(0);
@@ -101,6 +110,21 @@ export function CatalogAdmin() {
         }, '공개를 중단하지 못했습니다.');
     }
 
+    async function toggleClosure() {
+        if (!draft) return;
+        const closed = !draft.closed_at;
+        if (!await confirm({
+            title: closed ? '폐업한 장소로 표시할까요?' : '폐업 표시를 해제할까요?',
+            message: closed ? '장소 탐색에서 숨기고 기존 일정과 북마크에 폐업으로 표시합니다.' : '기존 공개 상태에 따라 장소 탐색에 다시 표시됩니다.',
+            confirmLabel: closed ? '폐업 표시' : '표시 해제',
+        })) return;
+        await run(async () => {
+            await setCatalogClosure(draft.id, closed);
+            await reload();
+            toast(closed ? '폐업으로 표시했습니다.' : '폐업 표시를 해제했습니다.');
+        }, '폐업 상태를 바꾸지 못했습니다.');
+    }
+
     const selected = drafts.find(item => item.id === selection);
     const bias = selected?.lat != null && selected.lng != null ? { lat: selected.lat, lng: selected.lng } : undefined;
     const editorStatus = draft ? publications.get(draft.id) ?? 'draft' : undefined;
@@ -152,6 +176,13 @@ export function CatalogAdmin() {
 
     return (
         <>
+            <div className="mb-2 flex shrink-0 flex-wrap items-center gap-2 max-md:px-3">
+                <button type="button" className="btn btn-outline btn-sm" onClick={() => setDashboardOpen(true)}>작업 현황</button>
+                {!compact && <>
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => setWorkspace('reports')}>장소 제보</button>
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => setWorkspace('members')}>회원 관리</button>
+                </>}
+            </div>
             {!compact && publicationFilters}
             {feedback && editor === null && <div className="mb-4 shrink-0 max-md:mx-3">{feedback}</div>}
 
@@ -199,6 +230,12 @@ export function CatalogAdmin() {
             <Modal open={toolsOpen} onClose={() => setToolsOpen(false)} labelledBy="catalog-tools" size="small">
                 <ModalHead id="catalog-tools" title="장소 관리 도구" onClose={() => setToolsOpen(false)} />
                 <div className="grid gap-2 p-4">
+                    <button type="button" className="btn btn-outline" onClick={() => { setToolsOpen(false); setDashboardOpen(true); }}>작업 현황과 데이터 점검</button>
+                    <button type="button" className="btn btn-outline" onClick={() => { setToolsOpen(false); setWorkspace('members'); }}>회원 및 권한 관리</button>
+                    <button type="button" className="btn btn-outline" onClick={() => { setToolsOpen(false); setWorkspace('reports'); }}>장소 오류 제보함</button>
+                    <button type="button" className="btn btn-outline" onClick={() => { setToolsOpen(false); setWorkspace('history'); }}>작업 이력</button>
+                    <button type="button" className="btn btn-outline" disabled={!visibleDrafts.length || loading} onClick={() => { setToolsOpen(false); setBulkOpen(true); }}>선택 장소 일괄 편집</button>
+                    <button type="button" className="btn btn-outline" disabled={drafts.length < 2 || loading} onClick={() => { setToolsOpen(false); setMergePair([selection, '']); }}>중복 장소 병합</button>
                     <button type="button" className="btn btn-outline" onClick={() => { setToolsOpen(false); setManageRegions(true); }}>지역 관리</button>
                     <button type="button" className="btn btn-outline" disabled={busy || loading} onClick={() => {
                         setToolsOpen(false);
@@ -227,11 +264,24 @@ export function CatalogAdmin() {
             </Modal>
             {manageRegions && <ManageCatalogRegions onClose={() => setManageRegions(false)} />}
             {trashOpen && <CatalogTrashDialog places={trashed} onClose={() => setTrashOpen(false)} onChange={reload} />}
-            {importOpen && <CatalogImportDialog drafts={[...drafts, ...trashed]} onClose={() => setImportOpen(false)} onChange={reload} />}
+            {importOpen && <CatalogImportDialog drafts={[...drafts, ...trashed, ...merged]} onClose={() => setImportOpen(false)} onChange={reload} />}
             {correcting && <CatalogCoordinateCorrection drafts={visibleDrafts} onClose={() => setCorrecting(false)} onApply={correctCoordinates} />}
+            {dashboardOpen && <CatalogAdminDashboard drafts={drafts} merged={merged} publications={publications} onClose={() => setDashboardOpen(false)}
+                onEdit={id => { setDashboardOpen(false); focusPlace(id); openEditor(id); }}
+                onMerge={(first, second) => { setDashboardOpen(false); setMergePair([first, second]); }}
+                onReports={() => { setDashboardOpen(false); setWorkspace('reports'); }}
+                onHistory={() => { setDashboardOpen(false); setWorkspace('history'); }}
+                onFailures={() => { setDashboardOpen(false); setWorkspace('failures'); }} />}
+            {workspace && <CatalogWorkspaceDialog key={workspace} section={workspace} onClose={() => setWorkspace(undefined)} onCatalogChange={reload}
+                onEdit={id => {
+                    if (!drafts.some(item => item.id === id)) { setWorkspace(undefined); setNotice('장소가 휴지통에 있거나 삭제되었습니다.'); return; }
+                    setWorkspace(undefined); focusPlace(id); openEditor(id);
+                }} />}
+            {bulkOpen && <CatalogBulkEditDialog places={visibleDrafts} onClose={() => setBulkOpen(false)} onChange={reload} />}
+            {mergePair && <CatalogMergeDialog places={drafts} initial={mergePair} onClose={() => setMergePair(undefined)} onChange={reload} />}
             <CatalogPlaceEditor editorId={editor} draft={draft} status={editorStatus} bias={bias} busy={busy} feedback={feedback}
                 onNotice={setNotice} onClose={() => { setEditor(null); setNotice(''); }}
-                onSave={saveDraft} onDelete={() => void deleteDraft()} onArchive={() => void archiveDraft()} />
+                onSave={saveDraft} onDelete={() => void deleteDraft()} onArchive={() => void archiveDraft()} onToggleClosure={() => void toggleClosure()} />
 
 
         </>

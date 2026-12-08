@@ -1,8 +1,9 @@
 import { expect, it } from 'vitest';
-import { createTrip, parseTrip } from './trip';
+import { blankStop, createTrip, parseTrip } from './trip';
 import { createCatalogCandidate } from './placeCatalog';
 import type { CatalogPlace } from './placeCatalog';
-import { catalogCandidateView, hasCatalogLink, matchTripCatalogPlaces, tripCatalogLookup, tripCatalogReferences, type TripCatalogReference } from './tripCatalog';
+import { catalogCandidateView, catalogStopView, hasCatalogLink, matchTripCatalogPlaces, tripCatalogLookup, tripCatalogReferences, type TripCatalogReference } from './tripCatalog';
+import { stopDestination } from './itinerary';
 
 const cafe: CatalogPlace = {
     id: '00000000-0000-0000-0000-000000000011', name: '하코다테 카페', local_name: '函館カフェ',
@@ -45,4 +46,14 @@ it('영구 삭제로 전환한 후보는 기존 ID를 보존하고 공개 장소
     expect(restored.candidates?.[0]).toMatchObject({ id: candidate.id, catalogDetached: true, note: '사용자 메모' });
     expect(hasCatalogLink(restored.candidates![0])).toBe(false);
     expect(tripCatalogReferences(restored)).toEqual([]);
+});
+
+it('병합한 일정과 후보는 기준 장소 상세를 조회하면서 저장된 좌표와 길찾기 위치를 유지한다', () => {
+    const oldPoint = { lat: 41.8, lng: 140.8 };
+    const candidate = { ...createCatalogCandidate(createTrip('여행'), cafe), ...oldPoint, catalogKeepPosition: true as const };
+    const stop = { ...blankStop(), id: 'stop', ...oldPoint, note: '내 메모', catalogKeepPosition: true as const };
+    const displayed = catalogStopView(stop, other);
+    expect(displayed).toMatchObject({ ...oldPoint, note: '내 메모' });
+    expect(stopDestination(displayed)).toBe('41.8,140.8');
+    expect(catalogCandidateView(candidate, other)).toMatchObject(oldPoint);
 });

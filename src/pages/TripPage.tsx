@@ -325,6 +325,7 @@ export function TripPage({ initialTrip }: TripPageProps) {
 
     const candidateList = <CandidateList trip={{ ...trip, candidates }} stops={visibleStops} search={search} category={categories.candidates} selectedId={selectedId}
         onFocus={focusItem} onDetail={id => openCandidateDetail(id)}
+        canSchedule={id => !catalog.get(id)?.closed_at}
         onSchedule={editable ? id => setDialog({ type: 'scheduleCandidate', id }) : undefined} />;
 
     /** 날짜가 하나도 없을 때도 여행 공통 후보는 관리할 수 있습니다. */

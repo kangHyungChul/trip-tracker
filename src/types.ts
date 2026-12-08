@@ -16,6 +16,7 @@ export type CandidateCategory = StopIcon;
 export interface CatalogPlaceOverrides {
     catalogPlaceId?: string;
     catalogDetached?: true;
+    catalogKeepPosition?: true;
     catalogIcon?: StopIcon;
     catalogIconColor?: string;
 }

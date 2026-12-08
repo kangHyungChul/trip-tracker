@@ -10,6 +10,7 @@ import { errorMessage } from '../lib/errors';
 import { stopPosition } from '../lib/itinerary';
 import { catalogPlaceMarker, type CatalogPlace } from '../lib/placeCatalog';
 import { placeCategoryLabel } from '../lib/placeCategories';
+import { reportReasons, submitCatalogReport, type CatalogReportReason } from '../lib/catalogWorkspace';
 
 interface Props {
     place: CatalogPlace;
@@ -49,6 +50,7 @@ export function PlaceDetail({ place, target, saving }: Props) {
     function add(event: FormEvent) {
         event.preventDefault();
         try {
+            if (place.closed_at) throw new Error('폐업한 장소는 새 일정에 담을 수 없습니다.');
             target.add(place);
             setMessage({ text: place.name + '을(를) 일정에 담았습니다.' });
         } catch (problem) {
@@ -61,7 +63,8 @@ export function PlaceDetail({ place, target, saving }: Props) {
                 disabled={saving.busy} onClick={() => void toggleSaved()}>
                 <Bookmark className={`size-5 ${saving.saved ? 'fill-current text-primary' : ''}`} aria-hidden="true" />{saving.saved ? '저장됨' : '저장'}
             </button>} />
-            {days.length > 0 ? <form className="grid min-w-0 gap-2 rounded-xl border border-line bg-bg/50 p-3 sm:grid-cols-2" onSubmit={add}>
+            {place.closed_at ? <p className="rounded-lg bg-warning-soft px-3 py-2 text-sm font-semibold text-warning">폐업한 장소</p>
+            : days.length > 0 ? <form className="grid min-w-0 gap-2 rounded-xl border border-line bg-bg/50 p-3 sm:grid-cols-2" onSubmit={add}>
                 {fixedDay ? <p className="text-sm text-muted sm:col-span-2">{trip?.title} · {fixedDay.title}</p> : <>
                     <label className="grid gap-1 text-sm">여행
                         <select className="place-field min-w-0 max-w-full" value={trip?.id ?? ''} onChange={event => target.selectTrip(event.target.value)}>
@@ -79,5 +82,37 @@ export function PlaceDetail({ place, target, saving }: Props) {
                 {!position && <p className="text-sm text-muted sm:col-span-2">좌표 등록 후 일정에 담을 수 있습니다.</p>}
             </form> : <p className="text-sm text-muted">여행 목록에서 날짜를 만든 뒤 일정을 담을 수 있습니다.</p>}
             {message && <p role={message.error ? 'alert' : 'status'} className={message.error ? 'text-danger' : 'text-primary-ink'}>{message.text}</p>}
+            {saving && <PlaceReportForm key={place.id} placeId={place.id} />}
     </div>;
+}
+
+function PlaceReportForm({ placeId }: { placeId: string }) {
+    const [busy, setBusy] = useState(false);
+    const [status, setStatus] = useState<{ text: string; ok: boolean }>();
+    async function submit(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        if (busy) return;
+        const form = event.currentTarget;
+        const values = new FormData(form);
+        setBusy(true);
+        setStatus(undefined);
+        try {
+            await submitCatalogReport(placeId, values.get('reason') as CatalogReportReason, String(values.get('note') ?? ''));
+            form.reset();
+            setStatus({ text: '오류 제보를 접수했습니다.', ok: true });
+        } catch (problem) {
+            setStatus({ text: errorMessage(problem, '제보를 보내지 못했습니다.'), ok: false });
+        } finally { setBusy(false); }
+    }
+    return <details className="rounded-xl border border-line p-3 text-sm">
+        <summary className="cursor-pointer font-semibold">장소 정보 오류 제보</summary>
+        <form className="mt-3 grid gap-2" onSubmit={event => void submit(event)}>
+            <label className="grid gap-1">제보 유형<select name="reason" className="place-field">
+                {Object.entries(reportReasons).map(([key, value]) => <option key={key} value={key}>{value}</option>)}
+            </select></label>
+            <label className="grid gap-1">설명 (선택)<textarea name="note" maxLength={500} rows={3} /></label>
+            <button className="btn btn-outline justify-self-start" disabled={busy}>제보 보내기</button>
+        </form>
+        {status && <p role={status.ok ? 'status' : 'alert'} className={status.ok ? 'mt-2 text-muted' : 'mt-2 text-danger'}>{status.text}</p>}
+    </details>;
 }

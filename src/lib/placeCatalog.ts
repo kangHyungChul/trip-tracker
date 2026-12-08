@@ -27,6 +27,7 @@ export interface CatalogPlace {
     description: string;
     hours: string;
     website: string;
+    closed_at?: string | null;
 }
 export function catalogPlaceMarker(place: Pick<CatalogPlace, 'category' | 'icon' | 'icon_color'>) {
     return {
@@ -35,7 +36,7 @@ export function catalogPlaceMarker(place: Pick<CatalogPlace, 'category' | 'icon'
     };
 }
 
-export type PlaceDraft = CatalogPlace & { review_note: string; trashed_at?: string | null };
+export type PlaceDraft = CatalogPlace & { review_note: string; trashed_at?: string | null; merged_into?: string | null };
 export const CATALOG_SEARCH_LIMIT = 100;
 /** '내 주변 검색' 반경(m) 선택지 */
 export const NEARBY_RADII = [100, 300, 500, 1000];
@@ -77,6 +78,7 @@ export function createCatalogCandidate(current: Trip, place: CatalogPlace): Cand
 }
 
 export function scheduleCatalogPlace(current: Trip, place: CatalogPlace, dayId: string) {
+    if (place.closed_at) throw new Error('폐업한 장소는 새 일정에 추가할 수 없습니다.');
     const day = current.days.find(item => item.id === dayId);
     if (!day) throw new Error('날짜를 다시 선택해 주세요.');
     if (place.lat === null || place.lng === null) throw new Error('좌표가 등록된 장소만 일정에 담을 수 있습니다.');
