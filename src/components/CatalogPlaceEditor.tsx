@@ -37,13 +37,14 @@ interface Props {
     onNotice: (message: string) => void;
     onClose: () => void;
     /** 초안이 저장됐으면 true (공개 단계가 실패해도) */
-    onSave: (input: PlaceDraft, publish: boolean) => Promise<boolean>;
+    onSave: (input: PlaceDraft, publish: boolean, completeReport: boolean) => Promise<boolean>;
     onDelete: () => void;
     onArchive: () => void;
     onToggleClosure: () => void;
+    onFinishProposal?: () => void;
 }
 
-export function CatalogPlaceEditor({ editorId, draft, proposal, status, bias, busy: saving, feedback, onNotice, onClose, onSave, onDelete, onArchive, onToggleClosure }: Props) {
+export function CatalogPlaceEditor({ editorId, draft, proposal, status, bias, busy: saving, feedback, onNotice, onClose, onSave, onDelete, onArchive, onToggleClosure, onFinishProposal }: Props) {
     const confirm = useConfirm();
     const form = useRef<HTMLFormElement>(null);
     const [dirty, setDirty] = useState(false);
@@ -121,7 +122,7 @@ export function CatalogPlaceEditor({ editorId, draft, proposal, status, bias, bu
                 uploads.set(image.file, path);
                 input.image_paths.push(path);
             }
-            if (await onSave(input, mode === 'publish')) {
+            if (await onSave(input, mode === 'publish', data.has('complete_report'))) {
                 setDirty(false);
                 staged.current = null;
             }
@@ -192,15 +193,28 @@ export function CatalogPlaceEditor({ editorId, draft, proposal, status, bias, bu
                                 ))}
                             </div>
                         </Disclosure>
+                        {proposal && <label className="flex items-center gap-2 rounded-lg border border-line p-3 text-sm">
+                            <input type="checkbox" name="complete_report" defaultChecked /> 저장 후 이 제보를 처리 완료로 표시
+                        </label>}
                         {draft && <section aria-labelledby="catalog-manage-title" className="grid gap-2 border-t border-line pt-4">
                             <h3 id="catalog-manage-title" className="text-sm font-semibold">장소 관리</h3>
                             <CatalogUsage key={draft.id} id={draft.id} />
-                            <p className="text-xs text-muted">공개 중단 후에도 관리 목록에서 편집할 수 있습니다. 휴지통에 옮긴 장소는 복구할 수 있습니다.</p>
-                            <div className="flex flex-wrap gap-2">
-                                {published && <button type="button" className="btn btn-outline" onClick={onArchive}>공개 중단</button>}
-                                <button type="button" className="btn btn-outline" onClick={onToggleClosure}>{draft.closed_at ? '폐업 표시 해제' : '폐업으로 표시'}</button>
-                                <button type="button" className="btn btn-outline border-danger/30 text-danger hover:bg-danger-soft" onClick={onDelete}>휴지통으로 이동</button>
-                            </div>
+                            <Disclosure title="상태 변경">
+                                <div className="mt-3 grid gap-3">
+                                    {published && <div className="grid gap-1">
+                                        <button type="button" className="btn btn-outline justify-self-start" onClick={onArchive}>공개 중단</button>
+                                        <p className="text-xs text-muted">탐색과 공개 상세에서 숨깁니다. 초안과 기존 일정·북마크 연결은 보관됩니다.</p>
+                                    </div>}
+                                    <div className="grid gap-1">
+                                        <button type="button" className="btn btn-outline justify-self-start" onClick={onToggleClosure}>{draft.closed_at ? '폐업 표시 해제' : '폐업으로 표시'}</button>
+                                        <p className="text-xs text-muted">{draft.closed_at ? '공개 중인 장소는 탐색에 다시 표시됩니다.' : '탐색에서 숨기고 기존 일정과 북마크에 폐업으로 표시합니다.'}</p>
+                                    </div>
+                                    <div className="grid gap-1">
+                                        <button type="button" className="btn btn-outline justify-self-start border-danger/30 text-danger hover:bg-danger-soft" onClick={onDelete}>휴지통으로 이동</button>
+                                        <p className="text-xs text-muted">관리 목록과 탐색에서 제외합니다. 기존 연결은 유지되고 휴지통에서 복구할 수 있습니다.</p>
+                                    </div>
+                                </div>
+                            </Disclosure>
                         </section>}
                     </fieldset>
                 </div>
@@ -210,6 +224,7 @@ export function CatalogPlaceEditor({ editorId, draft, proposal, status, bias, bu
                 </section>}
                 <footer className="sticky bottom-0 z-10 flex flex-wrap justify-end gap-2 rounded-b-xl border-t border-line bg-paper p-3 sm:p-4">
                     {feedback && <div className="w-full">{feedback}</div>}
+                    {onFinishProposal && <button type="button" className="btn btn-outline" disabled={busy} onClick={onFinishProposal}>제보 처리만 다시 시도</button>}
                     {/* 휴대폰: 두 버튼을 반씩 / 넓은 화면: 오른쪽 정렬 */}
                     <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto [&>button]:min-h-10">
                         <button className="btn btn-outline" value="draft" disabled={busy}>초안 저장</button>

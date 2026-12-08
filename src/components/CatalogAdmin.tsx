@@ -29,7 +29,7 @@ import { CatalogMergeDialog } from './CatalogMergeDialog';
 import { downloadCatalogBackup, downloadCatalogExcel, downloadCatalogJson } from '../lib/catalogExport';
 import { useCatalogRegions } from '../hooks/useCatalogRegions';
 import { ALL_CATALOG_REGIONS, groupCatalogPlaces, matchesCatalogRegion } from '../lib/catalogRegions';
-import { setCatalogClosure } from '../lib/catalogWorkspace';
+import { completeNewPlaceReport, setCatalogClosure } from '../lib/catalogWorkspace';
 import type { CatalogReport } from '../lib/catalogWorkspace';
 
 export function CatalogAdmin() {
@@ -52,6 +52,8 @@ export function CatalogAdmin() {
     /** 편집 창에 연 장소 ID ('' 은 새 장소, null 은 닫힘) */
     const [editor, setEditor] = useState<string | null>(null);
     const [proposedPlace, setProposedPlace] = useState<CatalogReport>();
+    const [reportRevision, setReportRevision] = useState(0);
+    const [reportCompletionPending, setReportCompletionPending] = useState(false);
     const [busy, setBusy] = useState(false);
     const draft = drafts.find(item => item.id === editor);
 
@@ -68,7 +70,7 @@ export function CatalogAdmin() {
         }
     }
 
-    async function saveDraft(input: PlaceDraft, publish: boolean) {
+    async function saveDraft(input: PlaceDraft, publish: boolean, completeReport: boolean) {
         let saved = false;
         await run(async () => {
             await save(input, publish, working => {
@@ -76,10 +78,32 @@ export function CatalogAdmin() {
                 setSelection(working.id);
                 setEditor(working.id);
             });
+            if (proposedPlace && completeReport) {
+                try {
+                    await completeNewPlaceReport(proposedPlace.id, input.id);
+                    setReportRevision(value => value + 1);
+                } catch (problem) {
+                    setReportCompletionPending(true);
+                    throw new Error('장소는 저장됐습니다. 제보 처리 완료만 다시 시도해 주세요. ' + errorMessage(problem));
+                }
+            }
+            setReportCompletionPending(false);
             setEditor(null);
-            toast(publish ? '사용자 화면에 장소를 공개했습니다.' : '초안을 저장했습니다.');
+            toast(proposedPlace && completeReport ? '장소를 저장하고 제보를 처리 완료했습니다.'
+                : publish ? '사용자 화면에 장소를 공개했습니다.' : '초안을 저장했습니다.');
         }, '장소를 저장하지 못했습니다.');
         return saved;
+    }
+
+    async function finishProposal() {
+        if (!proposedPlace || !draft) return;
+        await run(async () => {
+            await completeNewPlaceReport(proposedPlace.id, draft.id);
+            setReportCompletionPending(false);
+            setReportRevision(value => value + 1);
+            setEditor(null);
+            toast('저장된 장소를 연결하고 제보를 처리 완료했습니다.');
+        }, '제보를 처리 완료하지 못했습니다.');
     }
 
     async function deleteDraft() {
@@ -140,6 +164,7 @@ export function CatalogAdmin() {
 
     function openEditor(id: string) {
         setProposedPlace(undefined);
+        setReportCompletionPending(false);
         setEditor(id);
         setNotice('');
     }
@@ -236,16 +261,15 @@ export function CatalogAdmin() {
                     <button type="button" className="btn btn-outline" disabled={busy || loading} onClick={() => {
                         openPanel({ type: 'trash' });
                     }}>장소 휴지통 ({trashed.length})</button>
-                    <button type="button" className="btn btn-outline" disabled={busy || loading || !visibleDrafts.length}
-                        onClick={() => { openPanel({ type: 'correction' }); }}>좌표 일괄 보정</button>
                     <button type="button" className="btn btn-outline" disabled={busy || loading}
                         onClick={() => { openPanel({ type: 'import' }); }}>JSON 가져오기 및 변경 검토</button>
-                    <fieldset className="grid gap-2 rounded-lg border border-line p-3" disabled={busy || loading || !visibleDrafts.length}>
-                        <legend className="px-1 text-sm font-semibold">현재 목록 내보내기 ({visibleDrafts.length}곳)</legend>
+                    <details className="rounded-lg border border-line p-3">
+                        <summary className="cursor-pointer text-sm font-semibold">내보내기 · {visibleDrafts.length}곳</summary>
+                        <fieldset className="mt-2 grid gap-2" disabled={busy || loading || !visibleDrafts.length}>
                         <button type="button" className="btn btn-outline" onClick={() => {
                             closePanel();
                             void run(async () => downloadCatalogJson(groupedDrafts.flatMap(group => group.places)), 'JSON을 내보내지 못했습니다.');
-                        }}>JSON 다운로드</button>
+                        }}>여행용 JSON</button>
                         <button type="button" className="btn btn-outline" onClick={() => {
                             closePanel();
                             void run(async () => downloadCatalogBackup(groupedDrafts.flatMap(group => group.places), published), '장소 백업을 내보내지 못했습니다.');
@@ -253,22 +277,31 @@ export function CatalogAdmin() {
                         <button type="button" className="btn btn-outline" onClick={() => {
                             closePanel();
                             void run(() => downloadCatalogExcel(groupedDrafts, publications), 'Excel을 내보내지 못했습니다.');
-                        }}>Excel 다운로드</button>
-                    </fieldset>
+                        }}>Excel</button>
+                        </fieldset>
+                    </details>
+                    <details className="rounded-lg border border-line p-3">
+                        <summary className="cursor-pointer text-sm font-semibold">고급 도구</summary>
+                        <button type="button" className="btn btn-outline mt-2 w-full" disabled={busy || loading || !visibleDrafts.length}
+                            onClick={() => openTask({ type: 'correction' })}>현재 목록 좌표 일괄 보정</button>
+                    </details>
                 </div>
             </Modal>
             {panel?.type === 'regions' && <ManageCatalogRegions onClose={() => closePanel()} />}
             {panel?.type === 'trash' && <CatalogTrashDialog places={trashed} onClose={() => closePanel()} onChange={reload} />}
             {panel?.type === 'import' && <CatalogImportDialog drafts={[...drafts, ...trashed, ...merged]} onClose={() => closePanel()} onChange={reload} />}
-            {panel?.type === 'correction' && <CatalogCoordinateCorrection drafts={visibleDrafts} onClose={() => closePanel()} onApply={correctCoordinates} />}
             {dashboardOpen && <CatalogAdminDashboard drafts={drafts} merged={merged} trashed={trashed} publications={publications} onClose={() => closePanel()}
                 taskOpen={Boolean(task || editor !== null)}
                 onEdit={id => { focusPlace(id); openEditor(id); }}
                 onMerge={(first, second) => openTask({ type: 'merge', pair: [first, second] })}
                 onReports={placeIds => openTask({ type: 'workspace', section: 'reports', placeIds })}
                 onHistory={placeIds => openTask({ type: 'workspace', section: 'history', placeIds })}
-                onFailures={placeIds => openTask({ type: 'workspace', section: 'failures', placeIds })} />}
-            {task?.type === 'workspace' && <CatalogWorkspaceDialog key={task.section} section={task.section} placeIds={task.placeIds} onClose={closeTask} onCatalogChange={reload}
+                onFailures={placeIds => openTask({ type: 'workspace', section: 'failures', placeIds })}
+                onCorrect={placeIds => openTask({ type: 'correction', placeIds })} />}
+            {task?.type === 'correction' && <CatalogCoordinateCorrection drafts={task.placeIds ? drafts.filter(place => task.placeIds?.includes(place.id)) : visibleDrafts}
+                onClose={closeTask} onApply={correctCoordinates} />}
+            {task?.type === 'workspace' && <CatalogWorkspaceDialog key={task.section} section={task.section} placeIds={task.placeIds}
+                places={drafts} reportRevision={reportRevision} onClose={closeTask} onCatalogChange={reload}
                 onNewReport={report => { openEditor(''); setProposedPlace(report); }}
                 onEdit={id => {
                     if (!drafts.some(item => item.id === id)) { toast('장소가 휴지통에 있거나 삭제되었습니다.'); return; }
@@ -276,9 +309,10 @@ export function CatalogAdmin() {
                 }} />}
             {panel?.type === 'bulk' && <CatalogBulkEditDialog places={visibleDrafts} onClose={() => closePanel()} onChange={reload} />}
             {task?.type === 'merge' && <CatalogMergeDialog places={drafts} initial={task.pair} onClose={closeTask} onChange={reload} />}
-            <CatalogPlaceEditor editorId={editor} draft={draft} proposal={editor === '' ? proposedPlace : undefined} status={editorStatus} bias={bias} busy={busy} feedback={feedback}
-                onNotice={setNotice} onClose={() => { setEditor(null); setNotice(''); }}
-                onSave={saveDraft} onDelete={() => void deleteDraft()} onArchive={() => void archiveDraft()} onToggleClosure={() => void toggleClosure()} />
+            <CatalogPlaceEditor editorId={editor} draft={draft} proposal={editor !== null ? proposedPlace : undefined} status={editorStatus} bias={bias} busy={busy} feedback={feedback}
+                onNotice={setNotice} onClose={() => { setEditor(null); setProposedPlace(undefined); setNotice(''); }}
+                onSave={saveDraft} onDelete={() => void deleteDraft()} onArchive={() => void archiveDraft()} onToggleClosure={() => void toggleClosure()}
+                onFinishProposal={editor !== null && reportCompletionPending ? () => void finishProposal() : undefined} />
 
 
         </>

@@ -2,8 +2,9 @@ import { useState } from 'react';
 import type { WorkspaceSection } from '../components/CatalogWorkspaceDialog';
 
 type TaskPanel = { type: 'workspace'; section: WorkspaceSection; placeIds?: readonly string[] }
-    | { type: 'merge'; pair: readonly [string, string] };
-type AdminPanel = { type: 'tools' | 'regions' | 'correction' | 'trash' | 'import' | 'dashboard' | 'bulk' } | TaskPanel;
+    | { type: 'merge'; pair: readonly [string, string] }
+    | { type: 'correction'; placeIds?: readonly string[] };
+type AdminPanel = { type: 'tools' | 'regions' | 'trash' | 'import' | 'dashboard' | 'bulk' } | TaskPanel;
 
 export function useCatalogAdminPanels() {
     const [panel, setPanel] = useState<AdminPanel>();

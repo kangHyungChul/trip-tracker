@@ -31,5 +31,6 @@
 --    - 20261208053144_scoped_admin_tasks.sql : 작업 현황의 장소 범위 필터
 --    - 20261208061447_catalog_new_place_reports.sql : 회원 신규 장소 제보
 --    - 20261208062309_harden_public_rpc_boundaries.sql : 공개 RPC와 권한 상승 구현 분리
+--    - 20261208070047_link_catalog_place_reports.sql : 신규 제보와 등록 장소 연결
 --    이미 적용한 SQL은 다시 실행하지 마세요. 이전 파일을 재실행하면 현재 쓰기 보호가 해제될 수 있습니다.
 --    SQL Editor 실행은 CLI 적용 이력에 남지 않습니다. 운영 DB 변경에는 위 CLI 방식을 사용하세요.

@@ -14,7 +14,7 @@ import { PlaceCategoryChips } from './PlaceCategoryChips';
 
 type Section = 'pending' | 'position' | 'address' | 'duplicates' | 'closed' | 'merged';
 
-export function CatalogAdminDashboard({ drafts, merged, trashed, publications, taskOpen, onClose, onEdit, onMerge, onReports, onHistory, onFailures }: {
+export function CatalogAdminDashboard({ drafts, merged, trashed, publications, taskOpen, onClose, onEdit, onMerge, onReports, onHistory, onFailures, onCorrect }: {
     drafts: readonly PlaceDraft[];
     merged: readonly PlaceDraft[];
     trashed: readonly PlaceDraft[];
@@ -26,6 +26,7 @@ export function CatalogAdminDashboard({ drafts, merged, trashed, publications, t
     onReports: (ids?: readonly string[]) => void;
     onHistory: (ids?: readonly string[]) => void;
     onFailures: (ids?: readonly string[]) => void;
+    onCorrect: (ids: readonly string[]) => void;
 }) {
     const [summary, setSummary] = useState<{ scope?: readonly string[]; counts: Awaited<ReturnType<typeof readWorkspaceSummary>> }>();
     const [summaryFailed, setSummaryFailed] = useState(false);
@@ -110,7 +111,11 @@ export function CatalogAdminDashboard({ drafts, merged, trashed, publications, t
             <div className="min-h-0 overflow-y-auto overscroll-contain px-3 py-3 sm:px-5" key={section}>
                 <div className="flex items-center justify-between gap-2">
                     <h3 className="text-sm font-semibold">{active.label}</h3>
-                    <span className="text-xs text-muted">{rows.length}{active.id === 'duplicates' ? '쌍' : '곳'}</span>
+                    <div className="flex items-center gap-2">
+                        <span className="text-xs text-muted">{rows.length}{active.id === 'duplicates' ? '쌍' : '곳'}</span>
+                        {active.id === 'position' && rows.length > 0 && <button type="button" className="btn btn-outline btn-sm"
+                            onClick={() => onCorrect(rows.map(row => row.id))}>표시 장소 좌표 보정</button>}
+                    </div>
                 </div>
                 {active.id === 'duplicates' && <p className="mt-1 text-xs text-muted">이름이 같고 80m 이내에 있는 장소입니다.</p>}
                 {!rows.length && <p className="py-8 text-center text-sm text-muted">{query || filtersActive ? '조건에 맞는 장소가 없습니다.' : '확인할 항목이 없습니다.'}</p>}

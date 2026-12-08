@@ -12,6 +12,9 @@ import { formatCatalogFieldValue, catalogImportFields } from '../lib/catalogData
 import { Modal, ModalHead } from './Modal';
 import { ExternalLink } from './common';
 import { safeURL } from '../lib/links';
+import { completeNewPlaceReport } from '../lib/catalogWorkspace';
+import type { PlaceDraft } from '../lib/placeCatalog';
+import { matchesPlaceSearch, placeSearchKeyword } from '../lib/placeSearchText';
 
 export type WorkspaceSection = 'members' | 'reports' | 'history' | 'failures';
 const titles = { members: '회원 및 권한 관리', reports: '장소 오류 제보함', history: '장소 작업 이력', failures: '가져오기 실패' };
@@ -36,8 +39,10 @@ function useWorkspaceRows<T>(fetchRows: () => Promise<T[]>) {
     return { rows, error, loading, refresh, setError };
 }
 
-export function CatalogWorkspaceDialog({ section, placeIds, onClose, onEdit, onNewReport, onCatalogChange }: {
+export function CatalogWorkspaceDialog({ section, placeIds, places, reportRevision, onClose, onEdit, onNewReport, onCatalogChange }: {
     section: WorkspaceSection;
+    places: readonly PlaceDraft[];
+    reportRevision: number;
     placeIds?: readonly string[];
     onClose: () => void;
     onEdit: (id: string) => void;
@@ -48,7 +53,7 @@ export function CatalogWorkspaceDialog({ section, placeIds, onClose, onEdit, onN
         <ModalHead id="catalog-workspace-title" title={titles[section]} subtitle={placeIds !== undefined ? '작업 현황의 지역·카테고리 필터 적용 중' : undefined} onClose={onClose} />
         <div className="grid gap-3 p-4">
             {section === 'members' && <Members />}
-            {section === 'reports' && <Reports onEdit={onEdit} onNewReport={onNewReport} placeIds={placeIds} />}
+            {section === 'reports' && <Reports key={reportRevision} onEdit={onEdit} onNewReport={onNewReport} placeIds={placeIds} places={places} />}
             {section === 'history' && <History onChange={onCatalogChange} placeIds={placeIds} />}
             {section === 'failures' && <ImportFailures placeIds={placeIds} />}
         </div>
@@ -128,9 +133,12 @@ function Members() {
     </>;
 }
 
-function Reports({ onEdit, onNewReport, placeIds }: { onEdit: (id: string) => void; onNewReport: (report: CatalogReport) => void; placeIds?: readonly string[] }) {
+function Reports({ onEdit, onNewReport, placeIds, places }: { onEdit: (id: string) => void; onNewReport: (report: CatalogReport) => void; placeIds?: readonly string[]; places: readonly PlaceDraft[] }) {
     const [status, setStatus] = useState<ReportStatus>('open');
     const [busy, setBusy] = useState(false);
+    const [linking, setLinking] = useState<string>();
+    const [keyword, setKeyword] = useState('');
+    const [placeId, setPlaceId] = useState('');
     const fetchRows = useCallback(() => listCatalogReports(status, placeIds), [status, placeIds]);
     const { rows, error, loading, refresh, setError } = useWorkspaceRows(fetchRows);
     async function resolve(report: CatalogReport, next: Exclude<ReportStatus, 'open'>) {
@@ -138,6 +146,17 @@ function Reports({ onEdit, onNewReport, placeIds }: { onEdit: (id: string) => vo
         setError('');
         try { await resolveCatalogReport(report.id, next); refresh(); }
         catch (problem) { setError(errorMessage(problem, '제보 상태를 바꾸지 못했습니다.')); }
+        finally { setBusy(false); }
+    }
+    async function link(report: CatalogReport) {
+        if (!placeId || busy) return;
+        setBusy(true);
+        setError('');
+        try {
+            await completeNewPlaceReport(report.id, placeId);
+            setLinking(undefined);
+            refresh();
+        } catch (problem) { setError(errorMessage(problem, '기존 장소에 연결하지 못했습니다.')); }
         finally { setBusy(false); }
     }
     return <>
@@ -153,14 +172,35 @@ function Reports({ onEdit, onNewReport, placeIds }: { onEdit: (id: string) => vo
             {report.note && <p className="whitespace-pre-wrap break-words text-sm">{report.note}</p>}
             {report.proposed_address && <p className="break-words text-sm text-muted">{report.proposed_address}</p>}
             {report.proposed_url && safeURL(report.proposed_url) && <ExternalLink href={safeURL(report.proposed_url)} className="text-sm text-primary-ink">제보 지도 링크</ExternalLink>}
+            {report.linked_place_id && <p className="text-sm text-muted">연결 장소 · {places.find(place => place.id === report.linked_place_id)?.name ?? '현재 관리 목록에 없음'}</p>}
             <div className="flex flex-wrap gap-2">
-                {report.place_id && <button type="button" className="btn btn-outline" onClick={() => { if (report.place_id) onEdit(report.place_id); }}>장소 편집</button>}
-                {report.reason === 'new_place' && report.status === 'open' && <button type="button" className="btn btn-outline" onClick={() => onNewReport(report)}>신규 장소 등록</button>}
+                {(report.linked_place_id ?? report.place_id) && <button type="button" className="btn btn-outline"
+                    onClick={() => onEdit(report.linked_place_id ?? report.place_id ?? '')}>장소 편집</button>}
+                {report.reason === 'new_place' && report.status === 'open' && <>
+                    <button type="button" className="btn btn-outline" disabled={busy} onClick={() => onNewReport(report)}>신규 장소 등록</button>
+                    <button type="button" className="btn btn-outline" disabled={busy} aria-expanded={linking === report.id} onClick={() => {
+                        setLinking(linking === report.id ? undefined : report.id);
+                        setKeyword(report.place_name); setPlaceId('');
+                    }}>기존 장소 연결</button>
+                </>}
                 {report.status === 'open' && <>
-                    <button type="button" className="btn btn-outline" disabled={busy || loading} onClick={() => void resolve(report, 'resolved')}>처리 완료</button>
+                    {report.reason !== 'new_place' && <button type="button" className="btn btn-outline" disabled={busy || loading} onClick={() => void resolve(report, 'resolved')}>처리 완료</button>}
                     <button type="button" className="btn btn-outline" disabled={busy || loading} onClick={() => void resolve(report, 'dismissed')}>반려</button>
                 </>}
             </div>
+            {linking === report.id && <fieldset className="grid gap-2 rounded-lg border border-line p-3" disabled={busy}>
+                <label className="grid gap-1 text-sm">등록 장소 검색
+                    <input type="search" className="place-field" value={keyword} onChange={event => { setKeyword(event.target.value); setPlaceId(''); }} />
+                </label>
+                <label className="grid gap-1 text-sm">연결할 장소
+                    <select className="place-field" value={placeId} onChange={event => setPlaceId(event.target.value)}>
+                        <option value="">장소 선택</option>
+                        {places.filter(place => matchesPlaceSearch(placeSearchKeyword(keyword), [place.name, place.local_name, place.address, place.aliases]))
+                            .map(place => <option key={place.id} value={place.id}>{place.name}{place.address && ' · ' + place.address}</option>)}
+                    </select>
+                </label>
+                <button type="button" className="btn btn-primary justify-self-start" disabled={!placeId} onClick={() => void link(report)}>연결하고 처리 완료</button>
+            </fieldset>}
         </li>)}</ul>
     </>;
 }

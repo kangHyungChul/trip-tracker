@@ -69,7 +69,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     const { saved, saving, savedError, savedLoading, savedDetails, retry, toggle } = useSavedPlaces(user?.id, savedOnly);
     const target = useTripTarget({ authenticated, initialTripId, initialDayId });
     const initialPosition = target.initialPosition;
-    const { places, initialized, nearbyArea, mode, searchedViewport, submittedKeyword, loading, status, error, setError, runSearch }
+    const { places, initialized, nearbyArea, mode, searchedViewport, submittedKeyword, loading, error, setError, runSearch }
         = usePlaceSearch(map, viewport, ready || mapLoading, initialPosition, id => {
             setActivePlaceId(id);
             setCameraRequest(undefined);
@@ -90,6 +90,16 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     }, [savedOnly, savedDetails, category, savedKeyword, places, ready, viewport, mode, savedRegion, regions]);
     const listLoading = savedOnly ? savedLoading : loading;
     const groups = groupCatalogPlaces(visible.map(({ place, distance_m }) => ({ ...place, distance_m })), regions);
+    const displayedRegion = savedOnly ? savedRegion : region;
+    const selectedRegion = regions.find(item => item.key === displayedRegion.region);
+    const selectedArea = selectedRegion?.areas.find(item => item.key === displayedRegion.area);
+    const regionName = selectedArea ? `${selectedRegion?.label} / ${selectedArea.label}`
+        : displayedRegion.region === 'other' ? '미분류 지역'
+            : selectedRegion ? `${selectedRegion.label} ${displayedRegion.area === 'other' ? '소지역 미지정' : '전체'}` : '';
+    const searchScope = savedOnly ? regionName || '전체 저장 장소'
+        : mode === 'nearby' && nearbyArea ? '내 주변 ' + radiusLabel(nearbyArea.radius)
+            : mode === 'viewport' && ready ? ['현재 지도 범위', regionName].filter(Boolean).join(' · ')
+                : regionName || (mode === 'viewport' && initialPosition ? '여행 지역 주변' : '전체 지역');
 
     function updateViewport(event: MapEvent) {
         const next = event.map.getBounds()?.toJSON();
@@ -258,8 +268,8 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
             </>} heading={
                     <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line px-4 py-2">
                         <div>
-                            <h2 className="font-semibold">{savedOnly ? '저장한 장소' : ready && mode === 'viewport' ? '지도에 보이는 장소' : '검색 결과'} {!listLoading && <span className="text-sm font-normal tabular-nums text-muted">{visible.length}</span>}</h2>
-                            {!savedOnly && status && !loading && <p role="status" className="mt-1 text-xs text-muted">{status}</p>}
+                            <h2 className="font-semibold">{savedOnly ? '저장한 장소' : '장소 검색 결과'}</h2>
+                            <p role="status" className="mt-0.5 text-xs text-muted">{searchScope}{!listLoading && ` · ${visible.length}곳`}</p>
                         </div>
                         {authenticated && <div className="flex flex-wrap items-center gap-2">
                             <button type="button" className="chip" aria-pressed={savedOnly} onClick={() => setSavedOnly(value => !value)}>{savedOnly ? '지도 결과 보기' : '저장한 장소 보기'}</button>

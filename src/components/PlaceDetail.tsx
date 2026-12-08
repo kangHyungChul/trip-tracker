@@ -35,6 +35,7 @@ export function PlaceDetailHeading({ place, onClose, closeRef }: {
 export function PlaceDetail({ place, target, saving }: Props) {
     const [message, setMessage] = useState<{ text: string; error?: boolean }>();
     const [insertion, setInsertion] = useState<{ dayId: string; afterId: string }>();
+    const [insertionOpen, setInsertionOpen] = useState(false);
     const { trip, trips, days, day, fixedDay } = target;
     const position = place.lat !== null && place.lng !== null ? { lat: place.lat, lng: place.lng } : undefined;
     const stops = day?.stops ?? [];
@@ -61,6 +62,7 @@ export function PlaceDetail({ place, target, saving }: Props) {
             if (place.closed_at) throw new Error('폐업한 장소는 새 일정에 담을 수 없습니다.');
             target.add(place, afterId);
             setInsertion(undefined);
+            setInsertionOpen(false);
             setMessage({ text: `${place.name}을(를) ${day?.title ?? '선택한 날짜'} ${anchor ? `‘${anchor.title}’ 뒤` : '맨 끝'}에 담았습니다.` });
         } catch (problem) {
             setInsertion(undefined);
@@ -79,29 +81,36 @@ export function PlaceDetail({ place, target, saving }: Props) {
                 {fixedDay ? <p className="text-sm text-muted sm:col-span-2">{trip?.title} · {fixedDay.title}</p> : <>
                     <label className="grid gap-1 text-sm">여행
                         <select className="place-field min-w-0 max-w-full" value={trip?.id ?? ''} onChange={event => {
-                            setInsertion(undefined); setMessage(undefined); target.selectTrip(event.target.value);
+                            setInsertion(undefined); setInsertionOpen(false); setMessage(undefined); target.selectTrip(event.target.value);
                         }}>
                             {trips.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
                         </select>
                     </label>
                     <label className="grid gap-1 text-sm">날짜
                         <select className="place-field min-w-0 max-w-full" value={day?.id ?? ''} onChange={event => {
-                            setInsertion(undefined); setMessage(undefined); target.selectDay(event.target.value);
+                            setInsertion(undefined); setInsertionOpen(false); setMessage(undefined); target.selectDay(event.target.value);
                         }}>
                             {days.map((item, index) => <option key={item.id} value={item.id}>{index + 1}일차 {item.date} {item.title}</option>)}
                         </select>
                     </label>
                 </>}
-                {day && stops.length > 0 && <label className="grid min-w-0 gap-1 text-sm sm:col-span-2">추가 위치
-                    <select className="place-field min-w-0 max-w-full" value={anchor?.id ?? ''} onChange={event => {
-                        setInsertion({ dayId: day.id, afterId: event.target.value });
-                        setMessage(undefined);
-                    }}>
-                        <option value="">일정 맨 끝</option>
-                        {stops.map((stop, index) => <option key={stop.id} value={stop.id}>{index + 1}. {stop.title} 뒤</option>)}
-                    </select>
-                </label>}
-                {anchor && <p className="wrap-anywhere text-xs text-muted sm:col-span-2">
+                {day && stops.length > 0 && <div className="grid gap-2 sm:col-span-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                        <span className="text-muted">{anchor ? `‘${anchor.title}’ 뒤` : '일정 맨 끝'}</span>
+                        <button type="button" className="btn btn-text btn-sm" aria-expanded={insertionOpen}
+                            onClick={() => setInsertionOpen(value => !value)}>추가 위치 변경</button>
+                    </div>
+                    {insertionOpen && <label className="grid min-w-0 gap-1 text-sm">추가 위치
+                        <select className="place-field min-w-0 max-w-full" value={anchor?.id ?? ''} onChange={event => {
+                            setInsertion({ dayId: day.id, afterId: event.target.value });
+                            setMessage(undefined);
+                        }}>
+                            <option value="">일정 맨 끝</option>
+                            {stops.map((stop, index) => <option key={stop.id} value={stop.id}>{index + 1}. {stop.title} 뒤</option>)}
+                        </select>
+                    </label>}
+                </div>}
+                {insertionOpen && anchor && <p className="wrap-anywhere text-xs text-muted sm:col-span-2">
                     {anchor.title} → 도보 → <strong className="text-primary-ink">{place.name}</strong>{nextStop && <> → {modeLabels[nextStop.mode]} → {nextStop.title}</>}
                 </p>}
                 {visits > 0 && <p className="text-xs text-muted sm:col-span-2">이 날짜에 이미 {visits}회 담긴 장소입니다. 다시 추가할 수 있습니다.</p>}

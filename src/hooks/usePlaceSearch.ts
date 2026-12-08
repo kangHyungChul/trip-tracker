@@ -3,7 +3,7 @@ import { currentLocation } from '../lib/geolocation';
 import { framePoints } from '../lib/mapCamera';
 import { errorMessage } from '../lib/errors';
 import { memberAuthConfigured } from '../lib/memberAuth';
-import { findCatalogPlaces, radiusLabel, type PlaceResult, type SearchArea } from '../lib/placeCatalog';
+import { findCatalogPlaces, type PlaceResult, type SearchArea } from '../lib/placeCatalog';
 import { ALL_CATALOG_REGIONS, type CatalogRegionFilter } from '../lib/catalogRegions';
 import type { LatLng } from '../lib/coordinates';
 
@@ -20,7 +20,6 @@ export function usePlaceSearch(map: RefObject<google.maps.Map | undefined>, view
     const [nearbyArea, setNearbyArea] = useState<(LatLng & { radius: number })>();
     const [places, setPlaces] = useState<PlaceResult[]>([]);
     const [loading, setLoading] = useState(memberAuthConfigured);
-    const [status, setStatus] = useState('');
     const [error, setError] = useState('');
 
     const lat = initialPosition?.lat;
@@ -50,7 +49,6 @@ export function usePlaceSearch(map: RefObject<google.maps.Map | undefined>, view
         const request = ++sequence.current;
         setLoading(true);
         setError('');
-        setStatus('');
         try {
             let area: SearchArea | undefined;
             if (search.mode === 'viewport') area = map.current?.getBounds()?.toJSON() ?? viewport;
@@ -70,7 +68,6 @@ export function usePlaceSearch(map: RefObject<google.maps.Map | undefined>, view
             onSelectionChange(undefined);
             if (area && 'radius_m' in area) {
                 setNearbyArea({ lat: area.center_lat, lng: area.center_lng, radius: area.radius_m });
-                setStatus('내 위치에서 반경 ' + radiusLabel(area.radius_m) + ' · 직선거리');
             } else {
                 setNearbyArea(undefined);
             }
@@ -81,5 +78,5 @@ export function usePlaceSearch(map: RefObject<google.maps.Map | undefined>, view
             if (request === sequence.current) setLoading(false);
         }
     }
-    return { places, initialized, nearbyArea, mode, searchedViewport, submittedKeyword, loading, status, error, setError, runSearch };
+    return { places, initialized, nearbyArea, mode, searchedViewport, submittedKeyword, loading, error, setError, runSearch };
 }

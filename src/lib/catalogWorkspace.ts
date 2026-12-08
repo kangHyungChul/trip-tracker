@@ -6,7 +6,7 @@ export type ReportStatus = 'open' | 'resolved' | 'dismissed';
 export const reportReasons = { location: '잘못된 위치', closed: '폐업', hours: '영업시간 오류', other: '기타' } as const;
 export type CatalogReportReason = keyof typeof reportReasons;
 export type CatalogReport = { id: string; place_id: string | null; place_name: string; reason: CatalogReportReason | 'new_place'; note: string;
-    proposed_address?: string; proposed_url?: string; created_at: string; status: ReportStatus };
+    proposed_address?: string; proposed_url?: string; linked_place_id?: string | null; created_at: string; status: ReportStatus };
 export type CatalogHistory = { id: number; batch_id: string; place_id: string; place_name: string; actor: string | null;
     created_at: string; before_fields: Record<string, unknown> | null; after_fields: Record<string, unknown>; undone_at: string | null };
 export type ImportFailure = { place_id: string; place_name: string; reason: string; created_at: string };
@@ -22,6 +22,8 @@ function workspaceError(error: { code?: string; message: string }) {
         catalog_place_usage_changed: '연결 건수가 바뀌었습니다. 다시 확인해 주세요.',
         catalog_merge_target_must_be_public: '공개 중인 원본을 병합하려면 기준 장소도 공개 중이어야 합니다.',
         catalog_report_already_processed: '이미 처리된 제보입니다.',
+        catalog_report_missing: '제보를 찾을 수 없습니다.',
+        catalog_place_missing: '등록할 장소를 찾을 수 없습니다.',
         catalog_new_place_details_required: '장소 이름과 주소 또는 지도 링크를 입력해 주세요.',
         catalog_sign_in_required: '로그인 후 제보할 수 있습니다.',
         catalog_history_unavailable: '이미 되돌렸거나 찾을 수 없는 작업입니다.',
@@ -50,6 +52,12 @@ export const listCatalogMembers = (query: string) => workspace<CatalogMember[]>(
 export const updateCatalogMemberRole = (id: string, role: AssignableMemberRole) => workspace('role', role, id);
 export const listCatalogReports = (status: ReportStatus, placeIds?: readonly string[]) => workspace<CatalogReport[]>('reports', status, undefined, undefined, placeIds);
 export const resolveCatalogReport = (id: string, status: Exclude<ReportStatus, 'open'>) => workspace('resolve-report', status, id);
+
+export async function completeNewPlaceReport(reportId: string, placeId: string) {
+    const client = await getMemberClient();
+    const { error } = await client.rpc('complete_new_catalog_place_report', { p_report: reportId, p_place: placeId });
+    if (error) throw workspaceError(error);
+}
 export const setCatalogClosure = (id: string, closed: boolean) => workspace('closure', closed ? 'closed' : 'open', id);
 export const setCatalogPublication = (id: string, published: boolean) => workspace('publication', published ? 'published' : 'draft', id);
 export const listCatalogHistory = (cursor?: number, placeIds?: readonly string[]) => workspace<CatalogHistory[]>('history', undefined, undefined, cursor, placeIds);
