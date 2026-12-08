@@ -2,7 +2,7 @@
 // showModal() 을 써야 배경 클릭 차단·포커스 가두기·Esc 닫기가 브라우저 기본 동작으로 처리됩니다.
 
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
-import { X } from 'lucide-react';
+import { ArrowLeft, X } from 'lucide-react';
 
 interface ModalProps {
     open: boolean;
@@ -72,22 +72,29 @@ export function Modal({ open, onClose, onCancel, children, labelledBy, size = 'd
 
 /** 모달 상단 제목 영역 (작은 머리말 + 제목 + X 닫기 버튼) */
 /** 모달 머리: [아이콘] 제목/부제 ··· 닫기. 장소 아이콘은 제목 왼쪽에 세로 가운데로 둡니다. */
-export function ModalHead({ id, icon, subtitle, title, onClose }: { id?: string; icon?: ReactNode; subtitle?: ReactNode; title: string; onClose: () => void }) {
+export function ModalHead({ id, icon, subtitle, title, onClose, backTo }: {
+    id?: string; icon?: ReactNode; subtitle?: ReactNode; title: string; onClose: () => void; backTo?: string;
+}) {
     return (
-        <div className="flex items-center justify-between gap-3 border-b border-line px-6 py-4 max-phone:px-4">
-            <div className="flex min-w-0 items-center gap-3">
-                {icon}
-                <div className="min-w-0">
-                    <h2 id={id} className="m-0 wrap-anywhere text-lg font-bold">
-                        {title}
-                    </h2>
-                    {subtitle && <div className="mt-0.5 text-sm text-muted">{subtitle}</div>}
+        <div className="grid gap-1 border-b border-line px-6 py-4 max-phone:px-4">
+            {backTo && <button type="button" onClick={onClose} className="-ml-2 -mt-2 flex min-h-11 items-center gap-2 justify-self-start rounded-lg px-2 text-sm font-semibold text-primary-ink hover:bg-primary-soft">
+                <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />{backTo}
+            </button>}
+            <div className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                    {icon}
+                    <div className="min-w-0">
+                        <h2 id={id} className="m-0 wrap-anywhere text-lg font-bold">
+                            {title}
+                        </h2>
+                        {subtitle && <div className="mt-0.5 text-sm text-muted">{subtitle}</div>}
+                    </div>
                 </div>
-            </div>
 
-            <button type="button" onClick={onClose} aria-label="닫기" className="icon-btn -mr-2">
-                <X className="size-5" />
-            </button>
+                {!backTo && <button type="button" onClick={onClose} aria-label="닫기" className="icon-btn -mr-2">
+                    <X className="size-5" />
+                </button>}
+            </div>
         </div>
     );
 }

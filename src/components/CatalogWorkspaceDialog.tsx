@@ -39,18 +39,19 @@ function useWorkspaceRows<T>(fetchRows: () => Promise<T[]>) {
     return { rows, error, loading, refresh, setError };
 }
 
-export function CatalogWorkspaceDialog({ section, placeIds, places, reportRevision, onClose, onEdit, onNewReport, onCatalogChange }: {
+export function CatalogWorkspaceDialog({ section, placeIds, places, reportRevision, onClose, backTo, onEdit, onNewReport, onCatalogChange }: {
     section: WorkspaceSection;
     places: readonly PlaceDraft[];
     reportRevision: number;
     placeIds?: readonly string[];
     onClose: () => void;
+    backTo?: string;
     onEdit: (id: string) => void;
     onNewReport: (report: CatalogReport) => void;
     onCatalogChange: () => Promise<void>;
 }) {
     return <Modal open labelledBy="catalog-workspace-title" onClose={onClose} size="wide">
-        <ModalHead id="catalog-workspace-title" title={titles[section]} subtitle={placeIds !== undefined ? '작업 현황의 지역·카테고리 필터 적용 중' : undefined} onClose={onClose} />
+        <ModalHead id="catalog-workspace-title" title={titles[section]} subtitle={placeIds !== undefined ? '작업 현황의 지역·카테고리 필터 적용 중' : undefined} onClose={onClose} backTo={backTo} />
         <div className="grid gap-3 p-4">
             {section === 'members' && <Members />}
             {section === 'reports' && <Reports key={reportRevision} onEdit={onEdit} onNewReport={onNewReport} placeIds={placeIds} places={places} />}

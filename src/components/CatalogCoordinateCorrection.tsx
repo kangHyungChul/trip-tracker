@@ -19,9 +19,10 @@ async function lookup(input: string, fallback?: string, bias?: LatLng): Promise<
     return place;
 }
 
-export function CatalogCoordinateCorrection({ drafts, onClose, onApply }: {
+export function CatalogCoordinateCorrection({ drafts, onClose, backTo, onApply }: {
     drafts: readonly PlaceDraft[];
     onClose: () => void;
+    backTo?: string;
     onApply: (draft: PlaceDraft, point: LatLng) => Promise<void>;
 }) {
     const [targets] = useState(() => drafts.map(draft => ({
@@ -97,7 +98,7 @@ export function CatalogCoordinateCorrection({ drafts, onClose, onApply }: {
 
     const close = () => { if (!saving) onClose(); };
     return <Modal open onClose={close} onCancel={close} labelledBy="coordinate-heading">
-        <ModalHead id="coordinate-heading" title="장소 좌표 일괄 보정" onClose={close} />
+        <ModalHead id="coordinate-heading" title="장소 좌표 일괄 보정" onClose={close} backTo={backTo} />
         <div className="space-y-3 p-5">
             <p className="text-sm text-muted">현재 목록 필터에 해당하는 {targets.length}곳을 대상으로 합니다. 검색 결과를 확인한 뒤 저장할 장소를 선택하세요. 공개 중인 장소의 좌표는 저장 즉시 사용자 지도에 반영됩니다.</p>
             <div className="flex flex-wrap items-center gap-3">

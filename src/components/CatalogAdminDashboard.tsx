@@ -14,13 +14,14 @@ import { PlaceCategoryChips } from './PlaceCategoryChips';
 
 type Section = 'pending' | 'position' | 'address' | 'duplicates' | 'closed' | 'merged';
 
-export function CatalogAdminDashboard({ drafts, merged, trashed, publications, taskOpen, onClose, onEdit, onMerge, onReports, onHistory, onFailures, onCorrect }: {
+export function CatalogAdminDashboard({ drafts, merged, trashed, publications, taskOpen, onClose, backTo, onEdit, onMerge, onReports, onHistory, onFailures, onCorrect }: {
     drafts: readonly PlaceDraft[];
     merged: readonly PlaceDraft[];
     trashed: readonly PlaceDraft[];
     publications: ReadonlyMap<string, CatalogPublication>;
     taskOpen: boolean;
     onClose: () => void;
+    backTo?: string;
     onEdit: (id: string) => void;
     onMerge: (first: string, second: string) => void;
     onReports: (ids?: readonly string[]) => void;
@@ -80,7 +81,7 @@ export function CatalogAdminDashboard({ drafts, merged, trashed, publications, t
     ];
     return <Modal open onClose={onClose} labelledBy="catalog-dashboard-title" size="wide" scroll="body">
         <div className="flex max-h-[inherit] flex-col">
-            <ModalHead id="catalog-dashboard-title" title="작업 현황" icon={<ClipboardList className="size-5 text-primary-ink" aria-hidden="true" />} onClose={onClose} />
+            <ModalHead id="catalog-dashboard-title" title="작업 현황" icon={<ClipboardList className="size-5 text-primary-ink" aria-hidden="true" />} onClose={onClose} backTo={backTo} />
             <div className="shrink-0 border-b border-line px-3 py-3 sm:px-5">
                 <div className="grid grid-cols-3 gap-2">{links.map(link => <button key={link.label} type="button" onClick={() => link.action(placeIds)}
                     className="grid min-h-16 min-w-0 content-between gap-1 rounded-xl border border-line bg-bg px-2 py-2 text-left hover:border-primary sm:px-3">

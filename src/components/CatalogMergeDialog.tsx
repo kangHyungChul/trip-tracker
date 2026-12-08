@@ -8,10 +8,11 @@ import type { PlaceDraft } from '../lib/placeCatalog';
 import { Modal, ModalFooter, ModalHead } from './Modal';
 
 
-export function CatalogMergeDialog({ places, initial, onClose, onChange }: {
+export function CatalogMergeDialog({ places, initial, onClose, backTo, onChange }: {
     places: readonly PlaceDraft[];
     initial: readonly [string, string];
     onClose: () => void;
+    backTo?: string;
     onChange: () => Promise<void>;
 }) {
     const [sourceId, setSourceId] = useState(initial[0]);
@@ -56,7 +57,7 @@ export function CatalogMergeDialog({ places, initial, onClose, onChange }: {
         </label>;
     }
     return <Modal open labelledBy="catalog-merge-title" onClose={close} onCancel={close} size="wide">
-        <ModalHead id="catalog-merge-title" title="중복 장소 병합" onClose={close} />
+        <ModalHead id="catalog-merge-title" title="중복 장소 병합" onClose={close} backTo={backTo} />
         <div className="grid gap-3 p-4">
             <div className="grid gap-2 sm:grid-cols-2">
                 {selector('보관할 원본 장소', sourceId, targetId, setSourceId)}

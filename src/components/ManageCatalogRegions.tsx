@@ -15,7 +15,7 @@ const messages: Record<string, string> = {
     catalog_admin_required: '관리자만 지역을 삭제할 수 있습니다.',
 };
 
-export function ManageCatalogRegions({ onClose }: { onClose: () => void }) {
+export function ManageCatalogRegions({ onClose, backTo }: { onClose: () => void; backTo?: string }) {
     const { regions, reload } = useCatalogRegions();
     const confirm = useConfirm();
     const [parent, setParent] = useState('');
@@ -76,7 +76,7 @@ export function ManageCatalogRegions({ onClose }: { onClose: () => void }) {
     const close = () => { if (!busy) onClose(); };
 
     return <Modal open onClose={close} onCancel={close} labelledBy="catalog-regions-title">
-        <ModalHead id="catalog-regions-title" title="지역 관리" onClose={close} />
+        <ModalHead id="catalog-regions-title" title="지역 관리" onClose={close} backTo={backTo} />
         <div className="grid gap-4 p-5">
             <div className="flex flex-wrap items-center gap-2">
                 {selected && <button type="button" className="btn btn-outline" disabled={busy} onClick={() => openParent('')}>← 대지역 목록</button>}

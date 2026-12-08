@@ -1,7 +1,7 @@
 import { PlaceCategoryChips } from './PlaceCategoryChips';
 import { matchesPlaceSearch, placeSearchKeyword } from '../lib/placeSearchText';
 import { useMemo, useState } from 'react';
-import { Ellipsis, Plus, Search, X } from 'lucide-react';
+import { Plus, Search, SlidersHorizontal, X } from 'lucide-react';
 import { categoryMatches } from '../lib/placeCategories';
 import { errorMessage } from '../lib/errors';
 import type { PlaceDraft } from '../lib/placeCatalog';
@@ -35,7 +35,7 @@ import type { CatalogReport } from '../lib/catalogWorkspace';
 export function CatalogAdmin() {
     const compact = usePlaceSheetLayout();
     const { regions } = useCatalogRegions();
-    const { panel, task, dashboardOpen, openPanel, openTask, closePanel, closeTask } = useCatalogAdminPanels();
+    const { panel, task, dashboardOpen, panelBackTo, taskBackTo, openPanel, openTask, closePanel, closeTask } = useCatalogAdminPanels();
     const toast = useToast();
     const confirm = useConfirm();
     const [notice, setNotice] = useState('');
@@ -198,6 +198,9 @@ export function CatalogAdmin() {
     return (
         <>
             <div className="mb-2 flex shrink-0 flex-wrap items-center gap-2 max-md:px-3">
+                <button type="button" className="btn btn-outline btn-sm" aria-haspopup="dialog" onClick={() => openPanel({ type: 'tools' })}>
+                    <SlidersHorizontal className="size-4" aria-hidden="true" />장소 관리 도구
+                </button>
                 <button type="button" className="btn btn-outline btn-sm" onClick={() => openPanel({ type: 'dashboard' })}>작업 현황</button>
                 {!compact && <>
                     <button type="button" className="btn btn-outline btn-sm" onClick={() => openTask({ type: 'workspace', section: 'reports' })}>장소 제보</button>
@@ -220,9 +223,6 @@ export function CatalogAdmin() {
                         <div className="flex items-center gap-1">
                         <button type="button" className="btn min-h-10 shrink-0 px-2 text-primary-ink max-md:hover:underline md:bg-primary md:px-3 md:text-white md:hover:bg-primary-hover" disabled={busy || loading} onClick={() => openEditor('')}>
                             <Plus className="size-4" aria-hidden="true" />새 장소
-                        </button>
-                        <button type="button" className="icon-btn" aria-haspopup="dialog" aria-label="장소 관리 도구" onClick={() => openPanel({ type: 'tools' })}>
-                            <Ellipsis className="size-5" aria-hidden="true" />
                         </button>
                         </div>
                     </header>
@@ -253,11 +253,11 @@ export function CatalogAdmin() {
                 onAction={action => {
                     switch (action) {
                         case 'dashboard': case 'bulk': case 'regions': case 'trash': case 'import':
-                            openPanel({ type: action }); break;
+                            openPanel({ type: action }, 'tools'); break;
                         case 'members': case 'reports': case 'history':
-                            openTask({ type: 'workspace', section: action }); break;
-                        case 'merge': openTask({ type: 'merge', pair: [selection, ''] }); break;
-                        case 'correction': openTask({ type: 'correction' }); break;
+                            openPanel({ type: 'workspace', section: action }, 'tools'); break;
+                        case 'merge': openPanel({ type: 'merge', pair: [selection, ''] }, 'tools'); break;
+                        case 'correction': openPanel({ type: 'correction' }, 'tools'); break;
                         case 'trip-json': case 'backup': case 'excel':
                             closePanel();
                             void run(async () => {
@@ -268,10 +268,10 @@ export function CatalogAdmin() {
                             }, '장소 목록을 내보내지 못했습니다.');
                     }
                 }} />
-            {panel?.type === 'regions' && <ManageCatalogRegions onClose={() => closePanel()} />}
-            {panel?.type === 'trash' && <CatalogTrashDialog places={trashed} onClose={() => closePanel()} onChange={reload} />}
-            {panel?.type === 'import' && <CatalogImportDialog drafts={[...drafts, ...trashed, ...merged]} onClose={() => closePanel()} onChange={reload} />}
-            {dashboardOpen && <CatalogAdminDashboard drafts={drafts} merged={merged} trashed={trashed} publications={publications} onClose={() => closePanel()}
+            {panel?.type === 'regions' && <ManageCatalogRegions onClose={closePanel} backTo={panelBackTo} />}
+            {panel?.type === 'trash' && <CatalogTrashDialog places={trashed} onClose={closePanel} backTo={panelBackTo} onChange={reload} />}
+            {panel?.type === 'import' && <CatalogImportDialog drafts={[...drafts, ...trashed, ...merged]} onClose={closePanel} backTo={panelBackTo} onChange={reload} />}
+            {dashboardOpen && <CatalogAdminDashboard drafts={drafts} merged={merged} trashed={trashed} publications={publications} onClose={closePanel} backTo={panelBackTo}
                 taskOpen={Boolean(task || editor !== null)}
                 onEdit={id => { focusPlace(id); openEditor(id); }}
                 onMerge={(first, second) => openTask({ type: 'merge', pair: [first, second] })}
@@ -280,16 +280,16 @@ export function CatalogAdmin() {
                 onFailures={placeIds => openTask({ type: 'workspace', section: 'failures', placeIds })}
                 onCorrect={placeIds => openTask({ type: 'correction', placeIds })} />}
             {task?.type === 'correction' && <CatalogCoordinateCorrection drafts={task.placeIds ? drafts.filter(place => task.placeIds?.includes(place.id)) : visibleDrafts}
-                onClose={closeTask} onApply={correctCoordinates} />}
+                onClose={closeTask} backTo={taskBackTo} onApply={correctCoordinates} />}
             {task?.type === 'workspace' && <CatalogWorkspaceDialog key={task.section} section={task.section} placeIds={task.placeIds}
-                places={drafts} reportRevision={reportRevision} onClose={closeTask} onCatalogChange={reload}
+                places={drafts} reportRevision={reportRevision} onClose={closeTask} backTo={taskBackTo} onCatalogChange={reload}
                 onNewReport={report => { openEditor(''); setProposedPlace(report); }}
                 onEdit={id => {
                     if (!drafts.some(item => item.id === id)) { toast('장소가 휴지통에 있거나 삭제되었습니다.'); return; }
                     focusPlace(id); openEditor(id);
                 }} />}
-            {panel?.type === 'bulk' && <CatalogBulkEditDialog places={visibleDrafts} onClose={() => closePanel()} onChange={reload} />}
-            {task?.type === 'merge' && <CatalogMergeDialog places={drafts} initial={task.pair} onClose={closeTask} onChange={reload} />}
+            {panel?.type === 'bulk' && <CatalogBulkEditDialog places={visibleDrafts} onClose={closePanel} backTo={panelBackTo} onChange={reload} />}
+            {task?.type === 'merge' && <CatalogMergeDialog places={drafts} initial={task.pair} onClose={closeTask} backTo={taskBackTo} onChange={reload} />}
             <CatalogPlaceEditor editorId={editor} draft={draft} proposal={editor !== null ? proposedPlace : undefined} status={editorStatus} bias={bias} busy={busy} feedback={feedback}
                 onNotice={setNotice} onClose={() => { setEditor(null); setProposedPlace(undefined); setNotice(''); }}
                 onSave={saveDraft} onDelete={() => void deleteDraft()} onArchive={() => void archiveDraft()} onToggleClosure={() => void toggleClosure()}

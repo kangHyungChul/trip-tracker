@@ -6,9 +6,10 @@ import { errorMessage } from '../lib/errors';
 import type { PlaceDraft } from '../lib/placeCatalog';
 import { Modal, ModalHead } from './Modal';
 
-export function CatalogTrashDialog({ places, onClose, onChange }: {
+export function CatalogTrashDialog({ places, onClose, backTo, onChange }: {
     places: readonly PlaceDraft[];
     onClose: () => void;
+    backTo?: string;
     onChange: () => Promise<void>;
 }) {
     const confirm = useConfirm();
@@ -41,7 +42,7 @@ export function CatalogTrashDialog({ places, onClose, onChange }: {
     }
 
     return <Modal open onClose={close} onCancel={close} labelledBy="catalog-trash-heading">
-        <ModalHead id="catalog-trash-heading" title="장소 휴지통" onClose={close} />
+        <ModalHead id="catalog-trash-heading" title="장소 휴지통" onClose={close} backTo={backTo} />
         <div className="space-y-3 p-4">
             <p className="text-sm text-muted">복구하면 휴지통에 넣기 전 공개 상태로 돌아갑니다.</p>
             {error && <p role="alert" className="text-sm text-danger">{error}</p>}

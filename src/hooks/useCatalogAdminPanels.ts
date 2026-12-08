@@ -9,12 +9,14 @@ type AdminPanel = { type: 'tools' | 'regions' | 'trash' | 'import' | 'dashboard'
 export function useCatalogAdminPanels() {
     const [panel, setPanel] = useState<AdminPanel>();
     const [task, setTask] = useState<TaskPanel>();
+    const [fromTools, setFromTools] = useState(false);
     const dashboardOpen = panel?.type === 'dashboard';
     const active = dashboardOpen ? task : panel;
 
-    function openPanel(next: AdminPanel) {
+    function openPanel(next: AdminPanel, origin?: 'tools') {
         setTask(undefined);
         setPanel(next);
+        setFromTools(origin === 'tools');
     }
 
     function openTask(next: TaskPanel) {
@@ -24,7 +26,8 @@ export function useCatalogAdminPanels() {
 
     function closePanel() {
         setTask(undefined);
-        setPanel(undefined);
+        setPanel(fromTools ? { type: 'tools' } : undefined);
+        setFromTools(false);
     }
 
     function closeTask() {
@@ -32,5 +35,7 @@ export function useCatalogAdminPanels() {
         else closePanel();
     }
 
-    return { panel, task: active, dashboardOpen, openPanel, openTask, closePanel, closeTask };
+    const panelBackTo = fromTools ? '장소 관리 도구로 돌아가기' : undefined;
+    const taskBackTo = dashboardOpen ? '작업 현황으로 돌아가기' : panelBackTo;
+    return { panel, task: active, dashboardOpen, panelBackTo, taskBackTo, openPanel, openTask, closePanel, closeTask };
 }

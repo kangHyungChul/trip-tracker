@@ -12,10 +12,11 @@ type Operation = { index: number; id: string; before: Record<string, unknown> | 
 const MAX_FILE_BYTES = 10_000_000;
 const idPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-export function CatalogImportDialog({ drafts, onChange, onClose }: {
+export function CatalogImportDialog({ drafts, onChange, onClose, backTo }: {
     drafts: readonly PlaceDraft[];
     onChange: () => Promise<void>;
     onClose: () => void;
+    backTo?: string;
 }) {
     const [rows, setRows] = useState<Row[]>([]);
     const [error, setError] = useState('');
@@ -86,7 +87,7 @@ export function CatalogImportDialog({ drafts, onChange, onClose }: {
     }
 
     return <Modal open size="wide" onClose={close} onCancel={close} labelledBy="catalog-import-title">
-        <ModalHead id="catalog-import-title" title="JSON 가져오기 및 변경 검토" onClose={close} />
+        <ModalHead id="catalog-import-title" title="JSON 가져오기 및 변경 검토" onClose={close} backTo={backTo} />
         <div className="grid gap-3 p-4">
             <p className="text-sm text-muted">여행 v3 JSON과 관리자 장소 백업을 지원합니다. 적용할 장소와 항목을 선택하세요. 신규 장소는 비공개 초안으로 등록됩니다.</p>
             <label className="grid gap-1 text-sm font-semibold">JSON 파일

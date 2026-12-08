@@ -14,9 +14,10 @@ import { Modal, ModalFooter, ModalHead } from './Modal';
 type Action = 'category' | 'region' | 'icon' | 'publish' | 'unpublish';
 const actionNames = { category: '카테고리', region: '지역', icon: '지도 아이콘', publish: '공개', unpublish: '공개 중단' };
 
-export function CatalogBulkEditDialog({ places, onClose, onChange }: {
+export function CatalogBulkEditDialog({ places, onClose, backTo, onChange }: {
     places: readonly PlaceDraft[];
     onClose: () => void;
+    backTo?: string;
     onChange: () => Promise<void>;
 }) {
     const confirm = useConfirm();
@@ -62,7 +63,7 @@ export function CatalogBulkEditDialog({ places, onClose, onChange }: {
     }
 
     return <Modal open labelledBy="catalog-bulk-title" onClose={close} onCancel={close} size="wide">
-        <ModalHead id="catalog-bulk-title" title="장소 선택 일괄 편집" onClose={close} />
+        <ModalHead id="catalog-bulk-title" title="장소 선택 일괄 편집" onClose={close} backTo={backTo} />
         <fieldset className="grid gap-3 p-4" disabled={busy}>
             <label className="grid gap-1 text-sm font-semibold">변경 항목
                 <select className="place-field" value={action} onChange={event => setAction(event.target.value as Action)}>
