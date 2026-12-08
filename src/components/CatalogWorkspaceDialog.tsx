@@ -4,8 +4,10 @@ import { errorMessage } from '../lib/errors';
 import {
     dismissCatalogFailure, listCatalogFailures, listCatalogHistory, listCatalogMembers, listCatalogReports, reportReasons, resolveCatalogReport,
     undoCatalogHistory, updateCatalogMemberRole, type CatalogHistory, type CatalogMember, type CatalogReport,
-    type MemberRole, type ReportStatus,
+    type ReportStatus,
 } from '../lib/catalogWorkspace';
+import { useMemberAccount } from '../hooks/useMemberAccount';
+import { memberRoleLabels, type AssignableMemberRole } from '../lib/memberRole';
 import { catalogImportFields } from '../lib/catalogDataImport';
 import { Modal, ModalHead } from './Modal';
 
@@ -76,13 +78,14 @@ function Feedback({ error, loading, empty }: { error: string; loading: boolean; 
 }
 
 function Members() {
+    const { role: currentRole } = useMemberAccount();
     const confirm = useConfirm();
     const [query, setQuery] = useState('');
     const [busy, setBusy] = useState(false);
     const fetchRows = useCallback(() => listCatalogMembers(query), [query]);
     const { rows, error, loading, refresh, setError } = useWorkspaceRows(fetchRows);
 
-    async function change(member: CatalogMember, role: MemberRole) {
+    async function change(member: CatalogMember, role: AssignableMemberRole) {
         if (role === member.role || busy) return;
         if (!await confirm({ title: '회원 권한을 변경할까요?', message: `${member.email ?? '이메일 없음'} · ${role === 'admin' ? '관리자로 지정' : '일반 회원으로 변경'}`,
             confirmLabel: '권한 변경', danger: role === 'admin' })) return;
@@ -108,10 +111,14 @@ function Members() {
                 <p className="break-all text-sm font-semibold">{member.email ?? '이메일 없음'}</p>
                 <p className="text-xs text-muted">{member.confirmed ? '이메일 인증 완료' : '이메일 인증 대기'}</p>
             </div>
-            <select aria-label={(member.email ?? member.user_id) + ' 권한'} value={member.role} disabled={busy || loading}
-                onChange={event => void change(member, event.target.value as MemberRole)} className="place-field">
+            {member.role === 'super_admin' || currentRole !== 'super_admin'
+                ? <span className="rounded-md bg-primary-soft px-2 py-1 text-sm font-semibold text-primary-ink">
+                    {memberRoleLabels[member.role]}{member.role === 'super_admin' && ' · 등급 고정'}
+                </span>
+                : <select aria-label={(member.email ?? member.user_id) + ' 권한'} value={member.role} disabled={busy || loading}
+                onChange={event => void change(member, event.target.value as AssignableMemberRole)} className="place-field">
                 <option value="member">회원</option><option value="admin">관리자</option>
-            </select>
+            </select>}
         </li>)}</ul>
         {rows.length === 100 && <p className="text-sm text-muted">처음 100명입니다. 이메일로 검색해 대상을 좁힐 수 있습니다.</p>}
     </>;

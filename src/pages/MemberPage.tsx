@@ -5,6 +5,7 @@ import type { User } from '@supabase/supabase-js';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { AppHeader } from '../components/AppHeader';
 import { getMemberClient, memberAuthConfigured, signupRedirectUrl } from '../lib/memberAuth';
+import { isAdminRole, memberRoleLabels } from '../lib/memberRole';
 
 export function MemberPage({ admin }: { admin: boolean }) {
     const { user, sessionError, role } = useMemberAccount();
@@ -75,7 +76,7 @@ export function MemberPage({ admin }: { admin: boolean }) {
     }
 
     return (
-        <div className={admin && user && role === 'admin' ? "max-md:flex max-md:h-dvh max-md:flex-col max-md:overflow-hidden" : undefined}>
+        <div className={admin && user && isAdminRole(role) ? "max-md:flex max-md:h-dvh max-md:flex-col max-md:overflow-hidden" : undefined}>
             <AppHeader />
             {admin && user ? <AccountDetails key={user.id} user={user} admin busy={busy} onSignOut={signOut} error={error} /> : (
             <main className="mx-auto w-full max-w-md px-5 py-12 max-phone:py-6">
@@ -125,7 +126,7 @@ function AccountDetails({ user, admin, busy, onSignOut, error }: {
 }) {
     const { role } = useMemberAccount();
 
-    if (admin && role === 'admin') {
+    if (admin && isAdminRole(role)) {
         return (
             <main className="mx-auto w-full max-w-[1680px] max-md:flex max-md:min-h-0 max-md:flex-1 max-md:flex-col md:px-7 md:py-6 lg:px-9">
                 <header className="mb-3 flex shrink-0 flex-wrap items-end justify-between gap-2 px-3 pt-3 md:mb-5 md:gap-4 md:px-0 md:pt-0">
@@ -149,9 +150,9 @@ function AccountDetails({ user, admin, busy, onSignOut, error }: {
             {role === 'loading' && <LoadingSkeleton label="회원 권한 확인 중" count={1} />}
             {role === 'error' && <p role="alert">회원 권한을 확인하지 못했습니다. 새로고침해 주세요.</p>}
             {role === 'member' && (admin ? <p role="alert">관리자 권한이 필요한 화면입니다.</p> : <span className="w-fit rounded-md bg-sunken px-2 py-0.5 text-xs font-semibold">일반 회원</span>)}
-            {role === 'admin' && <span className="w-fit rounded-md bg-primary-soft px-2 py-0.5 text-xs font-semibold text-primary-ink">관리자</span>}
+            {isAdminRole(role) && <span className="w-fit rounded-md bg-primary-soft px-2 py-0.5 text-xs font-semibold text-primary-ink">{memberRoleLabels[role]}</span>}
             <div className="flex flex-wrap gap-2">
-                {role === 'admin' && !admin && <a className="btn btn-primary" href="#/admin">장소 관리</a>}
+                {isAdminRole(role) && !admin && <a className="btn btn-primary" href="#/admin">장소 관리</a>}
                 {admin && <a className="btn btn-outline" href="#/account">내 계정</a>}
                 <button type="button" className="btn btn-outline" disabled={busy} onClick={onSignOut}>로그아웃</button>
             </div>

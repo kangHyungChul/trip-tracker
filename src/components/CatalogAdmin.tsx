@@ -267,15 +267,16 @@ export function CatalogAdmin() {
             {importOpen && <CatalogImportDialog drafts={[...drafts, ...trashed, ...merged]} onClose={() => setImportOpen(false)} onChange={reload} />}
             {correcting && <CatalogCoordinateCorrection drafts={visibleDrafts} onClose={() => setCorrecting(false)} onApply={correctCoordinates} />}
             {dashboardOpen && <CatalogAdminDashboard drafts={drafts} merged={merged} publications={publications} onClose={() => setDashboardOpen(false)}
-                onEdit={id => { setDashboardOpen(false); focusPlace(id); openEditor(id); }}
-                onMerge={(first, second) => { setDashboardOpen(false); setMergePair([first, second]); }}
-                onReports={() => { setDashboardOpen(false); setWorkspace('reports'); }}
-                onHistory={() => { setDashboardOpen(false); setWorkspace('history'); }}
-                onFailures={() => { setDashboardOpen(false); setWorkspace('failures'); }} />}
+                taskOpen={Boolean(workspace || mergePair || editor !== null)}
+                onEdit={id => { focusPlace(id); openEditor(id); }}
+                onMerge={(first, second) => setMergePair([first, second])}
+                onReports={() => setWorkspace('reports')}
+                onHistory={() => setWorkspace('history')}
+                onFailures={() => setWorkspace('failures')} />}
             {workspace && <CatalogWorkspaceDialog key={workspace} section={workspace} onClose={() => setWorkspace(undefined)} onCatalogChange={reload}
                 onEdit={id => {
-                    if (!drafts.some(item => item.id === id)) { setWorkspace(undefined); setNotice('장소가 휴지통에 있거나 삭제되었습니다.'); return; }
-                    setWorkspace(undefined); focusPlace(id); openEditor(id);
+                    if (!drafts.some(item => item.id === id)) { toast('장소가 휴지통에 있거나 삭제되었습니다.'); return; }
+                    focusPlace(id); openEditor(id);
                 }} />}
             {bulkOpen && <CatalogBulkEditDialog places={visibleDrafts} onClose={() => setBulkOpen(false)} onChange={reload} />}
             {mergePair && <CatalogMergeDialog places={drafts} initial={mergePair} onClose={() => setMergePair(undefined)} onChange={reload} />}

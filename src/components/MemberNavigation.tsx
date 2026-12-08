@@ -1,6 +1,7 @@
 import { Compass, MapPinned, UserRound, WalletCards } from 'lucide-react';
 import { useHashRoute } from '../hooks/useHashRoute';
 import { useMemberAccount } from '../hooks/useMemberAccount';
+import { isAdminRole } from '../lib/memberRole';
 
 export function MemberNavigationLinks({ onNavigate }: { onNavigate: () => void }) {
     const { user, role } = useMemberAccount();
@@ -9,7 +10,7 @@ export function MemberNavigationLinks({ onNavigate }: { onNavigate: () => void }
         { href: '#/', label: '나의 여행', page: 'home', Icon: WalletCards },
         { href: '#/places', label: '장소 탐색', page: 'places', Icon: Compass },
         { href: '#/account', label: user ? '내 계정' : '로그인 · 회원가입', page: 'account', Icon: UserRound },
-        ...(user && role === 'admin' ? [{ href: '#/admin', label: '장소 관리', page: 'admin', Icon: MapPinned }] : []),
+        ...(user && isAdminRole(role) ? [{ href: '#/admin', label: '장소 관리', page: 'admin', Icon: MapPinned }] : []),
     ];
     return <nav aria-label="주 메뉴" className="grid gap-0.5">
         {links.map(({ href, label, page, Icon }) => <a key={href} href={href} onClick={onNavigate}

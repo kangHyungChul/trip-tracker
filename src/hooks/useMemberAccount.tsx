@@ -2,9 +2,10 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { getMemberClient } from '../lib/memberAuth';
 import { setTripMemberId, tripMemberId } from '../lib/storage';
 import { useMemberSession } from './useMemberSession';
+import { isAdminRole, type MemberRole } from '../lib/memberRole';
 
-type MemberRole = 'loading' | 'member' | 'admin' | 'error';
-type MemberAccount = ReturnType<typeof useMemberSession> & { role: MemberRole };
+type AccountRole = MemberRole | 'loading' | 'error';
+type MemberAccount = ReturnType<typeof useMemberSession> & { role: AccountRole };
 const MemberAccountContext = createContext<MemberAccount>({ user: undefined, sessionError: '', role: 'loading' });
 
 function prepareTripAccount(id: string | undefined) {
@@ -19,13 +20,13 @@ function prepareTripAccount(id: string | undefined) {
 export function MemberAccountProvider({ children }: { children: ReactNode }) {
     const session = useMemberSession(prepareTripAccount);
     const userId = session.user?.id;
-    const [checked, setChecked] = useState<{ id: string; role: MemberRole }>();
+    const [checked, setChecked] = useState<{ id: string; role: AccountRole }>();
     useEffect(() => {
         if (!userId) return;
         let active = true;
         void getMemberClient().then(async client => {
             const { data, error } = await client.from('member_roles').select('role').eq('user_id', userId).maybeSingle();
-            if (active) setChecked({ id: userId, role: error ? 'error' : data?.role === 'admin' ? 'admin' : 'member' });
+            if (active) setChecked({ id: userId, role: error ? 'error' : isAdminRole(data?.role) ? data.role : 'member' });
         }).catch(() => {
             if (active) setChecked({ id: userId, role: 'error' });
         });

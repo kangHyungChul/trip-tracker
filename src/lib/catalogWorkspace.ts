@@ -1,7 +1,6 @@
 import { getMemberClient } from './memberAuth';
 import type { CatalogPlaceUsage } from './catalogAdmin';
-
-export type MemberRole = 'member' | 'admin';
+import type { AssignableMemberRole, MemberRole } from './memberRole';
 export type CatalogMember = { user_id: string; email: string | null; role: MemberRole; confirmed: boolean };
 export type ReportStatus = 'open' | 'resolved' | 'dismissed';
 export const reportReasons = { location: '잘못된 위치', closed: '폐업', hours: '영업시간 오류', other: '기타' } as const;
@@ -14,6 +13,8 @@ export type ImportFailure = { place_id: string; place_name: string; reason: stri
 function workspaceError(error: { code?: string; message: string }) {
     const messages: Record<string, string> = {
         catalog_admin_required: '관리자만 사용할 수 있습니다.',
+        catalog_super_admin_required: '슈퍼관리자만 회원 등급을 변경할 수 있습니다.',
+        catalog_super_admin_locked: '슈퍼관리자 등급은 회원관리에서 변경할 수 없습니다.',
         catalog_last_admin: '마지막 관리자의 권한은 해제할 수 없습니다.',
         catalog_import_conflict: '조회 이후 변경된 장소입니다. 최신 내용을 다시 확인해 주세요.',
         catalog_history_live_snapshot_missing: '이 작업의 이전 공개 좌표 기록이 없어 되돌릴 수 없습니다.',
@@ -41,7 +42,7 @@ export const recordCatalogFailure = (id: string, reason: string) => workspace('r
 export const listCatalogFailures = () => workspace<ImportFailure[]>('failures');
 export const dismissCatalogFailure = (id: string) => workspace('dismiss-failure', undefined, id);
 export const listCatalogMembers = (query: string) => workspace<CatalogMember[]>('members', query);
-export const updateCatalogMemberRole = (id: string, role: MemberRole) => workspace('role', role, id);
+export const updateCatalogMemberRole = (id: string, role: AssignableMemberRole) => workspace('role', role, id);
 export const listCatalogReports = (status: ReportStatus) => workspace<CatalogReport[]>('reports', status);
 export const resolveCatalogReport = (id: string, status: Exclude<ReportStatus, 'open'>) => workspace('resolve-report', status, id);
 export const setCatalogClosure = (id: string, closed: boolean) => workspace('closure', closed ? 'closed' : 'open', id);
