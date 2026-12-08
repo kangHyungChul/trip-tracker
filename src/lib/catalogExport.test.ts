@@ -1,0 +1,28 @@
+import { expect, it } from 'vitest';
+import { catalogExcelBlob, catalogExportTrip } from './catalogExport';
+import { catalogDraftsFromTrip, type PlaceDraft } from './placeCatalog';
+import { parseTrip } from './trip';
+
+it('내보낸 장소 목록을 기존 여행 JSON 검증기와 관리자 가져오기가 읽는다', () => {
+    const place: PlaceDraft = {
+        id: 'place-1', name: '검증 카페', local_name: '喫茶店', category: 'cafe', aliases: '',
+        address: '函館市', lat: 41.77, lng: 140.73, description: '설명', hours: '09:00–18:00',
+        website: 'https://example.com/', review_note: '내부 메모',
+    };
+    const json = catalogExportTrip([place]);
+    const decoded = JSON.parse(JSON.stringify(json));
+    expect(parseTrip(decoded).candidates).toMatchObject([{
+        name: place.name, localQuery: place.local_name, query: '검증 카페 函館市',
+        catalogPlaceId: place.id, lat: place.lat, lng: place.lng,
+    }]);
+    expect(catalogDraftsFromTrip(decoded, [])).toMatchObject([{
+        name: place.name, local_name: place.local_name, category: place.category, lat: place.lat, lng: place.lng,
+    }]);
+});
+
+it('Excel 통합 문서를 생성한다', async () => {
+    const blob = await catalogExcelBlob([{ label: '하코다테', places: [] }], new Map());
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    expect([...bytes.slice(0, 4)]).toEqual([0x50, 0x4b, 0x03, 0x04]);
+    expect(new TextDecoder().decode(bytes)).toContain('xl/worksheets/sheet1.xml');
+});

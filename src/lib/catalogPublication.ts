@@ -1,6 +1,7 @@
 import type { CatalogPlace } from './placeCatalog';
 
 export type CatalogPublication = 'draft' | 'published' | 'pending';
+export const publicationLabels = { draft: '비공개 초안', published: '공개 중', pending: '공개 대기' };
 
 function normalizedDetails(value: unknown): unknown {
     if (Array.isArray(value)) return value.map(normalizedDetails);

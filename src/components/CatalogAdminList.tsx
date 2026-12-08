@@ -3,11 +3,9 @@ import { Pencil } from 'lucide-react';
 import type { groupCatalogPlaces } from '../lib/catalogRegions';
 import { catalogPlaceMarker, type PlaceDraft } from '../lib/placeCatalog';
 import { placeCategoryLabel } from '../lib/placeCategories';
-import type { CatalogPublication } from '../lib/catalogPublication';
+import { publicationLabels, type CatalogPublication } from '../lib/catalogPublication';
 import { CatalogRegionList } from './CatalogRegionList';
 import { PlaceCategoryIcon } from './PlaceCategoryIcon';
-
-export const publicationLabels = { draft: '비공개 초안', published: '공개 중', pending: '공개 대기' };
 
 export function CatalogAdminList({ groups, selection, publications, busy, reveal, onSelect, onEdit }: {
     groups: ReturnType<typeof groupCatalogPlaces<PlaceDraft>>;

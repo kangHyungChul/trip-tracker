@@ -11,7 +11,10 @@ const safeFileName = (text: string) => text.replace(/[\\/:*?"<>|\s]+/g, '-').rep
 
 /** 텍스트를 파일로 내려받기 (임시 링크를 만들어 클릭) */
 export function downloadText(fileName: string, text: string) {
-    const blob = new Blob([text], { type: 'application/json' });
+    downloadBlob(fileName, new Blob([text], { type: 'application/json' }));
+}
+
+export function downloadBlob(fileName: string, blob: Blob) {
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
     link.download = fileName;

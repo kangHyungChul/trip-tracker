@@ -5,12 +5,12 @@ import { Ellipsis, Plus, Search, X } from 'lucide-react';
 import { categoryMatches } from '../lib/placeCategories';
 import { errorMessage } from '../lib/errors';
 import type { PlaceDraft } from '../lib/placeCatalog';
-import type { CatalogPublication } from '../lib/catalogPublication';
+import { publicationLabels, type CatalogPublication } from '../lib/catalogPublication';
 import { useToast } from '../hooks/useToast';
 import { useConfirm } from '../hooks/useConfirm';
 import { useCatalogAdminData } from '../hooks/useCatalogAdminData';
 import { LoadingSkeleton } from './LoadingSkeleton';
-import { CatalogAdminList, publicationLabels } from './CatalogAdminList';
+import { CatalogAdminList } from './CatalogAdminList';
 import { CatalogPlaceEditor } from './CatalogPlaceEditor';
 import { Modal, ModalHead } from './Modal';
 import { PlaceMapLayout, usePlaceSheetLayout } from './PlaceMapLayout';
@@ -19,6 +19,7 @@ import { CatalogPlacesMap } from './CatalogPlacesMap';
 import { CatalogRegionFilters } from './CatalogRegionFilters';
 import { ManageCatalogRegions } from './ManageCatalogRegions';
 import { CatalogCoordinateCorrection } from './CatalogCoordinateCorrection';
+import { downloadCatalogExcel, downloadCatalogJson } from '../lib/catalogExport';
 import { useCatalogRegions } from '../hooks/useCatalogRegions';
 import { ALL_CATALOG_REGIONS, groupCatalogPlaces, matchesCatalogRegion } from '../lib/catalogRegions';
 
@@ -212,6 +213,17 @@ export function CatalogAdmin() {
                         onClick={() => { setToolsOpen(false); setCorrecting(true); }}>좌표 일괄 보정</button>
                     <button type="button" className="btn btn-outline" disabled={busy || loading}
                         onClick={() => { setToolsOpen(false); fileInput.current?.click(); }}>JSON 가져오기</button>
+                    <fieldset className="grid gap-2 rounded-lg border border-line p-3" disabled={busy || loading || !visibleDrafts.length}>
+                        <legend className="px-1 text-sm font-semibold">현재 목록 내보내기 ({visibleDrafts.length}곳)</legend>
+                        <button type="button" className="btn btn-outline" onClick={() => {
+                            setToolsOpen(false);
+                            void run(async () => downloadCatalogJson(groupedDrafts.flatMap(group => group.places)), 'JSON을 내보내지 못했습니다.');
+                        }}>JSON 다운로드</button>
+                        <button type="button" className="btn btn-outline" onClick={() => {
+                            setToolsOpen(false);
+                            void run(() => downloadCatalogExcel(groupedDrafts, publications), 'Excel을 내보내지 못했습니다.');
+                        }}>Excel 다운로드</button>
+                    </fieldset>
                 </div>
             </Modal>
             <input ref={fileInput} hidden type="file" accept=".json,application/json" onChange={event => {
