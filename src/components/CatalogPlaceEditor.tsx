@@ -14,6 +14,7 @@ import type { CatalogPublication } from '../lib/catalogPublication';
 import type { LatLng } from '../lib/coordinates';
 import type { CatalogPlace, PlaceDraft } from '../lib/placeCatalog';
 import { uploadCatalogImage, validateCatalogImages, type CatalogImage } from '../lib/catalogImages';
+import { catalogMenu } from '../lib/catalogDetails';
 import { CatalogImageManager } from './CatalogImageGallery';
 import { CatalogUsage } from './CatalogUsage';
 import type { CatalogReport } from '../lib/catalogWorkspace';
@@ -120,6 +121,18 @@ export function CatalogPlaceEditor({ editorId, draft, proposal, status, bias, bu
         setUploading(true);
         try {
             const input = readCatalogPlaceForm(data, id);
+            const menuFiles = data.getAll('menu_photo_file').filter((_, index) => String(data.getAll('menu_name')[index] ?? '').trim());
+            const menu = catalogMenu(input.category_details);
+            for (const [index, item] of menu.entries()) {
+                const file = menuFiles[index];
+                if (file instanceof File && file.size) {
+                    const path = uploads.get(file) ?? await uploadCatalogImage(id, file);
+                    uploads.set(file, path);
+                    item.photoPath = path;
+                    item.photo = '';
+                }
+            }
+            if (input.category_details?.menuItems) input.category_details.menuItems = menu;
             input.image_paths = [];
             for (const image of images) {
                 if ('path' in image) {

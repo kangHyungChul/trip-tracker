@@ -3,7 +3,7 @@ import { isRecord } from './record';
 import { isLatLng } from './coordinates';
 import { isStopIcon } from './stopIcons';
 import { isIconColor } from './iconColors';
-import type { CatalogMenuItem } from './catalogDetails';
+import { isCatalogMenuPhotoPath, type CatalogMenuItem } from './catalogDetails';
 import { googleMapsLink } from './links';
 
 export const CATALOG_BACKUP_FORMAT = 'trip-tracker-catalog';
@@ -87,6 +87,7 @@ function readBackupPlace(value: unknown, row: number): CatalogImportEntry['place
             if (typeof detail === 'string') place.category_details[key] = detail;
             else if (Array.isArray(detail) && detail.every(item => isRecord(item) && typeof item.name === 'string'
                 && typeof item.price === 'string' && typeof item.photo === 'string'
+                && (item.photoPath === undefined || isCatalogMenuPhotoPath(item.photoPath))
                 && (item.featured === undefined || typeof item.featured === 'boolean'))) place.category_details[key] = detail as CatalogMenuItem[];
             else throw fail();
         }

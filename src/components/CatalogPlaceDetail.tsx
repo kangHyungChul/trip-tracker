@@ -1,9 +1,9 @@
-import { catalogDetailText, catalogMenu, catalogMenuPhoto, categoryPlaceFields, hasCatalogMenu } from '../lib/catalogDetails';
+import { catalogDetailText, catalogMenu, catalogMenuPhoto, categoryPlaceFields, formatCatalogMenuPrice, hasCatalogMenu, isCatalogMenuPhotoPath } from '../lib/catalogDetails';
 import { catalogPlaceMapsUrl, type CatalogPlace } from '../lib/placeCatalog';
 import { Globe, MapPin } from 'lucide-react';
 import { safeURL } from '../lib/links';
 import type { ReactNode } from 'react';
-import { CatalogImageGallery } from './CatalogImageGallery';
+import { CatalogImageGallery, useSignedImageUrls } from './CatalogImageGallery';
 import type { CatalogImage } from '../lib/catalogImages';
 
 /** 장소 상세의 바로가기 버튼 모양 (지도 열기·공식 사이트·저장) */
@@ -23,8 +23,8 @@ export function hasEmbeddedCatalogDetails(place: CatalogPlace) {
 }
 
 /** embedded: 주소·영업·바로가기가 상세 패널에 이미 표시됩니다. */
-export function CatalogPlaceDetail({ place, actions, images, hideImages = false, embedded = false, hideAddress = false }: {
-    place: CatalogPlace; actions?: ReactNode; images?: readonly CatalogImage[]; hideImages?: boolean; embedded?: boolean; hideAddress?: boolean;
+export function CatalogPlaceDetail({ place, actions, images, currency, hideImages = false, embedded = false, hideAddress = false }: {
+    place: CatalogPlace; actions?: ReactNode; images?: readonly CatalogImage[]; currency?: string; hideImages?: boolean; embedded?: boolean; hideAddress?: boolean;
 }) {
     const website = safeURL(place.website);
     return <>
@@ -37,7 +37,7 @@ export function CatalogPlaceDetail({ place, actions, images, hideImages = false,
             </div>
         ))}
     </dl>
-    {hasCatalogMenu(place.category) && <PlaceMenu details={place.category_details} />}
+    {hasCatalogMenu(place.category) && <PlaceMenu details={place.category_details} currency={currency} />}
         {/* 아이콘 위·글자 아래의 같은 폭 버튼 한 줄 (휴대폰에서도 줄바꿈 없이) */}
         {!embedded && <div className="grid min-w-0 grid-flow-col auto-cols-fr gap-2 sm:w-fit sm:max-w-full sm:auto-cols-[minmax(0,7.5rem)]">
             <a className={PLACE_ACTION} target="_blank" rel="noopener noreferrer"
@@ -52,19 +52,20 @@ export function CatalogPlaceDetail({ place, actions, images, hideImages = false,
     </>;
 }
 
-function PlaceMenu({ details }: { details: CatalogPlace['category_details'] }) {
+function PlaceMenu({ details, currency }: { details: CatalogPlace['category_details']; currency?: string }) {
     const items = catalogMenu(details);
+    const urls = useSignedImageUrls(items.flatMap(item => isCatalogMenuPhotoPath(item.photoPath) ? [{ path: item.photoPath }] : []));
     if (!items.length) return null;
     return <section aria-label="메뉴" className="grid gap-3">
         <h3 className="font-semibold">메뉴</h3>
         <ul className="grid gap-2 sm:grid-cols-2">
             {items.map((item, index) => {
-                const photo = catalogMenuPhoto(item.photo);
+                const photo = item.photoPath ? urls?.[item.photoPath] : catalogMenuPhoto(item.photo);
                 return <li key={index} className="flex min-w-0 items-center gap-3 rounded-lg border border-line p-2.5">
                     {photo && <img src={photo} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-16 shrink-0 rounded-md object-cover" />}
                     <div className="min-w-0 break-words text-sm">
                         <p className="font-semibold">{item.name}{item.featured === true && <span className="ml-2 rounded bg-primary-soft px-1.5 py-0.5 text-xs text-primary-ink">대표 메뉴</span>}</p>
-                        {item.price && <p className="text-muted">{item.price}</p>}
+                        {item.price && <p className="text-muted">{formatCatalogMenuPrice(item.price, currency)}</p>}
                     </div>
                 </li>;
             })}

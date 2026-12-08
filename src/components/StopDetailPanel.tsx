@@ -94,12 +94,13 @@ function DetailActions({ children }: { children: ReactNode }) {
         className="drag-scroll flex min-w-0 gap-2 overflow-x-auto px-4 [scrollbar-width:none]">{children}</div>;
 }
 
-export function StopDetailPanel({ stop, place, linked, loading, date, timeZone, checkedAt, onEdit, canReport }: {
+export function StopDetailPanel({ stop, place, linked, loading, date, currency, timeZone, checkedAt, onEdit, canReport }: {
     stop: Stop;
     place?: CatalogPlace;
     linked: boolean;
     loading: boolean;
     date: string;
+    currency: string;
     timeZone?: string;
     checkedAt?: string;
     onEdit?: () => void;
@@ -141,31 +142,32 @@ export function StopDetailPanel({ stop, place, linked, loading, date, timeZone, 
 
         <div className="px-4"><StopWeather stop={stop} date={date} timeZone={timeZone} /></div>
 
-        <CatalogMore place={place} loading={loading} linked={linked} />
+        <CatalogMore place={place} loading={loading} linked={linked} currency={currency} />
         {canReport && place && <div className="px-4"><PlaceErrorReport key={place.id} place={place} /></div>}
     </div>;
 }
 
 /** 등록 장소의 소개·메뉴 등 (접어 둔 '정보 더보기') */
-function CatalogMore({ place, loading, linked }: { place?: CatalogPlace; loading: boolean; linked: boolean }) {
+function CatalogMore({ place, loading, linked, currency }: { place?: CatalogPlace; loading: boolean; linked: boolean; currency: string }) {
     if (place ? !hasEmbeddedCatalogDetails(place) : !loading && !linked) return null;
     return <div className="px-4">
         {place ? <details className="group rounded-xl border border-line">
             <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center gap-1 font-semibold [&::-webkit-details-marker]:hidden">
                 정보 더보기<ChevronRight className="size-4 transition-transform group-open:rotate-90" aria-hidden="true" />
             </summary>
-            <div className="grid gap-4 border-t border-line p-4"><CatalogPlaceDetail place={place} hideImages embedded /></div>
+            <div className="grid gap-4 border-t border-line p-4"><CatalogPlaceDetail place={place} currency={currency} hideImages embedded /></div>
         </details> : loading ? <p role="status" className="text-muted">등록된 장소 정보 불러오는 중…</p>
             : linked && <p className="text-muted">공개 장소를 불러오지 못했습니다. 여행에 저장된 정보를 표시합니다.</p>}
     </div>;
 }
 
 /** 후보 상세 본문: 일정 상세와 같은 구성 (사진 → 바로가기 → 정보 목록 → 정보 더보기) */
-export function CandidateDetailPanel({ candidate, place, linked, loading, onSchedule, onEdit, canReport }: {
+export function CandidateDetailPanel({ candidate, place, linked, loading, currency, onSchedule, onEdit, canReport }: {
     candidate: Candidate;
     place?: CatalogPlace;
     linked: boolean;
     loading: boolean;
+    currency: string;
     onSchedule?: () => void;
     onEdit?: () => void;
     canReport?: boolean;
@@ -202,7 +204,7 @@ export function CandidateDetailPanel({ candidate, place, linked, loading, onSche
             </InfoRow>}
         </ul>
 
-        <CatalogMore place={place} loading={loading} linked={linked} />
+        <CatalogMore place={place} loading={loading} linked={linked} currency={currency} />
         {canReport && place && <div className="px-4"><PlaceErrorReport key={place.id} place={place} /></div>}
         {onSchedule && !place?.closed_at && <div className="border-t border-line px-4 pt-3">
             <button type="button" onClick={onSchedule} className="btn btn-primary w-full">

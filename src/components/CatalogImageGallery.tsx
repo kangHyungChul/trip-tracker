@@ -9,7 +9,7 @@ const imageKey = (image: CatalogImage) => 'path' in image ? image.path : image.p
 const CatalogPhotoSwiper = lazy(() => import('./CatalogPhotoSwiper'));
 
 /** 저장된 사진 경로 → 잠시 쓸 수 있는 주소. 주소가 5분 뒤 만료되므로 4분마다 새로 받습니다. 실패하면 빈 객체 */
-function useSignedImageUrls(images: readonly CatalogImage[]) {
+export function useSignedImageUrls(images: readonly CatalogImage[]) {
     const signatureKey = JSON.stringify(images.flatMap(image => 'path' in image ? [image.path] : []).sort());
     const [urls, setUrls] = useState<Record<string, string>>();
     useEffect(() => {

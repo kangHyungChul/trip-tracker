@@ -68,12 +68,12 @@ export function TripDialogs({ dialog: requested, open, close: closeDialog, trip,
         <>
             {dialog?.type === 'pickStop' && day && (
                 <PlacePickerModal id="add-stop-title" title="일정에 장소 추가" subtitle={day.title} onClose={() => closeDialog('pickStop')} onRegister={() => openStopEdit(null)}>
-                    <RegisteredPlacePicker candidates={trip.candidates ?? []} initialRegion={baseRegion} onCatalog={editor.addRegisteredStop} onCandidate={id => open({ type: 'scheduleCandidate', id })} />
+                    <RegisteredPlacePicker currency={trip.currency} candidates={trip.candidates ?? []} initialRegion={baseRegion} onCatalog={editor.addRegisteredStop} onCandidate={id => open({ type: 'scheduleCandidate', id })} />
                 </PlacePickerModal>
             )}
             {dialog?.type === 'pickCandidate' && (
                 <PlacePickerModal id="add-candidate-title" title="장소 후보 추가" subtitle="여행 전체에서 함께 쓰는 후보" onClose={() => closeDialog('pickCandidate')} onRegister={() => open({ type: 'editCandidate', id: null })}>
-                    <RegisteredPlacePicker candidates={[]} initialRegion={baseRegion} target="candidate" onCatalog={editor.addRegisteredCandidate} onCandidate={() => {}} />
+                    <RegisteredPlacePicker currency={trip.currency} candidates={[]} initialRegion={baseRegion} target="candidate" onCatalog={editor.addRegisteredCandidate} onCandidate={() => {}} />
                 </PlacePickerModal>
             )}
             {dialog?.type === 'sharing' && owner && <TripCollaboratorsDialog id={trip.id} onClose={() => closeDialog('sharing')} />}

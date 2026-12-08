@@ -1,4 +1,6 @@
 import { getMemberClient } from './memberAuth';
+import { catalogMenu, isCatalogMenuPhotoPath } from './catalogDetails';
+import type { CatalogPlace } from './placeCatalog';
 
 export const MAX_CATALOG_IMAGES = 5;
 export const MAX_CATALOG_IMAGE_BYTES = 20 * 1024 * 1024;
@@ -8,6 +10,11 @@ const BUCKET = 'catalog-place-images';
 const EXTENSIONS: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
 export type CatalogImage = { path: string } | { file: File; preview: string };
+
+export function catalogImagePaths(place?: CatalogPlace) {
+    return [...(place?.image_paths ?? []), ...catalogMenu(place?.category_details)
+        .flatMap(item => isCatalogMenuPhotoPath(item.photoPath) && item.photoPath.startsWith(place?.id + '/') ? [item.photoPath] : [])];
+}
 
 export function validateCatalogImages(files: readonly File[], existingCount: number) {
     if (existingCount + files.length > MAX_CATALOG_IMAGES) throw new Error('장소 이미지는 최대 5장까지 등록할 수 있습니다.');

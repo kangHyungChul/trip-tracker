@@ -464,7 +464,7 @@ export function TripPage({ initialTrip }: TripPageProps) {
         body: <StopDetailPanel key={detailStop.id} stop={{ ...detailStop, note: tripStopNote(detailStop, trip.candidates) }}
             place={catalog.get(detailStop.id)} loading={catalogLoading}
             linked={hasCatalogLink(detailStop)} canReport={Boolean(user)}
-            date={day.date} timeZone={trip.timeZone} checkedAt={trip.checkedAt}
+            date={day.date} currency={trip.currency} timeZone={trip.timeZone} checkedAt={trip.checkedAt}
             onEdit={editable ? () => openStopEdit(detailStop.id) : undefined} />,
     } : detailCandidate ? {
         id: detailCandidate.id,
@@ -473,7 +473,7 @@ export function TripPage({ initialTrip }: TripPageProps) {
             onPrev={candidateIndex > 0 ? () => openCandidateDetail(listedCandidates[candidateIndex - 1].id) : undefined}
             onNext={candidateIndex >= 0 && candidateIndex < listedCandidates.length - 1 ? () => openCandidateDetail(listedCandidates[candidateIndex + 1].id) : undefined} />,
         body: <CandidateDetailPanel key={detailCandidate.id} candidate={detailCandidate} place={catalog.get(detailCandidate.id)} loading={catalogLoading}
-            linked={hasCatalogLink(detailCandidate)} canReport={Boolean(user)}
+            linked={hasCatalogLink(detailCandidate)} currency={trip.currency} canReport={Boolean(user)}
             onSchedule={editable ? () => setDialog({ type: 'scheduleCandidate', id: detailCandidate.id }) : undefined}
             onEdit={editable ? () => setDialog({ type: 'editCandidate', id: detailCandidate.id }) : undefined} />,
     } : undefined;

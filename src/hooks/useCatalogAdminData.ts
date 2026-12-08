@@ -7,7 +7,7 @@ import type { LatLng } from '../lib/coordinates';
 import { catalogPublication } from '../lib/catalogPublication';
 import { errorMessage } from '../lib/errors';
 import type { CatalogPlace, PlaceDraft } from '../lib/placeCatalog';
-import { removeCatalogImages } from '../lib/catalogImages';
+import { catalogImagePaths, removeCatalogImages } from '../lib/catalogImages';
 
 const byName = (a: PlaceDraft, b: PlaceDraft) => a.name.localeCompare(b.name, 'ko');
 
@@ -57,8 +57,9 @@ export function useCatalogAdminData({ onLoadError }: { onLoadError: (message: st
             working = await saveCatalogDraft(input);
             draftSaved = true;
             const paths = pendingImageRemovals.current.get(input.id) ?? new Set<string>();
-            for (const path of previousDraft?.image_paths ?? []) {
-                if (!working.image_paths?.includes(path) && !previousLive?.image_paths?.includes(path)) paths.add(path);
+            const retained = new Set([...catalogImagePaths(working), ...catalogImagePaths(previousLive)]);
+            for (const path of catalogImagePaths(previousDraft)) {
+                if (!retained.has(path)) paths.add(path);
             }
             if (paths.size) pendingImageRemovals.current.set(input.id, paths);
             setDrafts(items => [...items.filter(item => item.id !== working.id), working].sort(byName));
@@ -75,8 +76,8 @@ export function useCatalogAdminData({ onLoadError }: { onLoadError: (message: st
                 : draftSaved ? '초안은 저장됐지만 공개하지 못했습니다. ' + errorMessage(problem, '다시 시도해 주세요.')
                     : errorMessage(problem, '장소를 저장하지 못했습니다.'), { cause: problem });
         }
-        await cleanImages(input.id, previousLive?.image_paths ?? [],
-            [...(working.image_paths ?? []), ...(currentLive?.image_paths ?? [])]);
+        await cleanImages(input.id, catalogImagePaths(previousLive),
+            [...catalogImagePaths(working), ...catalogImagePaths(currentLive)]);
     }
 
     async function cleanImages(id: string, previousPaths: string[], retainedPaths: string[]) {
@@ -98,8 +99,8 @@ export function useCatalogAdminData({ onLoadError }: { onLoadError: (message: st
     async function unpublish(id: string) {
         await unpublishCatalogPlace(id);
         setPublished(items => items.filter(item => item.id !== id));
-        await cleanImages(id, published.find(item => item.id === id)?.image_paths ?? [],
-            allDrafts.find(item => item.id === id)?.image_paths ?? []);
+        await cleanImages(id, catalogImagePaths(published.find(item => item.id === id)),
+            catalogImagePaths(allDrafts.find(item => item.id === id)));
     }
 
     async function reload() {

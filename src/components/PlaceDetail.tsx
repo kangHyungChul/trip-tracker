@@ -72,7 +72,7 @@ export function PlaceDetail({ place, target, canEdit, saving }: Props) {
     }
 
     return <div className="@container grid min-w-0 grid-cols-1 gap-4 p-4">
-            <CatalogPlaceDetail place={place} hideAddress actions={<>
+            <CatalogPlaceDetail place={place} currency={trip?.currency} hideAddress actions={<>
                 {saving && <button type="button" className={PLACE_ACTION} aria-pressed={saving.saved}
                     disabled={saving.busy} onClick={() => void toggleSaved()}>
                     <Bookmark className={`size-5 ${saving.saved ? 'fill-current text-primary' : ''}`} aria-hidden="true" />{saving.saved ? '저장됨' : '저장'}

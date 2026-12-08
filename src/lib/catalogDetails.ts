@@ -1,4 +1,5 @@
 import type { CandidateCategory } from '../types';
+import { formatMoney } from './currency';
 
 const food = [['price', '가격대'], ['reservation', '예약 안내'], ['lastOrder', '라스트오더']] as const;
 const visit = [['admission', '입장료'], ['lastEntry', '마지막 입장'], ['reservation', '예약 안내'], ['entrance', '입구 안내']] as const;
@@ -17,6 +18,7 @@ export interface CatalogMenuItem {
     name: string;
     price: string;
     photo: string;
+    photoPath?: string;
     featured?: boolean;
 }
 
@@ -24,6 +26,17 @@ export type CatalogDetails = Record<string, string | CatalogMenuItem[] | undefin
 export const MAX_CATALOG_MENU_ITEMS = 10;
 export const MAX_CATALOG_MENU_NAME = 500;
 export const hasCatalogMenu = (category: CandidateCategory) => category === 'restaurant' || category === 'cafe';
+
+export function formatCatalogMenuPrice(price: string, currency?: string) {
+    const text = price.trim();
+    if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(text)) return price;
+    const amount = Number(text.replaceAll(',', ''));
+    if (!Number.isSafeInteger(Math.trunc(amount))) return price;
+    return currency ? formatMoney(amount, currency) : new Intl.NumberFormat('ko-KR').format(amount);
+}
+
+export const isCatalogMenuPhotoPath = (value: unknown): value is string =>
+    typeof value === 'string' && /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(?:jpg|png|webp)$/.test(value);
 
 export function catalogDetailText(details: CatalogDetails | undefined, key: string) {
     const value = details?.[key];
@@ -55,17 +68,23 @@ export function readCatalogMenuForm(form: FormData): CatalogMenuItem[] {
     const names = form.getAll('menu_name').map(value => String(value).trim());
     const prices = form.getAll('menu_price').map(value => String(value).trim());
     const photos = form.getAll('menu_photo').map(value => String(value).trim());
+    const paths = form.getAll('menu_photo_path').map(String);
+    const files = form.getAll('menu_photo_file');
     const featured = new Set(form.getAll('menu_featured').map(String));
     if (names.length > MAX_CATALOG_MENU_ITEMS + 1) throw new Error('기존 대표 메뉴를 포함해 최대 11개까지 저장할 수 있습니다.');
     return names.flatMap((name, index) => {
         const price = prices[index] ?? '';
         const rawPhoto = photos[index] ?? '';
+        const path = paths[index] ?? '';
+        const file = files[index];
+        const hasFile = file instanceof File && file.size > 0;
         const representative = featured.has(String(index));
-        if (!name && !price && !rawPhoto && !representative) return [];
+        if (!name && !price && !rawPhoto && !path && !hasFile && !representative) return [];
         if (!name || name.length > MAX_CATALOG_MENU_NAME || price.length > 60) throw new Error('메뉴 이름과 가격을 확인해 주세요.');
         const photo = rawPhoto ? catalogMenuPhoto(rawPhoto) : '';
         if (rawPhoto && !photo) throw new Error('메뉴 사진에는 HTTPS 이미지 주소를 입력해 주세요.');
-        return [{ name, price, photo, ...(representative ? { featured: true } : {}) }];
+        if (path && !isCatalogMenuPhotoPath(path)) throw new Error('메뉴 사진 경로를 확인해 주세요.');
+        return [{ name, price, photo, ...(path && !photo ? { photoPath: path } : {}), ...(representative ? { featured: true } : {}) }];
     });
 }
 

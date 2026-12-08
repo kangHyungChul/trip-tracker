@@ -16,8 +16,9 @@ import { CatalogPlaceDetail } from './CatalogPlaceDetail';
 import { CatalogRegionFilters } from './CatalogRegionFilters';
 import { ALL_CATALOG_REGIONS, matchesCatalogRegion, type CatalogRegionFilter } from '../lib/catalogRegions';
 
-export function RegisteredPlacePicker({ candidates, initialRegion, onCatalog, onCandidate, target = 'schedule' }:  {
+export function RegisteredPlacePicker({ candidates, currency, initialRegion, onCatalog, onCandidate, target = 'schedule' }:  {
     candidates: Candidate[];
+    currency: string;
     initialRegion?: CatalogRegionFilter;
     onCatalog: (place: CatalogPlace) => void;
     target?: 'schedule' | 'candidate';
@@ -124,7 +125,7 @@ export function RegisteredPlacePicker({ candidates, initialRegion, onCatalog, on
             </div>
             <details key={selectedPlace.id}>
                 <summary className="cursor-pointer text-sm text-primary-ink">상세 정보</summary>
-                <div className="mt-2"><CatalogPlaceDetail place={selectedPlace} /></div>
+                <div className="mt-2"><CatalogPlaceDetail place={selectedPlace} currency={currency} /></div>
             </details>
         </section>}
     </div>;
