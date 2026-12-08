@@ -7,7 +7,7 @@ import type { ReactNode, Ref } from 'react';
 import type { Candidate, Stop } from '../types';
 import type { CatalogPlace } from '../lib/placeCatalog';
 import { stopDestination } from '../lib/itinerary';
-import { gmaps } from '../lib/links';
+import { gmaps, placeMapsUrl } from '../lib/links';
 import { STOP_ICON_LABELS } from '../lib/stopIcons';
 import { dragScrollRef } from '../lib/dragScroll';
 import { placeCategoryLabel } from '../lib/placeCategories';
@@ -114,7 +114,8 @@ export function StopDetailPanel({ stop, place, linked, loading, date, timeZone, 
         <DetailActions>
             <a href={gmaps(stopDestination(stop), true, stop.mode)} target="_blank" rel="noopener noreferrer"
                 className={PILL + ' border-primary bg-primary text-white hover:bg-primary-hover'}>길찾기<span className="sr-only"> (새 창)</span></a>
-            <a href={gmaps(stop.query || stop.title)} target="_blank" rel="noopener noreferrer" className={PILL}>
+            <a href={placeMapsUrl({ ...stop, name: place?.name || stop.title, localName: place?.local_name || stop.localQuery,
+                address: place?.address, url: place?.google_maps_url || place?.website || stop.source })} target="_blank" rel="noopener noreferrer" className={PILL}>
                 <MapPin className="size-4" aria-hidden="true" />구글지도<span className="sr-only"> (새 창)</span></a>
             {stop.parkingQuery && <a href={gmaps(stop.parkingQuery, true)} target="_blank" rel="noopener noreferrer" className={PILL}>
                 <ParkingSquare className="size-4" aria-hidden="true" />주차장<span className="sr-only"> 길찾기 (새 창)</span></a>}
@@ -180,7 +181,8 @@ export function CandidateDetailPanel({ candidate, place, linked, loading, onSche
         <DetailActions>
             <a href={gmaps(destination, true, 'walking')} target="_blank" rel="noopener noreferrer"
                 className={onSchedule ? PILL : PILL + ' border-primary bg-primary text-white hover:bg-primary-hover'}>길찾기<span className="sr-only"> (새 창)</span></a>
-            <a href={gmaps(destination || candidate.name)} target="_blank" rel="noopener noreferrer" className={PILL}>
+            <a href={placeMapsUrl({ ...candidate, name: place?.name || candidate.name, localName: place?.local_name || candidate.localQuery,
+                address: place?.address, url: place?.google_maps_url || place?.website || candidate.source })} target="_blank" rel="noopener noreferrer" className={PILL}>
                 <MapPin className="size-4" aria-hidden="true" />구글지도<span className="sr-only"> (새 창)</span></a>
             {candidate.localQuery && <a href={gmaps(candidate.localQuery)} target="_blank" rel="noopener noreferrer" className={PILL}>현지어 검색<span className="sr-only"> (새 창)</span></a>}
             {onEdit && <button type="button" className={PILL} onClick={onEdit}>편집</button>}

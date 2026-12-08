@@ -3,6 +3,7 @@ import { isStopIcon } from './stopIcons';
 import { categoryPlaceFields, hasCatalogMenu, readCatalogMenuForm, type CatalogDetails } from './catalogDetails';
 import { parseCoordinateFields } from './coordinates';
 import { iconColor } from './iconColors';
+import { googleMapsLink } from './links';
 
 export function readCatalogPlaceForm(data: FormData, id: string): PlaceDraft {
     const value = (key: string) => String(data.get(key) ?? '').trim();
@@ -22,6 +23,9 @@ export function readCatalogPlaceForm(data: FormData, id: string): PlaceDraft {
     const icon = value('icon');
     const region = value('catalog_region');
     const area = value('catalog_area');
+    const mapsInput = value('google_maps_url');
+    const mapsUrl = googleMapsLink(mapsInput);
+    if (mapsInput && !mapsUrl) throw new Error('올바른 Google 지도 링크를 입력해 주세요.');
     return {
         icon: isStopIcon(icon) ? icon : null, icon_color: iconColor(value('icon_color')), category_details: categoryDetails,
         id, name: value('name'), local_name: value('local_name'),
@@ -29,6 +33,7 @@ export function readCatalogPlaceForm(data: FormData, id: string): PlaceDraft {
         aliases: value('aliases'), category, address: value('address'),
         lat: position?.lat ?? null, lng: position?.lng ?? null,
         description: value('description'), hours: value('hours'), website: value('website'),
+        google_maps_url: mapsUrl || null,
         review_note: value('review_note'),
     };
 }

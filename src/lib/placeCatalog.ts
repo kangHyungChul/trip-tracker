@@ -2,7 +2,7 @@ import { parseTrip } from './trip';
 import { inferStopIcon, isStopIcon } from './stopIcons';
 import { DEFAULT_ICON_COLOR, isIconColor } from './iconColors';
 import { catalogCategoryFilter, placeCategoryGroup, stopCategory } from './placeCategories';
-import { safeURL } from './links';
+import { placeMapsUrl, safeURL } from './links';
 import { getMemberClient } from './memberAuth';
 import { scheduleCandidate } from './itinerary';
 import type { Candidate, CandidateCategory, Trip } from '../types';
@@ -27,8 +27,12 @@ export interface CatalogPlace {
     description: string;
     hours: string;
     website: string;
+    google_maps_url?: string | null;
     closed_at?: string | null;
 }
+
+export const catalogPlaceMapsUrl = (place: CatalogPlace) =>
+    placeMapsUrl({ ...place, localName: place.local_name, url: place.google_maps_url || place.website });
 export function catalogPlaceMarker(place: Pick<CatalogPlace, 'category' | 'icon' | 'icon_color'>) {
     return {
         category: isStopIcon(place.icon) ? place.icon : place.category,

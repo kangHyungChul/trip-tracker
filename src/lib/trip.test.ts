@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import seed from '../test/fixtures/sample-trip.json';
 import { currencySymbol, formatMoney, isCurrencyCode, normalizeCurrency } from './currency';
-import { gmaps, safeURL } from './links';
+import { gmaps, placeMapsUrl, safeURL } from './links';
 import { checkPublicKey } from './supabaseKey';
 import { dayCost } from './tripCost';
 import { candidateMatches, stopMatches } from './tripSearch';
@@ -198,6 +198,15 @@ describe('링크·키 안전 처리', () => {
         expect(safeURL('data:text/html,test')).toBe('');
         expect(safeURL('')).toBe('');
         expect(safeURL('https://example.com/a')).toBe('https://example.com/a');
+    });
+
+    it('장소 지도 링크는 공유 링크, 현지어 이름과 주소, 좌표 순서로 사용한다', () => {
+        const place = { name: '가고시마 중앙역', localName: '鹿児島中央駅', address: '鹿児島市中央町', lat: 31.58, lng: 130.54 };
+        const shared = 'https://maps.app.goo.gl/Example';
+        expect(placeMapsUrl({ ...place, url: shared })).toBe(shared);
+        expect(new URL(placeMapsUrl({ ...place, url: 'https://example.com' })).searchParams.get('query')).toBe('鹿児島中央駅 鹿児島市中央町');
+        expect(new URL(placeMapsUrl({ ...place, localName: '', address: '', query: '31.58,130.54' })).searchParams.get('query')).toBe(place.name);
+        expect(new URL(placeMapsUrl({ name: '', lat: 31.58, lng: 130.54 })).searchParams.get('query')).toBe('31.58,130.54');
     });
 
     it('도보 길찾기 모드', () => {

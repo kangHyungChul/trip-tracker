@@ -1,6 +1,5 @@
 import { catalogDetailText, catalogMenu, catalogMenuPhoto, categoryPlaceFields, hasCatalogMenu } from '../lib/catalogDetails';
-import type { CatalogPlace } from '../lib/placeCatalog';
-import { gmaps } from '../lib/links';
+import { catalogPlaceMapsUrl, type CatalogPlace } from '../lib/placeCatalog';
 import { Globe, MapPin } from 'lucide-react';
 import { safeURL } from '../lib/links';
 import type { ReactNode } from 'react';
@@ -42,7 +41,7 @@ export function CatalogPlaceDetail({ place, actions, images, hideImages = false,
         {/* 아이콘 위·글자 아래의 같은 폭 버튼 한 줄 (휴대폰에서도 줄바꿈 없이) */}
         {!embedded && <div className="grid grid-flow-col auto-cols-fr gap-2 sm:w-fit sm:auto-cols-[7.5rem]">
             <a className={PLACE_ACTION} target="_blank" rel="noopener noreferrer"
-                href={gmaps(place.lat !== null && place.lng !== null ? `${place.lat},${place.lng}` : place.local_name || place.name)}>
+                href={catalogPlaceMapsUrl(place)}>
                 <MapPin className="size-5" aria-hidden="true" />지도 열기<span className="sr-only"> (새 창)</span>
             </a>
             {website && <a className={PLACE_ACTION} target="_blank" rel="noopener noreferrer" href={website}>

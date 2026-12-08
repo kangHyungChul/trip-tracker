@@ -3,6 +3,7 @@
 // 사용자가 입력한 URL은 반드시 safeURL을 거쳐서 사용합니다.
 
 import type { TravelMode } from '../types';
+import { isGoogleHost, isShortMapsLink } from './mapsUrl';
 
 /**
  * http/https URL만 허용하고 그 외(javascript:, data: 등)는 빈 문자열을 반환합니다.
@@ -27,6 +28,33 @@ export function gmaps(query: string, nav = false, mode: TravelMode = 'driving'):
     const q = encodeURIComponent(query);
     if (!nav) return `https://www.google.com/maps/search/?api=1&query=${q}`;
     return mapsDirections(query, mode);
+}
+
+export function googleMapsLink(value: string): string {
+    const safe = safeURL(value);
+    if (!safe || isShortMapsLink(safe)) return safe;
+    const url = new URL(safe);
+    return isGoogleHost(url.hostname) && (url.hostname.startsWith('maps.google.') || /^\/maps(?:\/|$)/.test(url.pathname))
+        ? safe : '';
+}
+
+export function placeMapsUrl({ name, localName, address, query, url, lat, lng }: {
+    name: string;
+    localName?: string;
+    address?: string;
+    query?: string;
+    url?: string;
+    lat?: number | null;
+    lng?: number | null;
+}): string {
+    const savedLink = googleMapsLink(url ?? '') || googleMapsLink(query ?? '');
+    if (savedLink) return savedLink;
+    const search = query?.trim();
+    const location = address?.trim();
+    const textQuery = search && !/^https?:\/\//i.test(search) && !/^[-+]?\d+(?:\.\d+)?\s*,\s*[-+]?\d+(?:\.\d+)?$/.test(search) ? search : '';
+    const label = localName?.trim() || (location ? name.trim() : textQuery) || name.trim();
+    const description = location && !label.includes(location) ? [label, location].filter(Boolean).join(' ') : label;
+    return gmaps(description || (lat != null && lng != null ? `${lat},${lng}` : search ?? ''));
 }
 
 export function mapsDirections(destination: string, mode: TravelMode, origin?: string): string {
