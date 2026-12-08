@@ -1,12 +1,13 @@
 // 관리자 장소 데이터: 초안·공개본을 불러오고 저장·공개·공개 중단·삭제·가져오기를 처리합니다.
 // 화면 상태(선택·편집 창·알림)는 CatalogAdmin 이 맡고, 여기서는 서버와 목록 상태만 다룹니다.
 
-import { useEffect, useEffectEvent, useMemo, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { loadCatalogAdmin, publishCatalogDraft, readPublishedPlace, saveCatalogDraft, trashCatalogPlace, unpublishCatalogPlace, updateCatalogDraftCoordinates } from '../lib/catalogAdmin';
 import type { LatLng } from '../lib/coordinates';
 import { catalogPublication } from '../lib/catalogPublication';
 import { errorMessage } from '../lib/errors';
 import type { CatalogPlace, PlaceDraft } from '../lib/placeCatalog';
+import { removeCatalogImages } from '../lib/catalogImages';
 
 const byName = (a: PlaceDraft, b: PlaceDraft) => a.name.localeCompare(b.name, 'ko');
 
@@ -18,6 +19,7 @@ export function useCatalogAdminData({ onLoadError }: { onLoadError: (message: st
     const [published, setPublished] = useState<CatalogPlace[]>([]);
     const [loading, setLoading] = useState(true);
     const reportLoadError = useEffectEvent(onLoadError);
+    const pendingImageRemovals = useRef(new Map<string, Set<string>>());
 
     useEffect(() => {
         let active = true;
@@ -47,20 +49,48 @@ export function useCatalogAdminData({ onLoadError }: { onLoadError: (message: st
     async function save(input: PlaceDraft, publish: boolean, onDraftSaved: (draft: PlaceDraft) => void) {
         let draftSaved = false;
         let publishCompleted = false;
+        let working: PlaceDraft;
+        const previousDraft = allDrafts.find(item => item.id === input.id);
+        const previousLive = published.find(item => item.id === input.id);
+        let currentLive = previousLive;
         try {
-            const working = await saveCatalogDraft(input);
+            working = await saveCatalogDraft(input);
             draftSaved = true;
+            const paths = pendingImageRemovals.current.get(input.id) ?? new Set<string>();
+            for (const path of previousDraft?.image_paths ?? []) {
+                if (!working.image_paths?.includes(path) && !previousLive?.image_paths?.includes(path)) paths.add(path);
+            }
+            if (paths.size) pendingImageRemovals.current.set(input.id, paths);
             setDrafts(items => [...items.filter(item => item.id !== working.id), working].sort(byName));
             onDraftSaved(working);
-            if (!publish) return;
-            await publishCatalogDraft(input.id);
-            publishCompleted = true;
-            const live = await readPublishedPlace(input.id);
-            setPublished(items => [...items.filter(item => item.id !== input.id), live]);
+            if (publish) {
+                await publishCatalogDraft(input.id);
+                publishCompleted = true;
+                const live = await readPublishedPlace(input.id);
+                currentLive = live;
+                setPublished(items => [...items.filter(item => item.id !== input.id), live]);
+            }
         } catch (problem) {
             throw new Error(publishCompleted ? '공개는 완료됐지만 현재 공개 내용을 확인하지 못했습니다. 화면을 새로고침해 확인해 주세요.'
                 : draftSaved ? '초안은 저장됐지만 공개하지 못했습니다. ' + errorMessage(problem, '다시 시도해 주세요.')
                     : errorMessage(problem, '장소를 저장하지 못했습니다.'), { cause: problem });
+        }
+        await cleanImages(input.id, previousLive?.image_paths ?? [],
+            [...(working.image_paths ?? []), ...(currentLive?.image_paths ?? [])]);
+    }
+
+    async function cleanImages(id: string, previousPaths: string[], retainedPaths: string[]) {
+        const retained = new Set(retainedPaths);
+        const pending = new Set([
+            ...(pendingImageRemovals.current.get(id) ?? []),
+            ...previousPaths,
+        ].filter(path => !retained.has(path)));
+        pendingImageRemovals.current.set(id, pending);
+        try {
+            await removeCatalogImages([...pending]);
+            pendingImageRemovals.current.delete(id);
+        } catch (problem) {
+            throw new Error('사진 목록은 반영됐지만 저장소 파일을 삭제하지 못했습니다. 이 화면에서 저장을 다시 시도해 주세요.', { cause: problem });
         }
     }
 
@@ -68,6 +98,8 @@ export function useCatalogAdminData({ onLoadError }: { onLoadError: (message: st
     async function unpublish(id: string) {
         await unpublishCatalogPlace(id);
         setPublished(items => items.filter(item => item.id !== id));
+        await cleanImages(id, published.find(item => item.id === id)?.image_paths ?? [],
+            allDrafts.find(item => item.id === id)?.image_paths ?? []);
     }
 
     async function reload() {

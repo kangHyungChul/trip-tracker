@@ -169,6 +169,10 @@ export function CatalogPlaceEditor({ editorId, draft, proposal, status, bias, bu
                         {proposedUrl && <ExternalLink href={proposedUrl} className="text-sm text-primary-ink">제보 지도 링크 확인</ExternalLink>}
                         <CatalogPlaceFields place={place} bias={bias} onChange={() => setDirty(true)} />
                         <CatalogImageManager images={images} name={place.name || '새 장소'} disabled={busy} onAdd={addImages}
+                            onReorder={next => {
+                                setImages(next);
+                                setDirty(true);
+                            }}
                             onCover={image => {
                                 setImages(current => [image, ...current.filter(item => item !== image)]);
                                 setDirty(true);
