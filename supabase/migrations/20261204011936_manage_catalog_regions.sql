@@ -116,3 +116,4 @@ $$;
 revoke all on function private.keep_trip_base_region() from public, anon, authenticated;
 create trigger keep_trip_base_region before update of payload on public.trips
 for each row execute function private.keep_trip_base_region();
+;

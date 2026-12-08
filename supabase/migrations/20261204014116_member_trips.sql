@@ -113,4 +113,4 @@ revoke all on function public.save_member_trip(text,jsonb,integer), public.manag
     public.trip_collaborators(text), public.invite_trip_editor(text,text), public.remove_trip_editor(text,uuid)
     from public, anon, authenticated;
 grant execute on function public.save_member_trip(text,jsonb,integer), public.manage_member_trip(text,text),
-    public.trip_collaborators(text), public.invite_trip_editor(text,text), public.remove_trip_editor(text,uuid) to authenticated;
+    public.trip_collaborators(text), public.invite_trip_editor(text,text), public.remove_trip_editor(text,uuid) to authenticated;;

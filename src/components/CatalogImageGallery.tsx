@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, GripVertical, ImagePlus, X } from 'lucide-react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { GripVertical, ImagePlus, X } from 'lucide-react';
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { arrayMove, rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { MAX_CATALOG_IMAGE_BYTES, MAX_CATALOG_IMAGES, signCatalogImages, type CatalogImage } from '../lib/catalogImages';
 
 const imageKey = (image: CatalogImage) => 'path' in image ? image.path : image.preview;
+const CatalogPhotoSwiper = lazy(() => import('./CatalogPhotoSwiper'));
 
 /** 저장된 사진 경로 → 잠시 쓸 수 있는 주소. 주소가 5분 뒤 만료되므로 4분마다 새로 받습니다. 실패하면 빈 객체 */
 function useSignedImageUrls(images: readonly CatalogImage[]) {
@@ -32,46 +33,24 @@ export function CatalogImageGallery({ images, name }: { images: readonly Catalog
 }
 
 function Gallery({ images, name }: { images: readonly CatalogImage[]; name: string }) {
-    const track = useRef<HTMLDivElement>(null);
-    const [index, setIndex] = useState(0);
     const urls = useSignedImageUrls(images);
+    const multiple = images.length > 1;
 
-    function go(next: number) {
-        const element = track.current;
-        if (!element || next < 0 || next >= images.length) return;
-        element.scrollTo({ left: next * element.clientWidth, behavior: 'instant' });
-        setIndex(next);
+    function photo(image: CatalogImage, position: number) {
+        const source = 'path' in image ? urls?.[image.path] : image.preview;
+        return source
+            ? <img src={source} alt={`${name} 사진 ${position + 1}`} className="absolute inset-0 size-full object-cover"
+                draggable={false} loading={position ? 'lazy' : 'eager'} />
+            : <span className="text-xs text-muted">{urls ? '사진을 표시할 수 없습니다.' : '사진 불러오는 중…'}</span>;
     }
 
-    return <section aria-label="장소 사진" className="grid min-w-0 gap-2">
-        <div ref={track} aria-label="사진 넘기기" tabIndex={images.length > 1 ? 0 : undefined}
-            className="flex snap-x snap-mandatory overflow-x-auto rounded-xl bg-sunken [scrollbar-width:none]"
-            onScroll={event => {
-                const element = event.currentTarget;
-                if (element.clientWidth) {
-                    const next = Math.round(element.scrollLeft / element.clientWidth);
-                    setIndex(Math.max(0, Math.min(images.length - 1, next)));
-                }
-            }}
-            onKeyDown={event => {
-                if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-                event.preventDefault();
-                go(index + (event.key === 'ArrowRight' ? 1 : -1));
-            }}>
-            {images.map((image, position) => {
-                const source = 'path' in image ? urls?.[image.path] : image.preview;
-                return <div key={imageKey(image)} className="relative grid aspect-video w-full shrink-0 snap-start place-items-center overflow-hidden">
-                    {source ? <img src={source} alt={name + ' 사진 ' + (position + 1)} className="absolute inset-0 size-full object-cover"
-                        draggable={false} loading={position ? 'lazy' : 'eager'} />
-                        : <span className="text-xs text-muted">{urls ? '사진을 표시할 수 없습니다.' : '사진 불러오는 중…'}</span>}
-                </div>;
-            })}
-        </div>
-        {images.length > 1 && <div className="flex items-center justify-center gap-3">
-            <button type="button" className="icon-btn size-10" aria-label="이전 사진" disabled={index === 0} onClick={() => go(index - 1)}><ChevronLeft className="size-4" aria-hidden="true" /></button>
-            <span aria-live="polite" className="text-xs tabular-nums text-muted">{index + 1} / {images.length}</span>
-            <button type="button" className="icon-btn size-10" aria-label="다음 사진" disabled={index === images.length - 1} onClick={() => go(index + 1)}><ChevronRight className="size-4" aria-hidden="true" /></button>
-        </div>}
+    const firstPhoto = <div className="relative grid aspect-video w-full place-items-center overflow-hidden rounded-xl bg-sunken">
+        {photo(images[0], 0)}
+    </div>;
+    return <section aria-label="장소 사진" className="min-w-0">
+        {multiple ? <Suspense fallback={firstPhoto}>
+            <CatalogPhotoSwiper slides={images.map((image, position) => ({ id: imageKey(image), content: photo(image, position) }))} />
+        </Suspense> : firstPhoto}
     </section>;
 }
 
@@ -151,18 +130,8 @@ function SortablePhoto({ id, index, sortable, children }: { id: string; index: n
     </li>;
 }
 
-/** 장소 상세용 사진 줄: 옆 사진이 살짝 보이는 가로 스크롤 (네이버·구글 지도 장소 패널 방식) */
+/** 일정·후보 상세에서는 같은 사진 갤러리에 패널 좌우 여백만 추가합니다. */
 export function CatalogImageStrip({ images, name }: { images: readonly CatalogImage[]; name: string }) {
-    const urls = useSignedImageUrls(images);
     if (!images.length) return null;
-    const single = images.length === 1;
-    return <section aria-label="장소 사진" className="flex snap-x snap-mandatory gap-1.5 overflow-x-auto scroll-px-4 px-4 [scrollbar-width:none]">
-        {images.map((image, index) => {
-            const source = 'path' in image ? urls?.[image.path] : image.preview;
-            return <div key={imageKey(image)} className={`relative grid aspect-video shrink-0 snap-start place-items-center overflow-hidden rounded-xl bg-sunken ${single ? 'w-full' : 'w-[72%]'}`}>
-                {source ? <img src={source} alt={`${name} 사진 ${index + 1}`} className="absolute inset-0 size-full object-cover" draggable={false} loading={index ? 'lazy' : 'eager'} />
-                    : <span className="text-xs text-muted">{urls ? '사진을 표시할 수 없습니다.' : '사진 불러오는 중…'}</span>}
-            </div>;
-        })}
-    </section>;
+    return <div className="min-w-0 px-4"><CatalogImageGallery images={images} name={name} /></div>;
 }

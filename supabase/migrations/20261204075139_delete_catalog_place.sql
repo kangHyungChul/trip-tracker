@@ -13,4 +13,4 @@ begin
 end;
 $$;
 revoke all on function public.delete_catalog_place(uuid) from public, anon, authenticated;
-grant execute on function public.delete_catalog_place(uuid) to authenticated;
+grant execute on function public.delete_catalog_place(uuid) to authenticated;;
