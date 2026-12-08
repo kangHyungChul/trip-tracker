@@ -31,7 +31,7 @@ export interface CatalogPlace {
     closed_at?: string | null;
 }
 
-export const catalogPlaceMapsUrl = (place: CatalogPlace) =>
+export const catalogPlaceMapsUrl = (place: Pick<CatalogPlace, 'name' | 'local_name' | 'address' | 'website' | 'google_maps_url' | 'lat' | 'lng'>) =>
     placeMapsUrl({ ...place, localName: place.local_name, url: place.google_maps_url || place.website });
 export function catalogPlaceMarker(place: Pick<CatalogPlace, 'category' | 'icon' | 'icon_color'>) {
     return {

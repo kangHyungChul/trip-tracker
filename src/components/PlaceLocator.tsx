@@ -134,7 +134,7 @@ export function PlaceLocator({ lat, lng, onFound, bias, query, localQuery, withA
                         <MapPin className="icon mr-1 text-primary-ink" />현재 위치 {lat.toFixed(5)}, {lng.toFixed(5)} ·{' '}
                         {/* 좌표를 구글지도에서 열어 맞는 위치인지 확인할 수 있게 합니다. (↗ 아이콘은 ExternalLink 가 붙임) */}
                         <ExternalLink href={gmaps(`${lat},${lng}`)} className="text-primary-ink">
-                            지도에서 확인
+                            현재 핀 위치 확인
                         </ExternalLink>
                     </>
                 ) : (

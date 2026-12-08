@@ -13,13 +13,14 @@ interface Props {
     bias?: LatLng | null;
     showAddress?: boolean;
     regionFields?: ReactNode;
+    mapActions?: ReactNode;
     mapIcon?: { category: CandidateCategory; color?: string };
     onLocated?: () => void;
     onCategoryChange?: (category: CandidateCategory) => void;
     reportMode?: 'new' | 'location';
 }
 
-export function PlaceRegistrationFields({ initial, bias, showAddress, regionFields, mapIcon, onLocated, onCategoryChange, reportMode }: Props) {
+export function PlaceRegistrationFields({ initial, bias, showAddress, regionFields, mapActions, mapIcon, onLocated, onCategoryChange, reportMode }: Props) {
     const [name, setName] = useState(initial?.name ?? '');
     const [address, setAddress] = useState(initial?.address ?? '');
     const [category, setCategory] = useState<CandidateCategory>(initial?.category ?? 'sightseeing');
@@ -103,6 +104,7 @@ export function PlaceRegistrationFields({ initial, bias, showAddress, regionFiel
                 <h3 className="flex items-center gap-2 text-sm font-semibold">
                     <MapPin className="size-4 text-primary-ink" aria-hidden="true" />지도 위치
                 </h3>
+                {mapActions}
                 <PlacePositionMap position={position} bias={bias} icon={mapIcon ?? { category }} onSelect={selectMapPlace} />
                 {mapStatus && <p role="status" className="text-sm text-muted">{mapStatus.message}</p>}
                 {mapStatus?.loading && <input type="hidden" name="location_pending" value="1" />}
