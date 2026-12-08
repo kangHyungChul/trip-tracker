@@ -12,11 +12,10 @@ import { useCatalogRegions } from '../hooks/useCatalogRegions';
 import { CatalogRegionFilters } from './CatalogRegionFilters';
 import { PlaceCategoryChips } from './PlaceCategoryChips';
 
-type Section = 'pending' | 'position' | 'address' | 'duplicates' | 'closed' | 'merged';
+type Section = 'pending' | 'position' | 'address' | 'duplicates' | 'closed';
 
-export function CatalogAdminDashboard({ drafts, merged, trashed, publications, taskOpen, onClose, backTo, onEdit, onMerge, onReports, onHistory, onFailures, onCorrect }: {
+export function CatalogAdminDashboard({ drafts, trashed, publications, taskOpen, onClose, backTo, onEdit, onMerge, onReports, onHistory, onFailures, onCorrect }: {
     drafts: readonly PlaceDraft[];
-    merged: readonly PlaceDraft[];
     trashed: readonly PlaceDraft[];
     publications: ReadonlyMap<string, CatalogPublication>;
     taskOpen: boolean;
@@ -37,9 +36,9 @@ export function CatalogAdminDashboard({ drafts, merged, trashed, publications, t
     const [categories, setCategories] = useState<string[]>([]);
     const { regions } = useCatalogRegions();
     const filtersActive = Boolean(region.region || categories.length);
-    const placeIds = useMemo(() => filtersActive ? [...drafts, ...merged, ...trashed]
+    const placeIds = useMemo(() => filtersActive ? [...drafts, ...trashed]
         .filter(place => categoryMatches(place.category, categories) && matchesCatalogRegion(place, region, regions))
-        .map(place => place.id) : undefined, [drafts, merged, trashed, categories, region, regions, filtersActive]);
+        .map(place => place.id) : undefined, [drafts, trashed, categories, region, regions, filtersActive]);
     useEffect(() => {
         if (taskOpen) return;
         let active = true;
@@ -58,10 +57,8 @@ export function CatalogAdminDashboard({ drafts, merged, trashed, publications, t
         { id: 'address', label: '주소 누락', places: health.missingAddress.filter(inScope) },
         { id: 'duplicates', label: '중복 의심', places: health.duplicates.filter(([a, b]) => inScope(a) || inScope(b)) },
         { id: 'closed', label: '폐업', places: health.closed.filter(inScope) },
-        { id: 'merged', label: '병합 보관', places: merged.filter(inScope) },
     ] as const;
     const active = groups.find(group => group.id === section)!;
-    const placeNames = useMemo(() => new Map(drafts.map(place => [place.id, place.name])), [drafts]);
     const query = placeSearchKeyword(search);
     const matches = (place: PlaceDraft) => matchesPlaceSearch(query, [place.name, place.local_name, place.address]);
     const rows = active.id === 'duplicates'
@@ -70,9 +67,8 @@ export function CatalogAdminDashboard({ drafts, merged, trashed, publications, t
             action: () => onMerge(a.id, b.id), actionLabel: '비교',
         }))
         : active.places.filter(matches).map(place => ({
-            id: place.id, title: place.name, note: active.id === 'merged' ? '기준 장소 · ' + (placeNames.get(place.merged_into ?? '') ?? '상세 없음')
-                : place.address || place.local_name,
-            action: active.id === 'merged' ? undefined : () => onEdit(place.id), actionLabel: '편집',
+            id: place.id, title: place.name, note: place.address || place.local_name,
+            action: () => onEdit(place.id), actionLabel: '편집',
         }));
     const links = [
         { label: '미처리 제보', count: counts?.reports, action: onReports },

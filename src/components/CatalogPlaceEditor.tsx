@@ -212,19 +212,10 @@ export function CatalogPlaceEditor({ editorId, draft, proposal, status, bias, bu
                             <h3 id="catalog-manage-title" className="text-sm font-semibold">장소 관리</h3>
                             <CatalogUsage key={draft.id} id={draft.id} />
                             <Disclosure title="상태 변경">
-                                <div className="mt-3 grid gap-3">
-                                    {published && <div className="grid gap-1">
-                                        <button type="button" className="btn btn-outline justify-self-start" onClick={onArchive}>공개 중단</button>
-                                        <p className="text-xs text-muted">탐색과 공개 상세에서 숨깁니다. 초안과 기존 일정·북마크 연결은 보관됩니다.</p>
-                                    </div>}
-                                    <div className="grid gap-1">
-                                        <button type="button" className="btn btn-outline justify-self-start" onClick={onToggleClosure}>{draft.closed_at ? '폐업 표시 해제' : '폐업으로 표시'}</button>
-                                        <p className="text-xs text-muted">{draft.closed_at ? '공개 중인 장소는 탐색에 다시 표시됩니다.' : '탐색에서 숨기고 기존 일정과 북마크에 폐업으로 표시합니다.'}</p>
-                                    </div>
-                                    <div className="grid gap-1">
-                                        <button type="button" className="btn btn-outline justify-self-start border-danger/30 text-danger hover:bg-danger-soft" onClick={onDelete}>휴지통으로 이동</button>
-                                        <p className="text-xs text-muted">관리 목록과 탐색에서 제외합니다. 기존 연결은 유지되고 휴지통에서 복구할 수 있습니다.</p>
-                                    </div>
+                                <div className="mt-3 flex items-stretch gap-1.5 [&>button]:min-w-0 [&>button]:px-2 [&>button]:text-center">
+                                    {published && <button type="button" className="btn btn-outline btn-sm" onClick={onArchive}>공개 중단</button>}
+                                    <button type="button" className="btn btn-outline btn-sm" onClick={onToggleClosure}>{draft.closed_at ? '폐업 표시 해제' : '폐업 표시'}</button>
+                                    <button type="button" className="btn btn-outline btn-sm border-danger/30 text-danger hover:bg-danger-soft" onClick={onDelete}>휴지통 이동</button>
                                 </div>
                             </Disclosure>
                         </section>}

@@ -1,0 +1,62 @@
+begin;
+with verified(id, lat, lng, address) as (values
+    ('57aafab4-2f95-f11d-1670-8a6b75d925e6'::uuid, 31.592315::double precision, 130.599934::double precision, '鹿児島県鹿児島市桜島横山町61-4 桜島港フェリーターミナル3F'),
+    ('5ed77a04-ebbe-ccde-4dbb-cf9df79c3116'::uuid, 31.583689::double precision, 130.541715::double precision, '鹿児島県鹿児島市中央町1-1'),
+    ('a1aaf611-64ff-4894-2a5a-5b1ce415bcc9'::uuid, 31.590902::double precision, 130.554571::double precision, '鹿児島県鹿児島市東千石町13-14 菓々子横丁2F'),
+    ('fd50b9ed-4ea3-3554-4965-0314560808a6'::uuid, 41.76361::double precision, 140.715917::double precision, '北海道函館市末広町4-5'),
+    ('4702c8a3-c2b2-d9bc-7177-8de33aec18da'::uuid, 41.772689::double precision, 140.724745::double precision, '北海道函館市若松町11-15'),
+    ('07c906e5-6893-1fdc-c9ff-2569261cb0b4'::uuid, 41.77293::double precision, 140.728634::double precision, '北海道函館市若松町20-1 キラリス函館B1F'),
+    ('73ab2a28-32da-80dd-e486-8c8d90f10552'::uuid, 41.772596::double precision, 140.725029::double precision, '北海道函館市若松町9-19 駅二市場2F'),
+    ('a82a1aa0-3996-b101-fec1-169e287c717c'::uuid, 41.772466::double precision, 140.730122::double precision, '北海道函館市松風町7-5'),
+    ('5c5dbc6e-c13c-ebcd-7e69-c162d6d52a2d'::uuid, 31.220117::double precision, 130.542774::double precision, '鹿児島県指宿市開聞十町5967'),
+    ('2041c56d-9eea-a0ea-7cf8-0a8d54c6ad4b'::uuid, 31.582205::double precision, 130.542595::double precision, '鹿児島県鹿児島市中央町22-16 1F'),
+    ('b2cb5bd1-5811-1d58-61a9-c1c5bf366e44'::uuid, 31.588024::double precision, 130.553313::double precision, '鹿児島県鹿児島市山之口町9-41'),
+    ('25e79205-8b0f-95cf-ea9a-db530d142e66'::uuid, 41.796375::double precision, 140.753289::double precision, '北海道函館市五稜郭町27-6'),
+    ('3bdcf905-0679-b8f5-dfcc-e8d5a8a21467'::uuid, 41.774077::double precision, 140.728149::double precision, '北海道函館市若松町21-3'),
+    ('a6935dcd-b4ee-2197-cc75-6b0c098fc98b'::uuid, 41.789595::double precision, 140.751959::double precision, '北海道函館市本町24-1 シエスタハコダテ1～3F'),
+    ('218267a2-909d-6627-5bab-92b34918b7bd'::uuid, 41.764256::double precision, 140.710928::double precision, '北海道函館市元町14-5'),
+    ('43acac4a-bd8c-8e8c-c7c3-a6b7a13105fd'::uuid, 41.760861::double precision, 140.718859::double precision, '北海道函館市宝来町9-4'),
+    ('6972b45d-d91a-35c5-a61c-d8754bb2e811'::uuid, 41.773816::double precision, 140.726181::double precision, '北海道函館市若松町12-13 JR函館駅構内1F'),
+    ('aed6605a-ddae-222e-6ea5-0b2879a30ee6'::uuid, 41.772417::double precision, 140.723848::double precision, '北海道函館市若松町10-4'),
+    ('c37928f1-a749-3cc4-3a49-bc709b1ac0e5'::uuid, 41.766657::double precision, 140.715677::double precision, '北海道函館市末広町24-6 函館西波止場'),
+    ('8d0c2107-fd3c-63ca-58a3-a3d82a2717fc'::uuid, 41.773816::double precision, 140.726181::double precision, '北海道函館市若松町12-13 JR函館駅2F'),
+    ('20c97cac-5bf5-46d5-c4f1-553000e60e4f'::uuid, 41.79458::double precision, 140.753357::double precision, '北海道函館市五稜郭町29-22'),
+    ('999b0078-a97e-9fc3-cb59-d629f3fe370e'::uuid, 41.772544::double precision, 140.730068::double precision, '北海道函館市松風町7-5 大門横丁内'),
+    ('ced1e3fa-78fe-5b8d-6124-85e0b4fba86b'::uuid, 41.780181::double precision, 140.784558::double precision, '北海道函館市湯川町1-26-24'),
+    ('e1d60f9f-935c-a12c-3d82-4375545dbfd2'::uuid, 41.774179::double precision, 140.727414::double precision, '北海道函館市若松町12-8 ハコビバ内'),
+    ('161ca85b-00e8-5f42-b96d-d14552d97002'::uuid, 31.591262::double precision, 130.553912::double precision, '鹿児島県鹿児島市東千石町9-14'),
+    ('644bbdfe-7807-40d6-ac11-5ab40e03d3b8'::uuid, 41.771901::double precision, 140.724353::double precision, '北海道函館市大手町22-1'),
+    ('fb066981-5b32-7fe3-00ad-1a12840f91e2'::uuid, 41.772515::double precision, 140.729133::double precision, '北海道函館市若松町19-3'),
+    ('8ce852f5-db77-7852-2250-24b2082b6b67'::uuid, 41.772064::double precision, 140.730625::double precision, '北海道函館市松風町8-1'),
+    ('2c696186-3162-0483-3309-262f47bb7e8f'::uuid, 41.779594::double precision, 140.785688::double precision, '北海道函館市湯川町1-16-5'),
+    ('e8ef9532-f28a-541f-40c2-7fa94a3c7f35'::uuid, 41.816642::double precision, 140.750607::double precision, '北海道函館市美原3-16-23'),
+    ('d89f58d0-0429-9c1e-2afa-077416dff44a'::uuid, 31.591401::double precision, 130.553995::double precision, '鹿児島県鹿児島市東千石町11-6 そばビル2・3F'),
+    ('0a73ddd6-c153-1773-b992-57e46c44a787'::uuid, 31.584403::double precision, 130.542636::double precision, '鹿児島県鹿児島市中央町1-1 アミュプラザ鹿児島5F'),
+    ('6b847c11-2537-e6ef-0a8d-1fa31dbb5538'::uuid, 41.774895::double precision, 140.787895::double precision, '北海道函館市湯川町2-1-3'),
+    ('74fe5b65-85ac-b663-737d-f0bbabc37648'::uuid, 31.584011::double precision, 130.541203::double precision, '鹿児島県鹿児島市中央町1-1 えきまち1丁目鹿児島2F'),
+    ('2a4d16c7-4a6b-c2a9-cbf3-4508d4f59f23'::uuid, 41.788853::double precision, 140.751249::double precision, '北海道函館市本町5-16'),
+    ('b7d8ac75-eefa-9b6c-6257-2ee5e9466f7e'::uuid, 41.772899::double precision, 140.724337::double precision, '北海道函館市若松町11-8'),
+    ('258c759c-4590-aa3a-6ae4-6dbfed538c1d'::uuid, 41.761733::double precision, 140.715517::double precision, '北海道函館市元町22-9'),
+    ('d05c43d0-4519-7b60-0585-5a39ffdbaf14'::uuid, 41.799386::double precision, 140.754144::double precision, '北海道函館市五稜郭町25-17'),
+    ('856e5296-b836-307f-60ed-5437b10a39ad'::uuid, 41.765996::double precision, 140.714635::double precision, '北海道函館市末広町23-15'),
+    ('12f94cff-b619-89a3-5463-2e3d78ee6969'::uuid, 31.210377::double precision, 130.629283::double precision, '鹿児島県指宿市山川成川7350'),
+    ('59c5c487-3eb2-dc05-ba41-33e9fd3cbb3e'::uuid, 31.591963::double precision, 130.553457::double precision, '鹿児島県鹿児島市東千石町6-10'),
+    ('e473b2b3-cb0e-f393-59f8-0adab2bf933d'::uuid, 41.791366::double precision, 140.751013::double precision, '北海道函館市本町10-19 HKC4ビル1F'),
+    ('2d711bdc-1977-00b9-108b-4afb543b4204'::uuid, 41.789044::double precision, 140.744393::double precision, '北海道函館市梁川町9-3 テキサス函館3F'),
+    ('d2046c9c-6ee2-5fe7-aad3-74a884a3927f'::uuid, 41.759416::double precision, 140.704495::double precision, '北海道函館市函館山 函館山展望台3F'),
+    ('7b77c723-282a-c573-7c17-ade374a85628'::uuid, 41.797219::double precision, 140.753863::double precision, '北海道函館市五稜郭町27-8'),
+    ('e33fcd3d-9209-b2e5-64e1-ac42d8702025'::uuid, 41.765679::double precision, 140.715069::double precision, '北海道函館市末広町23-5'),
+    ('d658d17e-4c1d-b22c-40e1-ea7788926ed2'::uuid, 41.775704::double precision, 140.815822::double precision, '北海道函館市高松町511'),
+    ('7e89da1d-cbfe-f93f-9aab-4923dfca9b54'::uuid, 41.81898::double precision, 140.741112::double precision, '北海道函館市昭和1丁目29番'),
+    ('03fd4744-e154-a774-94b4-5a25bbda5f5f'::uuid, 41.772886::double precision, 140.728602::double precision, '北海道函館市若松町20-1'),
+    ('87548605-b71d-9787-06ff-7605921a3904'::uuid, 41.774427::double precision, 140.727398::double precision, '北海道函館市若松町12-8'),
+    ('1fa849e4-79a8-3805-97be-361d45d70830'::uuid, 41.772559::double precision, 140.729781::double precision, '北海道函館市若松町18-22'),
+    ('d622db1e-58fe-5103-2b72-3b87b98333df'::uuid, 41.763042::double precision, 140.714031::double precision, '北海道函館市元町16-15')
+), drafts as (
+    update public.catalog_place_drafts p set address = v.address
+    from verified v where p.id = v.id and p.lat = v.lat and p.lng = v.lng and btrim(p.address) = ''
+    returning p.id
+)
+update public.catalog_places p set address = v.address
+from verified v where p.id = v.id and p.lat = v.lat and p.lng = v.lng and btrim(p.address) = '';
+commit;

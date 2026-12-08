@@ -289,7 +289,7 @@ export function CatalogAdmin() {
             {panel?.type === 'regions' && <ManageCatalogRegions onClose={closePanel} backTo={panelBackTo} />}
             {panel?.type === 'trash' && <CatalogTrashDialog places={trashed} onClose={closePanel} backTo={panelBackTo} onChange={reload} />}
             {panel?.type === 'import' && <CatalogImportDialog drafts={[...drafts, ...trashed, ...merged]} onClose={closePanel} backTo={panelBackTo} onChange={reload} />}
-            {dashboardOpen && <CatalogAdminDashboard drafts={drafts} merged={merged} trashed={trashed} publications={publications} onClose={closePanel} backTo={panelBackTo}
+            {dashboardOpen && <CatalogAdminDashboard drafts={drafts} trashed={trashed} publications={publications} onClose={closePanel} backTo={panelBackTo}
                 taskOpen={Boolean(task || editor !== null)}
                 onEdit={id => { focusPlace(id); openEditor(id); }}
                 onMerge={(first, second) => openTask({ type: 'merge', pair: [first, second] })}
