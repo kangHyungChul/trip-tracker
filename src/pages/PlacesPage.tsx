@@ -10,6 +10,7 @@ import type { SheetSnap } from '../components/BottomSheet';
 import { PlaceMapFilterDialog } from '../components/PlaceMapFilterDialog';
 import { CatalogRegionFilters } from '../components/CatalogRegionFilters';
 import { useMemberAccount } from '../hooks/useMemberAccount';
+import { isAdminRole } from '../lib/memberRole';
 import { useSavedPlaces } from '../hooks/useSavedPlaces';
 import { PlaceMapLayout, usePlaceSheetLayout } from '../components/PlaceMapLayout';
 import { CatalogRegionList } from '../components/CatalogRegionList';
@@ -72,7 +73,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     const closeRef = useRef<HTMLButtonElement>(null);
     const previousList = useRef<{ top: number; opener: HTMLElement | null }>(null);
     const [activePlaceId, setActivePlaceId] = useState<string>();
-    const { user } = useMemberAccount();
+    const { user, role } = useMemberAccount();
     const authenticated = Boolean(user);
     const [savedOnly, setSavedOnly] = useUrlJson('saved', false, value => value === true);
     const [savedKeyword, setSavedKeyword] = useUrlText('savedQ', '', true);
@@ -247,6 +248,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
         id: selected.id,
         heading: <PlaceDetailHeading place={selected} onClose={closeDetails} closeRef={closeRef} />,
         body: <PlaceDetail key={selected.id} place={selected} target={target}
+            canEdit={authenticated && isAdminRole(role)}
             saving={authenticated ? { saved: saved.includes(selected.id), busy: saving, toggle: () => toggle(selected.id) } : undefined} />,
     } : undefined;
 

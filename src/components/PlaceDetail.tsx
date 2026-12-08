@@ -1,7 +1,7 @@
 // 장소 탐색 상세 패널: 장소 정보 + 저장 + '일정에 담기'
 
 import { useState, type FormEvent, type Ref } from 'react';
-import { Bookmark, CalendarPlus, MapPin, X } from 'lucide-react';
+import { Bookmark, CalendarPlus, MapPin, Pencil, X } from 'lucide-react';
 import { PlaceCategoryIcon } from './PlaceCategoryIcon';
 import { CatalogPlaceDetail, PLACE_ACTION } from './CatalogPlaceDetail';
 import type { TripTarget } from '../hooks/useTripTarget';
@@ -16,6 +16,7 @@ import { PlaceErrorReport } from './PlaceReportForm';
 interface Props {
     place: CatalogPlace;
     target: TripTarget;
+    canEdit: boolean;
     /** 로그인한 경우에만 저장 버튼을 보여 줍니다. */
     saving?: { saved: boolean; busy: boolean; toggle: () => Promise<void> };
 }
@@ -32,7 +33,7 @@ export function PlaceDetailHeading({ place, onClose, closeRef }: {
     </header>;
 }
 
-export function PlaceDetail({ place, target, saving }: Props) {
+export function PlaceDetail({ place, target, canEdit, saving }: Props) {
     const [message, setMessage] = useState<{ text: string; error?: boolean }>();
     const [insertion, setInsertion] = useState<{ dayId: string; afterId: string }>();
     const [insertionOpen, setInsertionOpen] = useState(false);
@@ -71,10 +72,16 @@ export function PlaceDetail({ place, target, saving }: Props) {
     }
 
     return <div className="grid min-w-0 gap-4 p-4">
-            <CatalogPlaceDetail place={place} hideAddress actions={saving && <button type="button" className={PLACE_ACTION} aria-pressed={saving.saved}
-                disabled={saving.busy} onClick={() => void toggleSaved()}>
-                <Bookmark className={`size-5 ${saving.saved ? 'fill-current text-primary' : ''}`} aria-hidden="true" />{saving.saved ? '저장됨' : '저장'}
-            </button>} />
+            <CatalogPlaceDetail place={place} hideAddress actions={<>
+                {saving && <button type="button" className={PLACE_ACTION} aria-pressed={saving.saved}
+                    disabled={saving.busy} onClick={() => void toggleSaved()}>
+                    <Bookmark className={`size-5 ${saving.saved ? 'fill-current text-primary' : ''}`} aria-hidden="true" />{saving.saved ? '저장됨' : '저장'}
+                </button>}
+                {canEdit && <a className={PLACE_ACTION} href={`#/admin?${new URLSearchParams({ edit: JSON.stringify(place.id) })}`}
+                    target="_blank" rel="noopener noreferrer">
+                    <Pencil className="size-5" aria-hidden="true" />장소 편집<span className="sr-only"> (새 창)</span>
+                </a>}
+            </>} />
             {place.closed_at ? <p className="rounded-lg bg-warning-soft px-3 py-2 text-sm font-semibold text-warning">폐업한 장소</p>
             : days.length > 0 ? <form aria-label="일정에 담기" className="grid min-w-0 gap-3 rounded-xl border border-line bg-bg/50 p-3 sm:grid-cols-2" onSubmit={add}>
                 <h3 className="flex items-center gap-2 text-sm font-semibold sm:col-span-2"><CalendarPlus className="size-4 text-primary-ink" aria-hidden="true" />일정에 담기</h3>
