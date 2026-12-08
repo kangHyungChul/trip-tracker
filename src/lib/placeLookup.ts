@@ -28,6 +28,12 @@ async function expandShortLink(url: string): Promise<string> {
     return body.url;
 }
 
+export async function readMapsLink(url: string) {
+    const parsed = parseMapsUrl(isShortMapsLink(url) ? await expandShortLink(url) : url);
+    if (!parsed) throw new Error('구글지도 링크가 아닙니다. 구글지도에서 장소를 연 뒤 공유 링크나 주소창 URL을 붙여넣으세요.');
+    return parsed;
+}
+
 /** Google 지도 스크립트가 로드됐는지 (google 전역 객체 존재 여부) */
 const isGoogleReady = () => typeof google !== 'undefined' && typeof google.maps?.importLibrary === 'function';
 
@@ -44,6 +50,10 @@ export async function lookupMapPlace(placeId: string): Promise<FoundPlace> {
  * @param bias 이 근처 결과를 우선 (예: 그날 첫 장소). 기본 반경 50km
  */
 async function searchPlace(text: string, bias?: LatLng | null, radius = 50_000): Promise<FoundPlace | null> {
+    return (await searchGooglePlaces(text, bias, 1, radius))[0] ?? null;
+}
+
+export async function searchGooglePlaces(text: string, bias?: LatLng | null, limit = 5, radius = 50_000): Promise<FoundPlace[]> {
     if (!isGoogleReady()) throw new Error('Google 지도가 아직 로드되지 않아 이름으로 검색할 수 없습니다. 좌표가 들어 있는 구글지도 URL을 붙여넣어 주세요.');
     // importLibrary: 필요한 기능(places)만 그때 불러옵니다. 반환 타입을 PlacesLibrary 로 지정해 Place 클래스를 꺼냅니다.
     const { Place } = (await google.maps.importLibrary('places')) as google.maps.PlacesLibrary;
@@ -51,18 +61,16 @@ async function searchPlace(text: string, bias?: LatLng | null, radius = 50_000):
         textQuery: text,
         // fields: 요청한 필드만 과금되므로 꼭 필요한 것만 받습니다.
         fields: ['displayName', 'location', 'formattedAddress'],
-        maxResultCount: 1,
+        maxResultCount: limit,
         language: 'ko',
         ...(bias ? { locationBias: { center: bias, radius } } : {}),
     });
-    const place = places[0];
-    if (!place?.location) return null;
-    return {
+    return places.flatMap(place => place.location ? [{
         lat: Number(place.location.lat().toFixed(6)),
         lng: Number(place.location.lng().toFixed(6)),
         name: place.displayName ?? '',
         address: place.formattedAddress ?? '',
-    };
+    }] : []);
 }
 
 /** 위치 찾기 옵션. withAddress: 좌표가 든 URL 이어도 장소 이름으로 주소를 함께 받아옵니다. (Places 검색 1회 추가) */
@@ -80,7 +88,7 @@ export async function resolveLocationWithFallback(primary: string, fallback?: st
  * URL 에 있던 장소 이름을 그 좌표 근처에서 검색해 주소만 가져옵니다. (좌표는 URL 값을 그대로 씀)
  * 다른 곳이 검색되거나 실패하면 빈 문자열 (주소가 없어도 위치 가져오기는 성공)
  */
-async function addressNear(name: string, point: LatLng) {
+export async function addressNear(name: string, point: LatLng) {
     try {
         const found = await searchPlace(name, point, 500);
         return found && distanceKilometers(found, point) <= 0.3 ? found.address : '';
@@ -94,15 +102,11 @@ async function addressNear(name: string, point: LatLng) {
  * 실패하면 사용자에게 보여줄 한국어 메시지로 Error 를 던집니다.
  */
 export async function resolveLocation(input: string, bias?: LatLng | null, { withAddress = false }: LocateOptions = {}): Promise<FoundPlace> {
-    let text = input.trim();
+    const text = input.trim();
     if (!text) throw new Error('구글지도 URL 또는 장소 이름을 입력하세요.');
 
     if (/^https?:\/\//i.test(text)) {
-        // 1) 짧은 링크면 원래 주소로 풀기
-        if (isShortMapsLink(text)) text = await expandShortLink(text);
-        // 2) URL 분석
-        const parsed = parseMapsUrl(text);
-        if (!parsed) throw new Error('구글지도 링크가 아닙니다. 구글지도에서 장소를 연 뒤 공유 링크나 주소창 URL을 붙여넣으세요.');
+        const parsed = await readMapsLink(text);
         if (parsed.lat !== null && parsed.lng !== null) {
             const point = { lat: parsed.lat, lng: parsed.lng };
             return { ...point, name: parsed.name, address: withAddress && parsed.name ? await addressNear(parsed.name, point) : '' };

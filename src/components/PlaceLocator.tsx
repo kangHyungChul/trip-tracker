@@ -1,12 +1,12 @@
 import type { LatLng } from '../lib/coordinates';
-// "구글지도 URL 붙여넣기 → 위치 가져오기" 입력 영역. 일정·장소 후보 편집 화면에서 함께 사용합니다.
-// URL 이 아닌 장소 이름·주소를 입력해도 Google 장소 검색으로 찾습니다.
+// 장소 등록과 일정 편집에서 공유하는 위치 검색.
 
 import { errorMessage } from '../lib/errors';
 import { useId, useState } from 'react';
 import { MapPin, MapPinOff } from 'lucide-react';
 import { gmaps } from '../lib/links';
-import { resolveLocation, resolveLocationWithFallback, type FoundPlace } from '../lib/placeLookup';
+import { addressNear, type FoundPlace } from '../lib/placeLookup';
+import { findGoogleRegistrationPlaces, findRegistrationPlaces } from '../lib/registrationPlaceLookup';
 import { ExternalLink } from './common';
 
 interface PlaceLocatorProps {
@@ -29,28 +29,49 @@ export function PlaceLocator({ lat, lng, onFound, bias, query, localQuery, withA
     const inputId = useId();
     const [input, setInput] = useState('');
     const [busy, setBusy] = useState(false);
-    // 결과 안내 문구와 성공/실패 여부
     const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
+    const [choices, setChoices] = useState<{ places: (FoundPlace & { localName?: string })[]; keyword: string; fallback?: string; source: 'catalog' | 'google' }>();
+    const [addressTarget, setAddressTarget] = useState<FoundPlace>();
 
-    const locate = async () => {
+    function selectPlace(place: FoundPlace, fromLink = false) {
+        const addressName = place.name || query?.trim();
+        onFound(place);
+        setChoices(undefined);
+        setAddressTarget(fromLink && withAddress && addressName ? { ...place, name: addressName } : undefined);
+        setMessage({ text: `위치를 가져왔습니다${place.name ? ` · ${place.name}` : ''}`, ok: true });
+        setInput('');
+    }
+
+    async function searchGoogle(keyword: string, fallback?: string) {
+        const places = await findGoogleRegistrationPlaces(keyword, fallback, bias);
+        if (!places.length) throw new Error('장소를 찾지 못했습니다. 지역명을 함께 입력하거나 지도 링크를 붙여넣어 보세요.');
+        if (places.length === 1) selectPlace(places[0]);
+        else setChoices({ places, keyword, fallback, source: 'google' });
+    }
+
+    async function run(action: () => Promise<void>) {
         if (busy) return;
         setBusy(true);
         setMessage(null);
         try {
-            const search = input.trim() || query?.trim() || '';
-            const place = localQuery && search === query?.trim()
-                ? await resolveLocationWithFallback(search, localQuery, bias, { withAddress })
-                : await resolveLocation(search, bias, { withAddress });
-            if (!place) throw new Error('한글과 현지어 검색어로 장소를 찾지 못했습니다.');
-            onFound(place);
-            setMessage({ text: `위치를 가져왔습니다${place.name ? ` · ${place.name}` : ''}`, ok: true });
-            setInput('');
+            await action();
         } catch (error) {
             setMessage({ text: errorMessage(error), ok: false });
         } finally {
             setBusy(false);
         }
-    };
+    }
+
+    const locate = () => run(async () => {
+        const search = input.trim() || query?.trim() || '';
+        if (!search) return;
+        setChoices(undefined);
+        setAddressTarget(undefined);
+        const result = await findRegistrationPlaces(search, search === query?.trim() ? localQuery : undefined, bias);
+        if (result.kind === 'match') selectPlace(result.place, result.fromLink);
+        if (result.kind === 'choices') setChoices({ ...result, source: 'catalog' });
+        if (result.kind === 'google') await searchGoogle(result.keyword, result.fallback);
+    });
 
     const hasCoords = lat !== null && lng !== null;
     return (
@@ -61,8 +82,14 @@ export function PlaceLocator({ lat, lng, onFound, bias, query, localQuery, withA
                     <input id={inputId}
                         className="mt-0 min-w-0 flex-1"
                         value={input}
+                        disabled={busy}
                         placeholder={query || 'https://maps.app.goo.gl/… 또는 가게 이름'}
-                        onChange={event => setInput(event.target.value)}
+                        onChange={event => {
+                            setInput(event.target.value);
+                            setChoices(undefined);
+                            setAddressTarget(undefined);
+                            setMessage(null);
+                        }}
                         // 폼 안에서 Enter 를 누르면 저장이 아니라 위치 가져오기를 실행합니다.
                         onKeyDown={event => {
                             if (event.key === 'Enter') {
@@ -79,7 +106,27 @@ export function PlaceLocator({ lat, lng, onFound, bias, query, localQuery, withA
             <p className="m-0 text-xs text-muted">
                 구글지도 앱·웹에서 장소를 연 뒤 <b>공유 → 링크 복사</b> 또는 주소창 URL을 붙여넣으세요.
             </p>
-            {message && <p className={`mt-1.5 mb-0 text-xs ${message.ok ? 'text-primary-ink' : 'text-danger'}`}>{message.text}</p>}
+            {choices && <div className="mt-3 grid gap-2">
+                <p role="status" className="text-sm font-semibold">{choices.source === 'catalog' ? '등록된 장소' : 'Google 지도 검색 결과'} · {choices.places.length}곳</p>
+                <ul className="max-h-60 overflow-y-auto rounded-lg border border-line bg-paper">
+                    {choices.places.map((place, index) => <li key={index} className="border-b border-line last:border-0">
+                        <button type="button" className="grid min-h-11 w-full gap-0.5 px-3 py-2 text-left hover:bg-bg" disabled={busy} onClick={() => selectPlace(place)}>
+                            <span className="text-sm font-semibold">{place.name || '이름 없는 장소'}</span>
+                            {place.localName && place.localName !== place.name && <span className="text-xs text-muted">{place.localName}</span>}
+                            <span className="text-xs text-muted">{place.address || `${place.lat.toFixed(5)}, ${place.lng.toFixed(5)}`}</span>
+                        </button>
+                    </li>)}
+                </ul>
+                {choices.source === 'catalog' && <button type="button" className="btn btn-outline justify-self-start" disabled={busy}
+                    onClick={() => void run(() => searchGoogle(choices.keyword, choices.fallback))}>Google 지도에서 더 찾기</button>}
+            </div>}
+            {addressTarget && addressTarget.lat === lat && addressTarget.lng === lng && <button type="button" className="btn btn-outline mt-2" disabled={busy}
+                onClick={() => void run(async () => {
+                    const address = await addressNear(addressTarget.name, addressTarget);
+                    if (!address) throw new Error('링크 위치의 주소를 찾지 못했습니다.');
+                    selectPlace({ ...addressTarget, address });
+                })}>주소 가져오기</button>}
+            {message && <p role="status" className={`mt-1.5 mb-0 text-xs ${message.ok ? 'text-primary-ink' : 'text-danger'}`}>{message.text}</p>}
             <p className="mt-1.5 mb-0 text-xs">
                 {hasCoords ? (
                     <>

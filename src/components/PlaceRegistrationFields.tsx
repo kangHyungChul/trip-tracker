@@ -48,7 +48,7 @@ export function PlaceRegistrationFields({ initial, bias, showAddress, regionFiel
             return;
         }
         setAddress(value.slice(0, 500));
-        setAddressNote(value ? undefined : '이 링크에서는 주소를 찾지 못했습니다. 장소 이름으로 다시 가져오거나 지도에서 장소 이름을 눌러 주세요.');
+        setAddressNote(value ? undefined : '주소가 필요하면 ‘주소 가져오기’를 누르거나 지도에서 장소를 선택하세요.');
     }
 
     async function selectMapPlace(point: LatLng | null, placeId: string | null) {
@@ -98,7 +98,7 @@ export function PlaceRegistrationFields({ initial, bias, showAddress, regionFiel
                 <PlacePositionMap position={position} bias={bias} icon={mapIcon ?? { category }} onSelect={selectMapPlace} />
                 {mapStatus && <p role="status" className="text-sm text-muted">{mapStatus.message}</p>}
                 {mapStatus?.loading && <input type="hidden" name="location_pending" value="1" />}
-                <PlaceLocator lat={latitude} lng={longitude} bias={bias} query={name} withAddress={showAddress}
+                <PlaceLocator lat={latitude} lng={longitude} bias={bias} query={name} withAddress
                     onFound={place => {
                         ++mapRequest.current;
                         setMapStatus(undefined);
@@ -109,7 +109,6 @@ export function PlaceRegistrationFields({ initial, bias, showAddress, regionFiel
                 {showAddress && <div className="grid gap-0.5 text-sm" aria-live="polite">
                     <span className="font-semibold">주소</span>
                     <p className={address ? 'wrap-anywhere text-ink' : 'text-muted'}>{address || addressNote || '아직 주소가 없습니다.'}</p>
-                    <p className="text-xs text-muted">‘위치 가져오기’나 지도의 장소 이름을 누르면 주소가 채워집니다.</p>
                 </div>}
             </section>
             <details className="text-sm">
