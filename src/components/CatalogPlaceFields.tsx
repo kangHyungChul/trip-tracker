@@ -1,5 +1,5 @@
-import { Disclosure, ExternalLink } from './common';
-import { catalogPlaceMapsUrl, type PlaceDraft } from '../lib/placeCatalog';
+import { Disclosure } from './common';
+import type { PlaceDraft } from '../lib/placeCatalog';
 import { CatalogRegionFilters } from './CatalogRegionFilters';
 import { catalogRegionOf } from '../lib/catalogRegions';
 import { DEFAULT_ICON_COLOR } from '../lib/iconColors';
@@ -28,9 +28,7 @@ export function CatalogPlaceFields({ place, bias, onChange }: {
     return <>
         <PlaceRegistrationFields initial={place} bias={bias} showAddress mapIcon={{ category: icon ?? category, color: color ?? DEFAULT_ICON_COLOR }}
             onLocated={onChange} onCategoryChange={setCategory}
-            mapActions={place.name.trim() && <div><ExternalLink href={catalogPlaceMapsUrl(place)} className="btn btn-primary btn-sm">
-                Google 지도에서 장소 열기
-            </ExternalLink></div>}
+            catalogMapLink={{ url: place.google_maps_url, localName: place.local_name, website: place.website }}
             regionFields={<CatalogRegionFilters assignment value={region} onChange={value => { setRegion(value); onChange(); }} />} />
         <Disclosure title="지도 아이콘">
             <div className="mt-3">

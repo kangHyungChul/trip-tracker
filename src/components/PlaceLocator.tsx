@@ -31,7 +31,7 @@ export function PlaceLocator({ lat, lng, onFound, bias, query, localQuery, withA
     const [input, setInput] = useState('');
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
-    const [choices, setChoices] = useState<{ places: (FoundPlace & { localName?: string })[]; keyword: string; fallback?: string; source: 'catalog' | 'google' }>();
+    const [choices, setChoices] = useState<{ places: (FoundPlace & { localName?: string })[]; keyword: string; fallback?: string; googleMapsUrl?: string; source: 'catalog' | 'google' }>();
     const [addressTarget, setAddressTarget] = useState<FoundPlace>();
 
     function selectPlace(place: FoundPlace, fromLink = false) {
@@ -43,8 +43,9 @@ export function PlaceLocator({ lat, lng, onFound, bias, query, localQuery, withA
         setInput('');
     }
 
-    async function searchGoogle(keyword: string, fallback?: string) {
-        const places = await findGoogleRegistrationPlaces(keyword, fallback, bias);
+    async function searchGoogle(keyword: string, fallback?: string, googleMapsUrl?: string) {
+        const results = await findGoogleRegistrationPlaces(keyword, fallback, bias);
+        const places = googleMapsUrl ? results.map(place => ({ ...place, googleMapsUrl })) : results;
         if (!places.length) throw new Error('장소를 찾지 못했습니다. 지역명을 함께 입력하거나 지도 링크를 붙여넣어 보세요.');
         if (places.length === 1) selectPlace(places[0]);
         else setChoices({ places, keyword, fallback, source: 'google' });
@@ -71,7 +72,7 @@ export function PlaceLocator({ lat, lng, onFound, bias, query, localQuery, withA
         const result = await findRegistrationPlaces(search, search === query?.trim() ? localQuery : undefined, bias);
         if (result.kind === 'match') selectPlace(result.place, result.fromLink);
         if (result.kind === 'choices') setChoices({ ...result, source: 'catalog' });
-        if (result.kind === 'google') await searchGoogle(result.keyword, result.fallback);
+        if (result.kind === 'google') await searchGoogle(result.keyword, result.fallback, result.googleMapsUrl);
     });
 
     const hasCoords = lat !== null && lng !== null;
@@ -119,7 +120,7 @@ export function PlaceLocator({ lat, lng, onFound, bias, query, localQuery, withA
                     </li>)}
                 </ul>
                 {choices.source === 'catalog' && <button type="button" className="btn btn-outline justify-self-start" disabled={busy}
-                    onClick={() => void run(() => searchGoogle(choices.keyword, choices.fallback))}>Google 지도에서 더 찾기</button>}
+                    onClick={() => void run(() => searchGoogle(choices.keyword, choices.fallback, choices.googleMapsUrl))}>Google 지도에서 더 찾기</button>}
             </div>}
             {addressTarget && addressTarget.lat === lat && addressTarget.lng === lng && <button type="button" className="btn btn-outline mt-2" disabled={busy}
                 onClick={() => void run(async () => {

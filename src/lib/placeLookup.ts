@@ -17,6 +17,7 @@ export interface FoundPlace {
     name: string;
     /** 주소 (검색 결과에서만) */
     address: string;
+    googleMapsUrl?: string;
 }
 
 /** 짧은 링크 → 긴 주소 (서버 함수 호출) */

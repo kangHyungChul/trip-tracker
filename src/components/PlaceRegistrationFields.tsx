@@ -7,25 +7,28 @@ import { PlaceCategoryOptions } from './PlaceCategoryOptions';
 import type { CandidateCategory } from '../types';
 import { PlaceLocator } from './PlaceLocator';
 import { PlacePositionMap } from './PlacePositionMap';
+import { placeMapsUrl } from '../lib/links';
+import { ExternalLink } from './common';
 
 interface Props {
     initial?: { name: string; category: CandidateCategory; lat: number | null; lng: number | null; address?: string };
     bias?: LatLng | null;
     showAddress?: boolean;
     regionFields?: ReactNode;
-    mapActions?: ReactNode;
+    catalogMapLink?: { url?: string | null; localName: string; website: string };
     mapIcon?: { category: CandidateCategory; color?: string };
     onLocated?: () => void;
     onCategoryChange?: (category: CandidateCategory) => void;
     reportMode?: 'new' | 'location';
 }
 
-export function PlaceRegistrationFields({ initial, bias, showAddress, regionFields, mapActions, mapIcon, onLocated, onCategoryChange, reportMode }: Props) {
+export function PlaceRegistrationFields({ initial, bias, showAddress, regionFields, catalogMapLink, mapIcon, onLocated, onCategoryChange, reportMode }: Props) {
     const [name, setName] = useState(initial?.name ?? '');
     const [address, setAddress] = useState(initial?.address ?? '');
     const [category, setCategory] = useState<CandidateCategory>(initial?.category ?? 'sightseeing');
     const [lat, setLat] = useState(initial?.lat?.toString() ?? '');
     const [lng, setLng] = useState(initial?.lng?.toString() ?? '');
+    const [googleMapsUrl, setGoogleMapsUrl] = useState(catalogMapLink?.url ?? '');
     const [mapStatus, setMapStatus] = useState<{ loading: boolean; message: string }>();
     /** 주소를 받아오지 못했을 때의 안내 (주소는 직접 입력받지 않고 찾은 장소에서 가져옵니다) */
     const [addressNote, setAddressNote] = useState<string>();
@@ -37,7 +40,8 @@ export function PlaceRegistrationFields({ initial, bias, showAddress, regionFiel
     const longitude = lng.trim() ? Number(lng) : null;
     const position = parseCoordinateFields(lat, lng);
 
-    function selectPosition(place: LatLng) {
+    function selectPosition(place: LatLng, url?: string) {
+        if (url !== undefined || place.lat !== latitude || place.lng !== longitude) setGoogleMapsUrl(url ?? '');
         setLat(String(place.lat));
         setLng(String(place.lng));
         onLocated?.();
@@ -101,10 +105,17 @@ export function PlaceRegistrationFields({ initial, bias, showAddress, regionFiel
             {!reportMode && <input type="hidden" name="address" value={address} />}
             {regionFields}
             <section aria-label="지도 위치" className="grid min-w-0 gap-3 rounded-xl border border-line bg-paper p-3 sm:p-4">
-                <h3 className="flex items-center gap-2 text-sm font-semibold">
-                    <MapPin className="size-4 text-primary-ink" aria-hidden="true" />지도 위치
-                </h3>
-                {mapActions}
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                    <h3 className="flex items-center gap-2 text-sm font-semibold">
+                        <MapPin className="size-4 text-primary-ink" aria-hidden="true" />지도 위치
+                    </h3>
+                    {catalogMapLink && name.trim() && <ExternalLink
+                        href={placeMapsUrl({ name, localName: catalogMapLink.localName, address, url: googleMapsUrl || catalogMapLink.website })}
+                        className="btn btn-outline btn-sm">
+                        장소 열기<span className="sr-only"> (Google 지도, 새 창)</span>
+                    </ExternalLink>}
+                </div>
+                {catalogMapLink && <input type="hidden" name="google_maps_url" value={googleMapsUrl} />}
                 <PlacePositionMap position={position} bias={bias} icon={mapIcon ?? { category }} onSelect={selectMapPlace} />
                 {mapStatus && <p role="status" className="text-sm text-muted">{mapStatus.message}</p>}
                 {mapStatus?.loading && <input type="hidden" name="location_pending" value="1" />}
@@ -112,7 +123,7 @@ export function PlaceRegistrationFields({ initial, bias, showAddress, regionFiel
                     onFound={place => {
                         ++mapRequest.current;
                         setMapStatus(undefined);
-                        selectPosition(place);
+                        selectPosition(place, place.googleMapsUrl);
                         setName(value => value.trim() ? value : place.name.slice(0, 250));
                         applyAddress(place.address);
                     }} />

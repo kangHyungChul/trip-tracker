@@ -39,7 +39,7 @@ export function CatalogPlaceDetail({ place, actions, images, hideImages = false,
     </dl>
     {hasCatalogMenu(place.category) && <PlaceMenu details={place.category_details} />}
         {/* 아이콘 위·글자 아래의 같은 폭 버튼 한 줄 (휴대폰에서도 줄바꿈 없이) */}
-        {!embedded && <div className="grid grid-flow-col auto-cols-fr gap-2 sm:w-fit sm:auto-cols-[7.5rem]">
+        {!embedded && <div className="grid min-w-0 grid-flow-col auto-cols-fr gap-2 sm:w-fit sm:max-w-full sm:auto-cols-[minmax(0,7.5rem)]">
             <a className={PLACE_ACTION} target="_blank" rel="noopener noreferrer"
                 href={catalogPlaceMapsUrl(place)}>
                 <MapPin className="size-5" aria-hidden="true" />지도 열기<span className="sr-only"> (새 창)</span>

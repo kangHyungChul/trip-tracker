@@ -71,37 +71,33 @@ export function PlaceDetail({ place, target, canEdit, saving }: Props) {
         }
     }
 
-    return <div className="grid min-w-0 gap-4 p-4">
+    return <div className="@container grid min-w-0 grid-cols-1 gap-4 p-4">
             <CatalogPlaceDetail place={place} hideAddress actions={<>
                 {saving && <button type="button" className={PLACE_ACTION} aria-pressed={saving.saved}
                     disabled={saving.busy} onClick={() => void toggleSaved()}>
                     <Bookmark className={`size-5 ${saving.saved ? 'fill-current text-primary' : ''}`} aria-hidden="true" />{saving.saved ? '저장됨' : '저장'}
                 </button>}
-                {canEdit && <a className={PLACE_ACTION} href={`#/admin?${new URLSearchParams({ edit: JSON.stringify(place.id) })}`}
-                    target="_blank" rel="noopener noreferrer">
-                    <Pencil className="size-5" aria-hidden="true" />장소 편집<span className="sr-only"> (새 창)</span>
-                </a>}
             </>} />
             {place.closed_at ? <p className="rounded-lg bg-warning-soft px-3 py-2 text-sm font-semibold text-warning">폐업한 장소</p>
-            : days.length > 0 ? <form aria-label="일정에 담기" className="grid min-w-0 gap-3 rounded-xl border border-line bg-bg/50 p-3 sm:grid-cols-2" onSubmit={add}>
-                <h3 className="flex items-center gap-2 text-sm font-semibold sm:col-span-2"><CalendarPlus className="size-4 text-primary-ink" aria-hidden="true" />일정에 담기</h3>
-                {fixedDay ? <p className="text-sm text-muted sm:col-span-2">{trip?.title} · {fixedDay.title}</p> : <>
-                    <label className="grid gap-1 text-sm">여행
-                        <select className="place-field min-w-0 max-w-full" value={trip?.id ?? ''} onChange={event => {
+            : days.length > 0 ? <form aria-label="일정에 담기" className="grid min-w-0 gap-3 rounded-xl border border-line bg-bg/50 p-3 @min-[24rem]:grid-cols-2" onSubmit={add}>
+                <h3 className="flex items-center gap-2 text-sm font-semibold col-span-full"><CalendarPlus className="size-4 text-primary-ink" aria-hidden="true" />일정에 담기</h3>
+                {fixedDay ? <p className="text-sm text-muted col-span-full">{trip?.title} · {fixedDay.title}</p> : <>
+                    <label className="grid min-w-0 gap-1 text-sm">여행
+                        <select className="place-field w-full min-w-0 truncate" value={trip?.id ?? ''} onChange={event => {
                             setInsertion(undefined); setInsertionOpen(false); setMessage(undefined); target.selectTrip(event.target.value);
                         }}>
                             {trips.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
                         </select>
                     </label>
-                    <label className="grid gap-1 text-sm">날짜
-                        <select className="place-field min-w-0 max-w-full" value={day?.id ?? ''} onChange={event => {
+                    <label className="grid min-w-0 gap-1 text-sm">날짜
+                        <select className="place-field w-full min-w-0 truncate" value={day?.id ?? ''} onChange={event => {
                             setInsertion(undefined); setInsertionOpen(false); setMessage(undefined); target.selectDay(event.target.value);
                         }}>
                             {days.map((item, index) => <option key={item.id} value={item.id}>{index + 1}일차 {item.date} {item.title}</option>)}
                         </select>
                     </label>
                 </>}
-                {day && stops.length > 0 && <div className="grid gap-2 sm:col-span-2">
+                {day && stops.length > 0 && <div className="grid min-w-0 gap-2 col-span-full">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                         <span className="text-muted">{anchor ? `‘${anchor.title}’ 뒤` : '일정 맨 끝'}</span>
                         <button type="button" className="btn btn-text btn-sm" aria-expanded={insertionOpen}
@@ -117,15 +113,19 @@ export function PlaceDetail({ place, target, canEdit, saving }: Props) {
                         </select>
                     </label>}
                 </div>}
-                {insertionOpen && anchor && <p className="wrap-anywhere text-xs text-muted sm:col-span-2">
+                {insertionOpen && anchor && <p className="wrap-anywhere text-xs text-muted col-span-full">
                     {anchor.title} → 도보 → <strong className="text-primary-ink">{place.name}</strong>{nextStop && <> → {modeLabels[nextStop.mode]} → {nextStop.title}</>}
                 </p>}
-                {visits > 0 && <p className="text-xs text-muted sm:col-span-2">이 날짜에 이미 {visits}회 담긴 장소입니다. 다시 추가할 수 있습니다.</p>}
-                {nearest !== undefined && nearest >= 80 && <p className="rounded-lg bg-bg p-2 text-sm text-muted sm:col-span-2">이 날짜의 일정과 직선거리로 약 {Math.round(nearest)}km 떨어져 있습니다.</p>}
-                <button className="btn btn-primary min-h-11 sm:col-span-2" disabled={!position}>일정에 담기</button>
-                {!position && <p className="text-sm text-muted sm:col-span-2">좌표 등록 후 일정에 담을 수 있습니다.</p>}
+                {visits > 0 && <p className="text-xs text-muted col-span-full">이 날짜에 이미 {visits}회 담긴 장소입니다. 다시 추가할 수 있습니다.</p>}
+                {nearest !== undefined && nearest >= 80 && <p className="rounded-lg bg-bg p-2 text-sm text-muted col-span-full">이 날짜의 일정과 직선거리로 약 {Math.round(nearest)}km 떨어져 있습니다.</p>}
+                <button className="btn btn-primary min-h-11 col-span-full" disabled={!position}>일정에 담기</button>
+                {!position && <p className="text-sm text-muted col-span-full">좌표 등록 후 일정에 담을 수 있습니다.</p>}
             </form> : <p className="text-sm text-muted">여행 목록에서 날짜를 만든 뒤 일정을 담을 수 있습니다.</p>}
             {message && <p role={message.error ? 'alert' : 'status'} className={message.error ? 'text-danger' : 'text-primary-ink'}>{message.text}</p>}
             {saving && <PlaceErrorReport key={place.id} place={place} />}
+            {canEdit && <a className="btn btn-text btn-sm justify-self-start"
+                href={`#/admin?${new URLSearchParams({ edit: JSON.stringify(place.id) })}`} target="_blank" rel="noopener noreferrer">
+                <Pencil className="size-3.5" aria-hidden="true" />장소 편집<span className="sr-only"> (새 창)</span>
+            </a>}
     </div>;
 }

@@ -192,9 +192,9 @@ export function CatalogPlaceEditor({ editorId, draft, proposal, status, bias, bu
                         <Disclosure title="추가 정보">
                             <div className="mt-4 grid gap-3">
                                 <div className="grid gap-3 sm:grid-cols-2">
-                                    {([['local_name', '현지어 이름', 250], ['aliases', '검색 별칭', 1000], ['website', '공식 링크', 2000], ['google_maps_url', 'Google 지도 링크', 2000]] as const).map(([name, label, maxLength]) => (
+                                    {([['local_name', '현지어 이름', 250], ['aliases', '검색 별칭', 1000], ['website', '공식 링크', 2000]] as const).map(([name, label, maxLength]) => (
                                         <label key={name} className="place-field-label">{label}
-                                            <input className={field} name={name} defaultValue={place[name] ?? ''} maxLength={maxLength} type={name === 'website' || name === 'google_maps_url' ? 'url' : 'text'} />
+                                            <input className={field} name={name} defaultValue={place[name] ?? ''} maxLength={maxLength} type={name === 'website' ? 'url' : 'text'} />
                                         </label>
                                     ))}
                                 </div>
