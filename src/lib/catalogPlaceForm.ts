@@ -24,6 +24,8 @@ export function readCatalogPlaceForm(data: FormData, id: string): PlaceDraft {
     const region = value('catalog_region');
     const area = value('catalog_area');
     const mapsInput = value('google_maps_url');
+    const shortDescription = value('short_description');
+    if (shortDescription.length > 100 || /[\r\n]/.test(shortDescription)) throw new Error('한 줄 설명은 100자 이내로 입력해 주세요.');
     const mapsUrl = googleMapsLink(mapsInput);
     if (mapsInput && !mapsUrl) throw new Error('올바른 Google 지도 링크를 입력해 주세요.');
     return {
@@ -34,6 +36,7 @@ export function readCatalogPlaceForm(data: FormData, id: string): PlaceDraft {
         lat: position?.lat ?? null, lng: position?.lng ?? null,
         description: value('description'), hours: value('hours'), website: value('website'),
         google_maps_url: mapsUrl || null,
+        short_description: shortDescription,
         review_note: value('review_note'),
     };
 }

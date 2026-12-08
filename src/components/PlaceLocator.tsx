@@ -32,14 +32,11 @@ export function PlaceLocator({ lat, lng, onFound, bias, query, localQuery, withA
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
     const [choices, setChoices] = useState<{ places: (FoundPlace & { localName?: string })[]; keyword: string; fallback?: string; googleMapsUrl?: string; source: 'catalog' | 'google' }>();
-    const [addressTarget, setAddressTarget] = useState<FoundPlace>();
 
-    function selectPlace(place: FoundPlace, fromLink = false) {
-        const addressName = place.name || query?.trim();
+    function selectPlace(place: FoundPlace) {
         onFound(place);
         setChoices(undefined);
-        setAddressTarget(fromLink && withAddress && addressName ? { ...place, name: addressName } : undefined);
-        setMessage({ text: `위치를 가져왔습니다${place.name ? ` · ${place.name}` : ''}`, ok: true });
+        setMessage({ text: `위치를 가져왔습니다${place.name ? ` · ${place.name}` : ''}${withAddress && !place.address ? ' · 주소를 확인하지 못했습니다.' : ''}`, ok: true });
         setInput('');
     }
 
@@ -68,9 +65,13 @@ export function PlaceLocator({ lat, lng, onFound, bias, query, localQuery, withA
         const search = input.trim() || query?.trim() || '';
         if (!search) return;
         setChoices(undefined);
-        setAddressTarget(undefined);
         const result = await findRegistrationPlaces(search, search === query?.trim() ? localQuery : undefined, bias);
-        if (result.kind === 'match') selectPlace(result.place, result.fromLink);
+        if (result.kind === 'match') {
+            const place = result.place;
+            const name = place.name || query?.trim();
+            const address = place.address || (withAddress && result.fromLink && name ? await addressNear(name, place) : '');
+            selectPlace({ ...place, address });
+        }
         if (result.kind === 'choices') setChoices({ ...result, source: 'catalog' });
         if (result.kind === 'google') await searchGoogle(result.keyword, result.fallback, result.googleMapsUrl);
     });
@@ -78,6 +79,7 @@ export function PlaceLocator({ lat, lng, onFound, bias, query, localQuery, withA
     const hasCoords = lat !== null && lng !== null;
     return (
         <div className={embedded ? 'min-w-0' : 'mb-5 rounded-xl border border-line bg-bg p-3.5'}>
+            {withAddress && busy && <input type="hidden" name="location_pending" value="1" />}
             <div className="field mb-2">
                 <label htmlFor={inputId}>{label}</label>
                 <div className="mt-[5px] flex gap-2">
@@ -89,7 +91,6 @@ export function PlaceLocator({ lat, lng, onFound, bias, query, localQuery, withA
                         onChange={event => {
                             setInput(event.target.value);
                             setChoices(undefined);
-                            setAddressTarget(undefined);
                             setMessage(null);
                         }}
                         // 폼 안에서 Enter 를 누르면 저장이 아니라 위치 가져오기를 실행합니다.
@@ -122,12 +123,6 @@ export function PlaceLocator({ lat, lng, onFound, bias, query, localQuery, withA
                 {choices.source === 'catalog' && <button type="button" className="btn btn-outline justify-self-start" disabled={busy}
                     onClick={() => void run(() => searchGoogle(choices.keyword, choices.fallback, choices.googleMapsUrl))}>Google 지도에서 더 찾기</button>}
             </div>}
-            {addressTarget && addressTarget.lat === lat && addressTarget.lng === lng && <button type="button" className="btn btn-outline mt-2" disabled={busy}
-                onClick={() => void run(async () => {
-                    const address = await addressNear(addressTarget.name, addressTarget);
-                    if (!address) throw new Error('링크 위치의 주소를 찾지 못했습니다.');
-                    selectPlace({ ...addressTarget, address });
-                })}>주소 가져오기</button>}
             {message && <p role="status" className={`mt-1.5 mb-0 text-xs ${message.ok ? 'text-primary-ink' : 'text-danger'}`}>{message.text}</p>}
             <p className={`mb-0 text-xs ${embedded ? 'mt-3 border-t border-line pt-2.5' : 'mt-1.5'}`} aria-live="polite">
                 {hasCoords ? (

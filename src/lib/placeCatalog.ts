@@ -25,6 +25,7 @@ export interface CatalogPlace {
     lng: number | null;
     address: string;
     description: string;
+    short_description?: string;
     hours: string;
     website: string;
     google_maps_url?: string | null;

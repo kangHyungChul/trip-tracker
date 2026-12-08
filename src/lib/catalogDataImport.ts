@@ -15,6 +15,7 @@ export const catalogImportFields = [
     { label: '좌표', keys: ['lat', 'lng'] },
     { label: '주소', keys: ['address'] },
     { label: '소개', keys: ['description'] },
+    { label: '한 줄 설명', keys: ['short_description'] },
     { label: '영업시간', keys: ['hours'] },
     { label: '공식 링크', keys: ['website'] },
     { label: 'Google 지도 링크', keys: ['google_maps_url'] },
@@ -32,7 +33,7 @@ export interface CatalogImportEntry {
 }
 
 const normalized = (value: string) => value.normalize('NFKC').trim().toLowerCase().replace(/\s+/gu, ' ');
-const textFields = ['local_name', 'aliases', 'address', 'description', 'hours', 'website', 'review_note'] as const;
+const textFields = ['local_name', 'aliases', 'address', 'description', 'short_description', 'hours', 'website', 'review_note'] as const;
 
 function readBackupPlace(value: unknown, row: number): CatalogImportEntry['place'] {
     const fail = () => new Error(`장소 백업 ${row + 1}번째 항목의 형식을 확인해 주세요.`);
@@ -45,6 +46,7 @@ function readBackupPlace(value: unknown, row: number): CatalogImportEntry['place
     for (const key of textFields) {
         if (!(key in value)) continue;
         if (typeof value[key] !== 'string') throw fail();
+        if (key === 'short_description' && (value[key].length > 100 || /[\r\n]/.test(value[key]))) throw fail();
         place[key] = value[key];
     }
     if ('google_maps_url' in value) {

@@ -59,7 +59,7 @@ export function PlaceRegistrationFields({ initial, bias, showAddress, regionFiel
             return;
         }
         setAddress(value.slice(0, 500));
-        setAddressNote(value ? undefined : '주소가 필요하면 ‘주소 가져오기’를 누르거나 지도에서 장소를 선택하세요.');
+        setAddressNote(value ? undefined : '주소를 확인하지 못했습니다. 지도에서 장소 이름이나 아이콘을 선택해 보세요.');
     }
 
     async function selectMapPlace(point: LatLng | null, placeId: string | null) {

@@ -29,6 +29,7 @@ export function CatalogAdminList({ groups, selection, publications, busy, reveal
                     <PlaceCategoryIcon {...catalogPlaceMarker(item)} />
                     <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold">{item.name}</span>
+                        {item.short_description?.trim() && <span className="block truncate text-xs text-muted" title={item.short_description}>{item.short_description}</span>}
                         <span className="block truncate text-xs text-muted">{placeCategoryLabel(item.category)}{item.local_name && ' · ' + item.local_name}{item.closed_at && ' · 폐업'}</span>
                     </span>
                     <PublicationStatus state={publications.get(item.id) ?? 'draft'} />

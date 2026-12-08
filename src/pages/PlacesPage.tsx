@@ -328,8 +328,9 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                                     className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-3 py-3 text-left hover:bg-bg"
                                     onClick={event => openDetails(place, event.currentTarget)}>
                                     <PlaceCategoryIcon {...catalogPlaceMarker(place)} />
-                                    <span className="min-w-0">
+                                    <span className="min-w-0 flex-1">
                                         <span className="block break-words font-semibold">{place.name}</span>
+                                        {place.short_description?.trim() && <span className="block truncate text-xs text-muted" title={place.short_description}>{place.short_description}</span>}
                                         <span className="block text-sm text-muted">{placeCategoryLabel(place.category)}{place.closed_at && ' · 폐업'}{place.distance_m !== null && ' · ' + Math.round(place.distance_m) + 'm'}</span>
                                     </span>
                                     {authenticated && saved.includes(place.id) && <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-md bg-primary-soft px-1.5 py-1 text-xs font-semibold text-primary-ink">

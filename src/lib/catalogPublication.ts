@@ -15,7 +15,7 @@ function normalizedDetails(value: unknown): unknown {
 function publicContent(place: CatalogPlace) {
     return [
         place.name, place.local_name, place.aliases, place.category, place.lat, place.lng,
-        place.address, place.description, place.hours, place.website, place.icon ?? null,
+        place.address, place.description, place.short_description ?? '', place.hours, place.website, place.icon ?? null,
         place.icon_color?.toLowerCase() ?? null, normalizedDetails(place.category_details ?? {}),
         place.region_id ?? null, place.area_id ?? null, place.image_paths ?? [], place.google_maps_url ?? null,
     ];

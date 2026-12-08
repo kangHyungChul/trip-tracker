@@ -26,6 +26,10 @@ export function CatalogPlaceFields({ place, bias, onChange }: {
     const fields = categoryPlaceFields(category);
 
     return <>
+        <label className="place-field-label">한 줄 설명
+            <input className="place-field min-w-0 text-sm" name="short_description" maxLength={100}
+                defaultValue={place.short_description ?? ''} placeholder="예: 하코다테항을 내려다보는 전망대" />
+        </label>
         <PlaceRegistrationFields initial={place} bias={bias} showAddress mapIcon={{ category: icon ?? category, color: color ?? DEFAULT_ICON_COLOR }}
             onLocated={onChange} onCategoryChange={setCategory}
             catalogMapLink={{ url: place.google_maps_url, localName: place.local_name, website: place.website }}
