@@ -19,7 +19,7 @@ export function CatalogAdminTools({ open, onClose, onAction, visibleCount, total
     const groups: { title: string; items: Item[] }[] = [
         { title: '운영', items: [
             { action: 'dashboard', label: '작업 현황과 데이터 점검', icon: ClipboardList },
-            { action: 'reports', label: '장소 오류 제보함', icon: MessageSquare },
+            { action: 'reports', label: '장소·오류 제보함', icon: MessageSquare },
             { action: 'history', label: '작업 이력', icon: History },
             { action: 'members', label: '회원 및 권한 관리', icon: Users },
         ] },

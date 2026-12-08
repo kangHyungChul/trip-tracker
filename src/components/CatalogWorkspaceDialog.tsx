@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Inbox, MapPin, MapPinPlus, MessageSquareWarning } from 'lucide-react';
 import { useConfirm } from '../hooks/useConfirm';
 import { errorMessage } from '../lib/errors';
 import {
@@ -17,8 +18,9 @@ import type { PlaceDraft } from '../lib/placeCatalog';
 import { matchesPlaceSearch, placeSearchKeyword } from '../lib/placeSearchText';
 
 export type WorkspaceSection = 'members' | 'reports' | 'history' | 'failures';
-const titles = { members: '회원 및 권한 관리', reports: '장소 오류 제보함', history: '장소 작업 이력', failures: '가져오기 실패' };
+const titles = { members: '회원 및 권한 관리', reports: '장소·오류 제보함', history: '장소 작업 이력', failures: '가져오기 실패' };
 const reportLabels = { open: '미처리', resolved: '처리 완료', dismissed: '반려' };
+const reportTone = { open: 'bg-amber-100 text-amber-900', resolved: 'bg-emerald-100 text-emerald-900', dismissed: 'bg-sunken text-muted' };
 const dateLabel = (value: string) => new Date(value).toLocaleString('ko-KR');
 
 function useWorkspaceRows<T>(fetchRows: () => Promise<T[]>) {
@@ -162,36 +164,56 @@ function Reports({ onEdit, onNewReport, placeIds, places }: { onEdit: (id: strin
     }
     return <>
         {placeIds !== undefined && <p className="text-xs text-muted">지역·카테고리가 지정되지 않은 신규 장소 제보는 전체 제보함에서 확인할 수 있습니다.</p>}
-        <div className="flex flex-wrap gap-2">{(Object.keys(reportLabels) as ReportStatus[]).map(value =>
-            <button key={value} type="button" className="chip" aria-pressed={status === value} onClick={() => {
+        <div role="group" aria-label="제보 처리 상태" className="grid grid-cols-3 gap-1 rounded-xl bg-sunken p-1">{(Object.keys(reportLabels) as ReportStatus[]).map(value =>
+            <button key={value} type="button" className="min-h-10 rounded-lg px-2 text-sm font-semibold text-muted hover:bg-paper/70 aria-pressed:bg-paper aria-pressed:text-ink aria-pressed:shadow-sm" aria-pressed={status === value} onClick={() => {
                 if (value !== status) { setStatus(value); refresh(); }
             }}>{reportLabels[value]}</button>)}</div>
-        <Feedback error={error} loading={loading} empty={!rows.length} />
-        <ul className="divide-y divide-line">{rows.map(report => <li key={report.id} className="grid gap-2 py-3">
-            <p className="font-semibold">{report.place_name} · {report.reason === 'new_place' ? '신규 장소' : reportReasons[report.reason]}</p>
-            <p className="text-xs text-muted">{dateLabel(report.created_at)} · {reportLabels[report.status]}</p>
-            {report.note && <p className="whitespace-pre-wrap break-words text-sm">{report.note}</p>}
-            {report.proposed_address && <p className="break-words text-sm text-muted">{report.proposed_address}</p>}
+        <Feedback error={error} loading={loading} empty={false} />
+        {!loading && !error && !rows.length && <div className="grid justify-items-center gap-2 rounded-xl border border-dashed border-line py-10 text-muted">
+            <Inbox className="size-6" aria-hidden="true" />
+            <p className="text-sm">{reportLabels[status]} 제보가 없습니다.</p>
+        </div>}
+        <ul aria-label={reportLabels[status] + ' 제보 목록'} className="grid gap-3" aria-busy={loading}>{(loading ? [] : rows).map(report => {
+            const isNew = report.reason === 'new_place';
+            const Icon = isNew ? MapPinPlus : MessageSquareWarning;
+            return <li key={report.id} className="overflow-hidden rounded-2xl border border-line bg-paper">
+            <div className="grid gap-3 p-4 sm:p-5">
+                <div className="flex items-start gap-3">
+                    <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${isNew ? 'bg-primary-soft text-primary-ink' : 'bg-amber-100 text-amber-900'}`}>
+                        <Icon className="size-5" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                        <p className="text-xs font-medium text-muted">{report.reason === 'new_place' ? '신규 장소' : reportReasons[report.reason]}</p>
+                        <h3 className="wrap-anywhere text-base font-semibold">{report.place_name}</h3>
+                        <time dateTime={report.created_at} className="text-xs text-muted">{dateLabel(report.created_at)}</time>
+                    </div>
+                    <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-semibold ${reportTone[report.status]}`}>{reportLabels[report.status]}</span>
+                </div>
+                {report.note && <p className="rounded-xl bg-bg px-3 py-2.5 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">{report.note}</p>}
+                {report.proposed_address && <p className="flex items-start gap-2 text-sm text-muted"><MapPin className="mt-0.5 size-4 shrink-0" aria-hidden="true" /><span className="wrap-anywhere">{report.proposed_address}</span></p>}
+                <div className="flex flex-wrap gap-x-4 gap-y-1 empty:hidden">
             {report.proposed_lat != null && report.proposed_lng != null && <ExternalLink
                 href={gmaps(`${report.proposed_lat},${report.proposed_lng}`)} className="text-sm text-primary-ink">제보 위치를 지도에서 확인</ExternalLink>}
             {report.proposed_url && safeURL(report.proposed_url) && <ExternalLink href={safeURL(report.proposed_url)} className="text-sm text-primary-ink">제보 지도 링크</ExternalLink>}
             {report.linked_place_id && <p className="text-sm text-muted">연결 장소 · {places.find(place => place.id === report.linked_place_id)?.name ?? '현재 관리 목록에 없음'}</p>}
-            <div className="flex flex-wrap gap-2">
+                </div>
+            </div>
+            <div className="flex flex-wrap gap-2 border-t border-line bg-bg px-4 py-3 empty:hidden sm:px-5">
                 {(report.linked_place_id ?? report.place_id) && <button type="button" className="btn btn-outline"
                     onClick={() => onEdit(report.linked_place_id ?? report.place_id ?? '')}>장소 편집</button>}
                 {report.reason === 'new_place' && report.status === 'open' && <>
-                    <button type="button" className="btn btn-outline" disabled={busy} onClick={() => onNewReport(report)}>신규 장소 등록</button>
+                    <button type="button" className="btn btn-primary" disabled={busy} onClick={() => onNewReport(report)}>신규 장소 등록</button>
                     <button type="button" className="btn btn-outline" disabled={busy} aria-expanded={linking === report.id} onClick={() => {
                         setLinking(linking === report.id ? undefined : report.id);
                         setKeyword(report.place_name); setPlaceId('');
                     }}>기존 장소 연결</button>
                 </>}
                 {report.status === 'open' && <>
-                    {report.reason !== 'new_place' && <button type="button" className="btn btn-outline" disabled={busy || loading} onClick={() => void resolve(report, 'resolved')}>처리 완료</button>}
-                    <button type="button" className="btn btn-outline" disabled={busy || loading} onClick={() => void resolve(report, 'dismissed')}>반려</button>
+                    {report.reason !== 'new_place' && <button type="button" className="btn btn-primary" disabled={busy || loading} onClick={() => void resolve(report, 'resolved')}>처리 완료</button>}
+                    <button type="button" className="btn btn-text ml-auto text-danger" disabled={busy || loading} onClick={() => void resolve(report, 'dismissed')}>반려</button>
                 </>}
             </div>
-            {linking === report.id && <fieldset className="grid gap-2 rounded-lg border border-line p-3" disabled={busy}>
+            {linking === report.id && <fieldset className="m-4 grid gap-2 rounded-xl border border-line bg-paper p-3" disabled={busy}>
                 <label className="grid gap-1 text-sm">등록 장소 검색
                     <input type="search" className="place-field" value={keyword} onChange={event => { setKeyword(event.target.value); setPlaceId(''); }} />
                 </label>
@@ -204,7 +226,8 @@ function Reports({ onEdit, onNewReport, placeIds, places }: { onEdit: (id: strin
                 </label>
                 <button type="button" className="btn btn-primary justify-self-start" disabled={!placeId} onClick={() => void link(report)}>연결하고 처리 완료</button>
             </fieldset>}
-        </li>)}</ul>
+        </li>;
+        })}</ul>
     </>;
 }
 

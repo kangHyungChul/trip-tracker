@@ -33,6 +33,8 @@ import { ALL_CATALOG_REGIONS, groupCatalogPlaces, matchesCatalogRegion } from '.
 import { completeNewPlaceReport, setCatalogClosure } from '../lib/catalogWorkspace';
 import type { CatalogReport } from '../lib/catalogWorkspace';
 
+declare const __TRIP_TRACKER_BUILD__: string;
+
 export function CatalogAdmin() {
     const compact = usePlaceSheetLayout();
     const { regions } = useCatalogRegions();
@@ -208,6 +210,9 @@ export function CatalogAdmin() {
                     <button type="button" className="btn btn-outline btn-sm" onClick={() => openTask({ type: 'workspace', section: 'reports' })}>장소 제보</button>
                     <button type="button" className="btn btn-outline btn-sm" onClick={() => openTask({ type: 'workspace', section: 'members' })}>회원 관리</button>
                 </>}
+                <span className="ml-auto shrink-0 text-xs text-muted">
+                    현재 빌드 <code title={__TRIP_TRACKER_BUILD__}>{__TRIP_TRACKER_BUILD__.slice(0, 8) || '개발 모드'}</code>
+                </span>
             </div>
             {!compact && publicationFilters}
             {feedback && editor === null && <div className="mb-4 shrink-0 max-md:mx-3">{feedback}</div>}
