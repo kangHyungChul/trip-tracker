@@ -1,4 +1,4 @@
-import { Archive, ClipboardList, Download, FileSpreadsheet, GitMerge, History, MapPin, MessageSquare, Pencil, Upload, Users, ChevronRight } from 'lucide-react';
+import { Archive, ClipboardList, Download, LocateFixed, GitMerge, History, MapPin, MessageSquare, Pencil, Upload, Users, ChevronDown, ChevronRight } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Modal, ModalHead } from './Modal';
 
@@ -31,23 +31,27 @@ export function CatalogAdminTools({ open, onClose, onAction, visibleCount, total
         ] },
     ];
     return <Modal open={open} onClose={onClose} labelledBy="catalog-tools">
-        <ModalHead id="catalog-tools" title="장소 관리 도구" onClose={onClose} />
-        <div className="grid gap-x-5 gap-y-3 p-4 sm:grid-cols-2 sm:p-5">
+        <div className="sticky top-0 z-10 bg-paper">
+            <ModalHead id="catalog-tools" title="장소 관리 도구" onClose={onClose} />
+        </div>
+        <div className="grid gap-x-8 gap-y-5 px-4 py-5 sm:grid-cols-2 sm:px-6">
             {groups.map(group => <section key={group.title} aria-label={group.title}>
-                <h3 className="mb-1 px-2 text-sm font-semibold text-muted">{group.title}</h3>
-                <ul className="divide-y divide-line rounded-xl border border-line">
+                <h3 className="border-b border-line pb-2 text-sm font-semibold text-muted">{group.title}</h3>
+                <ul>
                     {group.items.map(item => <li key={item.action}><ToolRow item={item} onAction={onAction} /></li>)}
                 </ul>
             </section>)}
             <section aria-label="데이터" className="sm:col-span-2">
-                <h3 className="mb-1 px-2 text-sm font-semibold text-muted">데이터</h3>
-                <div className="divide-y divide-line rounded-xl border border-line">
+                <h3 className="border-b border-line pb-2 text-sm font-semibold text-muted">데이터</h3>
+                <div className="grid gap-x-8 sm:grid-cols-2">
                     <ToolRow item={{ action: 'import', label: 'JSON 가져오기 및 변경 검토', icon: Upload, disabled: busy }} onAction={onAction} />
-                    <details className="group">
-                        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-3 text-sm font-medium hover:bg-bg [&::-webkit-details-marker]:hidden">
-                            <Download className="size-4 shrink-0 text-primary-ink" aria-hidden="true" />
-                            <span className="flex-1">내보내기 <span className="ml-1 text-xs text-muted">{visibleCount}곳</span></span>
-                            <ChevronRight className="size-4 text-muted transition-transform group-open:rotate-90" aria-hidden="true" />
+                    <ToolRow item={{ action: 'correction', label: '현재 목록 좌표 일괄 보정', icon: LocateFixed, disabled: unavailable }} onAction={onAction} />
+                    <details className="group mt-1 border-t border-line sm:col-span-2">
+                        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-lg px-2.5 text-sm font-medium hover:bg-bg [&::-webkit-details-marker]:hidden">
+                            <Download className="size-4 shrink-0 text-muted" aria-hidden="true" />
+                            <span className="flex-1">현재 목록 내보내기</span>
+                            <span className="text-xs tabular-nums text-muted">{visibleCount}곳</span>
+                            <ChevronDown className="size-4 shrink-0 text-muted motion-safe:transition-transform group-open:rotate-180" aria-hidden="true" />
                         </summary>
                         <div className="grid grid-cols-1 gap-1.5 px-3 pb-3 min-[360px]:grid-cols-3">
                             {([
@@ -56,7 +60,6 @@ export function CatalogAdminTools({ open, onClose, onAction, visibleCount, total
                                 disabled={unavailable} onClick={() => onAction(action)}>{label}</button>)}
                         </div>
                     </details>
-                    <ToolRow item={{ action: 'correction', label: '현재 목록 좌표 일괄 보정', icon: FileSpreadsheet, disabled: unavailable }} onAction={onAction} />
                 </div>
             </section>
         </div>
@@ -64,9 +67,10 @@ export function CatalogAdminTools({ open, onClose, onAction, visibleCount, total
 }
 
 function ToolRow({ item: { label, icon: Icon, action, disabled }, onAction }: { item: Item; onAction: (action: Action) => void }) {
+    const primary = action === 'dashboard';
     return <button type="button" disabled={disabled} onClick={() => onAction(action)}
-        className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm font-medium hover:bg-bg disabled:opacity-45">
-        <Icon className="size-4 shrink-0 text-primary-ink" aria-hidden="true" />
+        className={`flex min-h-11 w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left text-sm disabled:opacity-45 ${primary ? 'bg-primary-soft font-semibold text-primary-ink hover:bg-primary-soft/70' : 'font-medium enabled:hover:bg-bg'}`}>
+        <Icon className={`size-4 shrink-0 ${primary ? 'text-primary-ink' : 'text-muted'}`} aria-hidden="true" />
         <span className="min-w-0 flex-1">{label}</span>
         <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden="true" />
     </button>;

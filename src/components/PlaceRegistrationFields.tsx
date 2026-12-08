@@ -1,3 +1,4 @@
+import { MapPin } from 'lucide-react';
 import type { LatLng } from '../lib/coordinates';
 import { parseCoordinateFields } from '../lib/coordinates';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -98,12 +99,14 @@ export function PlaceRegistrationFields({ initial, bias, showAddress, regionFiel
             </div>}
             {!reportMode && <input type="hidden" name="address" value={address} />}
             {regionFields}
-            <section aria-label="지도 위치" className="grid min-w-0 gap-3 rounded-xl border border-line bg-bg/50 p-3">
-                <h3 className="text-sm font-semibold">지도 위치</h3>
+            <section aria-label="지도 위치" className="grid min-w-0 gap-3 rounded-xl border border-line bg-paper p-3 sm:p-4">
+                <h3 className="flex items-center gap-2 text-sm font-semibold">
+                    <MapPin className="size-4 text-primary-ink" aria-hidden="true" />지도 위치
+                </h3>
                 <PlacePositionMap position={position} bias={bias} icon={mapIcon ?? { category }} onSelect={selectMapPlace} />
                 {mapStatus && <p role="status" className="text-sm text-muted">{mapStatus.message}</p>}
                 {mapStatus?.loading && <input type="hidden" name="location_pending" value="1" />}
-                <PlaceLocator lat={latitude} lng={longitude} bias={bias} query={name} withAddress
+                <PlaceLocator lat={latitude} lng={longitude} bias={bias} query={name} withAddress embedded
                     onFound={place => {
                         ++mapRequest.current;
                         setMapStatus(undefined);
@@ -111,13 +114,14 @@ export function PlaceRegistrationFields({ initial, bias, showAddress, regionFiel
                         setName(value => value.trim() ? value : place.name.slice(0, 250));
                         applyAddress(place.address);
                     }} />
-                {reportMode ? <label className={label}>주소 (선택)
-                    <input className={field} name="address" value={address} onChange={event => setAddress(event.target.value)} maxLength={500} />
-                </label> : showAddress && <div className="grid gap-0.5 text-sm" aria-live="polite">
+                {!reportMode && showAddress && <div className="grid gap-0.5 text-sm" aria-live="polite">
                     <span className="font-semibold">주소</span>
                     <p className={address ? 'wrap-anywhere text-ink' : 'text-muted'}>{address || addressNote || '아직 주소가 없습니다.'}</p>
                 </div>}
             </section>
+            {reportMode && <label className={label}>주소 (선택)
+                <input className={field} name="address" value={address} onChange={event => setAddress(event.target.value)} maxLength={500} />
+            </label>}
             <details className="text-sm">
                 <summary className="cursor-pointer font-medium text-muted">좌표 직접 입력</summary>
                 <div className="mt-2 grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3">

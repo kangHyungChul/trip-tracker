@@ -23,9 +23,10 @@ interface PlaceLocatorProps {
     localQuery?: string;
     /** 주소도 받아오기 (장소 관리 화면) */
     withAddress?: boolean;
+    embedded?: boolean;
 }
 
-export function PlaceLocator({ lat, lng, onFound, bias, query, localQuery, withAddress, label = '구글지도 URL 또는 장소 이름' }: PlaceLocatorProps) {
+export function PlaceLocator({ lat, lng, onFound, bias, query, localQuery, withAddress, embedded, label = '구글지도 URL 또는 장소 이름' }: PlaceLocatorProps) {
     const inputId = useId();
     const [input, setInput] = useState('');
     const [busy, setBusy] = useState(false);
@@ -75,7 +76,7 @@ export function PlaceLocator({ lat, lng, onFound, bias, query, localQuery, withA
 
     const hasCoords = lat !== null && lng !== null;
     return (
-        <div className="mb-5 rounded-xl border border-line bg-bg p-3.5">
+        <div className={embedded ? 'min-w-0' : 'mb-5 rounded-xl border border-line bg-bg p-3.5'}>
             <div className="field mb-2">
                 <label htmlFor={inputId}>{label}</label>
                 <div className="mt-[5px] flex gap-2">
@@ -127,7 +128,7 @@ export function PlaceLocator({ lat, lng, onFound, bias, query, localQuery, withA
                     selectPlace({ ...addressTarget, address });
                 })}>주소 가져오기</button>}
             {message && <p role="status" className={`mt-1.5 mb-0 text-xs ${message.ok ? 'text-primary-ink' : 'text-danger'}`}>{message.text}</p>}
-            <p className="mt-1.5 mb-0 text-xs">
+            <p className={`mb-0 text-xs ${embedded ? 'mt-3 border-t border-line pt-2.5' : 'mt-1.5'}`} aria-live="polite">
                 {hasCoords ? (
                     <>
                         <MapPin className="icon mr-1 text-primary-ink" />현재 위치 {lat.toFixed(5)}, {lng.toFixed(5)} ·{' '}
@@ -137,7 +138,7 @@ export function PlaceLocator({ lat, lng, onFound, bias, query, localQuery, withA
                         </ExternalLink>
                     </>
                 ) : (
-                    <span className="text-danger">
+                    <span className={embedded ? 'text-muted' : 'text-danger'}>
                         <MapPinOff className="icon mr-1" />아직 위치가 없습니다.
                     </span>
                 )}
