@@ -77,7 +77,7 @@ export function createCatalogCandidate(current: Trip, place: CatalogPlace): Cand
     };
 }
 
-export function scheduleCatalogPlace(current: Trip, place: CatalogPlace, dayId: string) {
+export function scheduleCatalogPlace(current: Trip, place: CatalogPlace, dayId: string, afterStopId?: string) {
     if (place.closed_at) throw new Error('폐업한 장소는 새 일정에 추가할 수 없습니다.');
     const day = current.days.find(item => item.id === dayId);
     if (!day) throw new Error('날짜를 다시 선택해 주세요.');
@@ -85,7 +85,7 @@ export function scheduleCatalogPlace(current: Trip, place: CatalogPlace, dayId: 
     const candidate = createCatalogCandidate(current, place);
     const trip = { ...current, candidates: [...(current.candidates ?? []).filter(item => item.id !== candidate.id), candidate] };
     const result = scheduleCandidate(trip, {
-        candidateId: candidate.id, dayId, afterStopId: day.stops.at(-1)?.id ?? '', start: '',
+        candidateId: candidate.id, dayId, afterStopId: afterStopId ?? day.stops.at(-1)?.id ?? '', start: '',
         mode: 'walking', position: { lat: place.lat, lng: place.lng },
     });
     result.stop.icon = candidate.catalogIcon ?? catalogPlaceMarker(place).category;

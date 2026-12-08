@@ -29,6 +29,7 @@ export const tripKey = (id: string) => memberKey(`trip:${id}`);
 export const tripRoleKey = (id: string) => memberKey(`trip-role:${id}`);
 /** 여행별 마지막으로 본 날짜 ID */
 export const lastDayKey = (id: string) => memberKey(`last-day:${id}`);
+export const lastPlaceScheduleTripKey = () => memberKey('last-place-schedule-trip');
 /** 여행별 Supabase 동기화 상태 (마지막으로 맞춘 revision, 아직 올리지 않은 변경 여부) */
 export const syncKey = (id: string) => memberKey(`sync:${id}`);
 /** 오프라인 중에 삭제해 아직 Supabase 에 반영하지 못한 여행 ID 목록 */

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { blankStop, createTrip, parseTrip } from './trip';
-import { createCatalogCandidate } from './placeCatalog';
+import { createCatalogCandidate, scheduleCatalogPlace } from './placeCatalog';
 import type { CatalogPlace } from './placeCatalog';
 import { catalogCandidateView, catalogStopView, hasCatalogLink, matchTripCatalogPlaces, tripCatalogLookup, tripCatalogReferences, type TripCatalogReference } from './tripCatalog';
 import { stopDestination } from './itinerary';
@@ -12,6 +12,22 @@ const cafe: CatalogPlace = {
 };
 const other = { ...cafe, id: '00000000-0000-0000-0000-000000000012' };
 const legacy: TripCatalogReference = { key: 'legacy', name: cafe.name, lat: 41.7701, lng: 140.73 };
+
+it('장소를 선택한 일정 뒤에 삽입하고 이미 방문 예정인 장소도 다시 추가할 수 있다', () => {
+    const trip = createTrip('여행', undefined, '2026-12-08', '2026-12-08');
+    const day = trip.days[0];
+    day.stops = [
+        { ...blankStop(), id: 'first', title: '공회당', lat: 41.7, lng: 140.7 },
+        { ...blankStop(), id: 'last', title: '호텔', lat: 41.8, lng: 140.8, mode: 'transit' },
+    ];
+    const inserted = scheduleCatalogPlace(trip, cafe, day.id, 'first');
+    expect(inserted.trip.days[0].stops.map(stop => stop.title)).toEqual(['공회당', cafe.name, '호텔']);
+    expect(inserted.trip.days[0].stops.map(stop => stop.mode).slice(1)).toEqual(['walking', 'transit']);
+    const appended = scheduleCatalogPlace(inserted.trip, cafe, day.id);
+    expect(appended.trip.days[0].stops.at(-1)?.catalogPlaceId).toBe(cafe.id);
+    expect(appended.stop.id).not.toBe(inserted.stop.id);
+    expect(() => scheduleCatalogPlace(trip, cafe, day.id, 'removed')).toThrow('삽입 기준 장소가 삭제되었습니다.');
+});
 
 it('requests the same public rows when local coordinates, order, or linked snapshot names change', () => {
     const linked = { ...legacy, key: 'linked', name: '기존 이름', id: cafe.id };
