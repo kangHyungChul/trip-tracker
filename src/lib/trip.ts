@@ -59,6 +59,7 @@ function catalogOverrides(value: Record<string, unknown>, message: string) {
     if (value.catalogIcon !== undefined && !isStopIcon(value.catalogIcon)) throw new Error(message);
     if (value.catalogIconColor !== undefined && !isIconColor(value.catalogIconColor)) throw new Error(message);
     return {
+        ...(value.catalogDetached === true ? { catalogDetached: true as const } : {}),
         ...(value.catalogPlaceId !== undefined ? { catalogPlaceId: str(value.catalogPlaceId, 100, message) } : {}),
         ...(value.catalogIcon !== undefined ? { catalogIcon: value.catalogIcon } : {}),
         ...(value.catalogIconColor !== undefined ? { catalogIconColor: value.catalogIconColor } : {}),

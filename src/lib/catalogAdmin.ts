@@ -58,22 +58,38 @@ export async function unpublishCatalogPlace(id: string) {
 const DELETE_ERRORS: Record<string, string> = {
     catalog_admin_required: '관리자만 장소를 삭제할 수 있습니다.',
     catalog_place_missing: '이미 삭제된 장소입니다. 화면을 새로고침해 주세요.',
+    catalog_place_not_trashed: '휴지통에 있는 장소만 이 작업을 할 수 있습니다.',
+    catalog_place_usage_changed: '연결된 일정 또는 북마크가 변경되었습니다. 영향 범위를 다시 확인해 주세요.',
 };
 
-/** 초안과 공개본을 함께 삭제합니다. (DB 함수 delete_catalog_place, 마이그레이션 20261204074430) */
-export async function deleteCatalogPlace(id: string) {
+export interface CatalogPlaceUsage {
+    trips: number;
+    stops: number;
+    candidates: number;
+    bookmarks: number;
+}
+
+async function manageCatalogTrash(id: string, action: 'trash' | 'restore' | 'impact' | 'purge', usage?: CatalogPlaceUsage) {
     const client = await getMemberClient();
-    const { error } = await client.rpc('delete_catalog_place', { place_id: id });
-    if (!error) return;
-    // 마이그레이션이 아직 적용되지 않으면 PostgREST 가 함수를 찾지 못합니다.
-    if (error.code === 'PGRST202') throw new Error('DB에 장소 삭제 기능이 아직 적용되지 않았습니다. Supabase 마이그레이션을 적용해 주세요.');
+    const { data, error } = await client.rpc('manage_catalog_place_trash', { p_id: id, p_action: action, p_expected: usage ?? null });
+    if (!error) return data;
+    if (error.code === 'PGRST202') throw new Error('장소 휴지통을 사용하려면 Supabase 마이그레이션을 적용해 주세요.');
     const known = Object.keys(DELETE_ERRORS).find(key => error.message?.includes(key));
     throw new Error(known ? DELETE_ERRORS[known] : error.message || '장소를 삭제하지 못했습니다.');
 }
 
-export async function importCatalogDrafts(places: Omit<PlaceDraft, 'id'>[]) {
+export const trashCatalogPlace = (id: string) => manageCatalogTrash(id, 'trash');
+export const restoreCatalogPlace = (id: string) => manageCatalogTrash(id, 'restore');
+export const purgeCatalogPlace = (id: string, usage: CatalogPlaceUsage) => manageCatalogTrash(id, 'purge', usage);
+export async function readCatalogPlaceUsage(id: string): Promise<CatalogPlaceUsage> {
+    return await manageCatalogTrash(id, 'impact') as CatalogPlaceUsage;
+}
+
+export async function applyCatalogImport(batchId: string, placeId: string, patch: Record<string, unknown>, before: Record<string, unknown> | null) {
     const client = await getMemberClient();
-    const { data, error } = await client.from('catalog_place_drafts').insert(places).select().returns<PlaceDraft[]>();
-    if (error) throw error;
-    return data;
+    const { error } = await client.rpc('apply_catalog_import', { p_batch: batchId, p_id: placeId, p_patch: patch, p_before: before });
+    if (!error) return;
+    if (error.code === 'PGRST202') throw new Error('JSON 선택 적용을 사용하려면 DB 마이그레이션을 먼저 적용해 주세요.');
+    if (error.message.includes('catalog_import_conflict')) throw new Error('미리보기 이후 장소가 변경되었습니다. 파일을 다시 열어 비교해 주세요.');
+    throw error;
 }

@@ -3,6 +3,7 @@ import { useMemberAccount } from '../hooks/useMemberAccount';
 import { useSavedPlaces } from '../hooks/useSavedPlaces';
 import { useEffect, useMemo, useState } from 'react';
 import type { Candidate } from '../types';
+import { hasCatalogLink } from '../lib/tripCatalog';
 import { catalogPlaceMarker, findPlacesByRegion, type CatalogPlace } from '../lib/placeCatalog';
 import { errorMessage } from '../lib/errors';
 import { categoryMatches } from '../lib/placeCategories';
@@ -39,7 +40,7 @@ export function RegisteredPlacePicker({ candidates, initialRegion, onCatalog, on
     [savedOnly, savedDetails, category, keyword, results]);
     const busy = savedOnly ? savedLoading : pending;
     const selectedPlace = catalog.find(place => 'catalog:' + place.id === selectedId);
-    const local = useMemo(() => candidates.filter(place => !place.id.startsWith('catalog-') && categoryMatches(place.category, category) &&
+    const local = useMemo(() => candidates.filter(place => !hasCatalogLink(place) && categoryMatches(place.category, category) &&
         matchesCatalogRegion(place, region) && matchesPlaceSearch(keyword, [place.name, place.query, place.localQuery ?? ''])), [candidates, category, keyword, region]);
     const mapPlaces = useMemo(() => [
         ...(!savedOnly ? local : []).map(place => ({

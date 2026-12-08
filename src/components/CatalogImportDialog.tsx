@@ -1,0 +1,137 @@
+import { useState } from 'react';
+import { applyCatalogImport } from '../lib/catalogAdmin';
+import { catalogImportChanges, catalogImportHasValue, catalogImportValues, planCatalogImport, type CatalogImportEntry } from '../lib/catalogDataImport';
+import { errorMessage } from '../lib/errors';
+import type { PlaceDraft } from '../lib/placeCatalog';
+import { Modal, ModalFooter, ModalHead } from './Modal';
+
+type Choice = { target: string; fields: string[]; create: boolean };
+type Row = { id: string; entry: CatalogImportEntry; choice: Choice };
+type Operation = { index: number; id: string; before: Record<string, unknown> | null; patch: Record<string, unknown> };
+const MAX_FILE_BYTES = 10_000_000;
+const idPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const fieldValue = (value: unknown) => value == null || value === '' ? '—' : typeof value === 'object' ? JSON.stringify(value) : String(value);
+
+export function CatalogImportDialog({ drafts, onChange, onClose }: {
+    drafts: readonly PlaceDraft[];
+    onChange: () => Promise<void>;
+    onClose: () => void;
+}) {
+    const [rows, setRows] = useState<Row[]>([]);
+    const [error, setError] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [results, setResults] = useState<Record<number, { ok: boolean; message: string }>>({});
+    const close = () => { if (!busy) onClose(); };
+
+    async function read(file: File) {
+        setBusy(true);
+        setRows([]);
+        setResults({});
+        setError('');
+        try {
+            if (file.size > MAX_FILE_BYTES) throw new Error('10MB 이하의 JSON을 선택해 주세요.');
+            const entries = planCatalogImport(JSON.parse(await file.text()), drafts);
+            setRows(entries.map(entry => ({
+                id: entry.place.id && idPattern.test(entry.place.id) ? entry.place.id : crypto.randomUUID(), entry,
+                choice: { target: entry.matches.length === 1 ? entry.matches[0].id : '', fields: [], create: false },
+            })));
+            if (!entries.length) setError('가져올 장소가 없습니다.');
+        } catch (problem) {
+            setError(errorMessage(problem, 'JSON 파일을 읽지 못했습니다.'));
+        } finally { setBusy(false); }
+    }
+
+    function choose(index: number, choice: Choice) {
+        setRows(previous => previous.map((row, i) => i === index ? { ...row, choice } : row));
+    }
+
+    const operations = rows.flatMap<Operation>(({ entry, choice, id }, index) => {
+        if (results[index]?.ok) return [];
+        const target = entry.matches.find(match => match.id === choice.target);
+        if (!target) return choice.create ? [{ index, id, before: null, patch: catalogImportValues(entry.place, catalogImportChanges(entry.place)) }] : [];
+        if (target.trashed_at) return [];
+        const fields = catalogImportChanges(entry.place, target).filter(field => choice.fields.includes(field.label));
+        if (!fields.length) return [];
+        return [{ index, id: target.id, before: catalogImportValues(target, fields), patch: catalogImportValues(entry.place, fields) }];
+    });
+
+    async function apply() {
+        if (busy || !operations.length) return;
+        if (new Set(operations.map(operation => operation.id)).size !== operations.length) {
+            setError('같은 대상 장소를 여러 행에서 선택했습니다. 한 행만 남겨 주세요.');
+            return;
+        }
+        setBusy(true);
+        setError('');
+        try {
+            const batch = crypto.randomUUID();
+            let applied = 0;
+            for (const operation of operations) {
+                let result;
+                try {
+                    await applyCatalogImport(batch, operation.id, operation.patch, operation.before);
+                    applied += 1;
+                    result = { ok: true, message: '적용 완료' };
+                } catch (problem) {
+                    result = { ok: false, message: errorMessage(problem, '이 장소를 적용하지 못했습니다.') };
+                }
+                setResults(previous => ({ ...previous, [operation.index]: result }));
+            }
+            if (applied) await onChange();
+        } catch (problem) {
+            setError(errorMessage(problem, '장소 목록을 새로고침해 반영 결과를 확인해 주세요.'));
+        } finally { setBusy(false); }
+    }
+
+    return <Modal open size="wide" onClose={close} onCancel={close} labelledBy="catalog-import-title">
+        <ModalHead id="catalog-import-title" title="JSON 가져오기 및 변경 검토" onClose={close} />
+        <div className="grid gap-3 p-4">
+            <p className="text-sm text-muted">여행 v3 JSON과 관리자 장소 백업을 지원합니다. 적용할 장소와 항목을 선택하세요. 신규 장소는 비공개 초안으로 등록됩니다.</p>
+            <label className="grid gap-1 text-sm font-semibold">JSON 파일
+                <input type="file" accept=".json,application/json" disabled={busy} onChange={event => {
+                    const file = event.currentTarget.files?.[0];
+                    event.currentTarget.value = '';
+                    if (file) void read(file);
+                }} />
+            </label>
+            {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+            {rows.map(({ entry, choice }, index) => {
+                const target = entry.matches.find(match => match.id === choice.target);
+                const disabled = busy || results[index]?.ok;
+                return <details key={index} className="rounded-lg border border-line p-3">
+                    <summary className="cursor-pointer font-semibold">{entry.place.name}
+                        <span className="ml-2 text-sm font-normal text-muted">{results[index]?.message ?? (entry.matches.length ? `일치 가능 ${entry.matches.length}곳` : '신규 장소')}</span>
+                    </summary>
+                    <fieldset className="mt-3 grid gap-2" disabled={disabled}>
+                        {entry.matches.length ? <label className="grid gap-1 text-sm">반영할 기존 장소
+                            <select value={choice.target} onChange={event => choose(index, { target: event.target.value, fields: [], create: false })}>
+                                <option value="">선택 안 함</option>
+                                {entry.matches.map(match => <option key={match.id} value={match.id}>
+                                    {[match.name, match.local_name, match.address || (match.lat != null ? `${match.lat}, ${match.lng}` : ''), match.trashed_at ? '휴지통' : ''].filter(Boolean).join(' · ')}
+                                </option>)}
+                            </select>
+                        </label> : <label className="flex items-center gap-2 text-sm">
+                            <input type="checkbox" checked={choice.create} onChange={event => choose(index, { ...choice, create: event.target.checked })} /> 새 초안으로 등록
+                        </label>}
+                        {target?.trashed_at && <p className="text-sm text-muted">휴지통에서 먼저 복구해야 적용할 수 있습니다.</p>}
+                        {target && !target.trashed_at && catalogImportChanges(entry.place, target).map(field => <label key={field.label} className="flex items-start gap-2 border-t border-line py-2 text-sm">
+                            <input type="checkbox" checked={choice.fields.includes(field.label)} onChange={event => choose(index, {
+                                ...choice, fields: event.target.checked ? [...choice.fields, field.label] : choice.fields.filter(label => label !== field.label),
+                            })} />
+                            <span className="min-w-0 break-words"><strong>{field.label}</strong>{!catalogImportHasValue(entry.place, field) && ' · 기존 값 지우기'}
+                                <span className="block text-muted">현재 {field.keys.map(key => fieldValue(target[key])).join(' / ')}</span>
+                                <span className="block">변경 {field.keys.map(key => fieldValue(entry.place[key] ?? (entry.place[key] === undefined ? target[key] : null))).join(' / ')}</span>
+                            </span>
+                        </label>)}
+                    </fieldset>
+                </details>;
+            })}
+        </div>
+        <ModalFooter>
+            <button type="button" className="btn btn-outline" disabled={busy} onClick={close}>닫기</button>
+            <button type="button" className="btn btn-primary" disabled={busy || !operations.length} onClick={() => void apply()}>
+                {busy ? '처리 중…' : `${operations.length}곳 선택 적용`}
+            </button>
+        </ModalFooter>
+    </Modal>;
+}

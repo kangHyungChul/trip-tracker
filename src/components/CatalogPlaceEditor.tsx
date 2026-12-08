@@ -187,10 +187,10 @@ export function CatalogPlaceEditor({ editorId, draft, status, bias, busy: saving
                         </Disclosure>
                         {draft && <section aria-labelledby="catalog-manage-title" className="grid gap-2 border-t border-line pt-4">
                             <h3 id="catalog-manage-title" className="text-sm font-semibold">장소 관리</h3>
-                            <p className="text-xs text-muted">공개 중단은 사용자 화면에서만 숨기고 초안은 남깁니다. 삭제하면 되돌릴 수 없습니다.</p>
+                            <p className="text-xs text-muted">공개 중단 후에도 관리 목록에서 편집할 수 있습니다. 휴지통에 옮긴 장소는 복구할 수 있습니다.</p>
                             <div className="flex flex-wrap gap-2">
                                 {published && <button type="button" className="btn btn-outline" onClick={onArchive}>공개 중단</button>}
-                                <button type="button" className="btn btn-outline border-danger/30 text-danger hover:bg-danger-soft" onClick={onDelete}>장소 삭제</button>
+                                <button type="button" className="btn btn-outline border-danger/30 text-danger hover:bg-danger-soft" onClick={onDelete}>휴지통으로 이동</button>
                             </div>
                         </section>}
                     </fieldset>

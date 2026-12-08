@@ -7,11 +7,11 @@ import type { TripEditor } from '../hooks/useTripEditor';
 import { TripCollaboratorsDialog } from './TripCollaboratorsDialog';
 import { Modal, ModalFooter, ModalHead } from './Modal';
 import { lazy, Suspense, type ComponentProps, type ReactNode } from 'react';
-import type { Day, Stop, Trip } from '../types';
+import type { Day, Trip } from '../types';
 import { addDays } from '../lib/datetime';
 import { CandidateEditDialog } from './CandidateEditDialog';
 import { TripInfoDialog, tripInfoOf } from './TripInfoDialog';
-import { catalogCandidateView, tripStopNote } from '../lib/tripCatalog';
+import { catalogCandidateView, hasCatalogLink, tripStopNote } from '../lib/tripCatalog';
 import { TripCatalogPlaceDialog } from './TripCatalogPlaceDialog';
 import { TripOverviewDialog } from './TripOverviewDialog';
 import { TripStorageDialog } from './TripStorageDialog';
@@ -60,8 +60,6 @@ export function TripDialogs({ dialog: requested, open, close: closeDialog, trip,
     const editDay = editDayId ? trip.days.find(item => item.id === editDayId) ?? null : null;
     const editStopPlace = editStop ? catalog.get(editStop.id) : undefined;
     const editCandidatePlace = editCandidate ? catalog.get(editCandidate.id) : undefined;
-    const linkedStop = (item: Stop) => Boolean(item.catalogPlaceId || item.sourceCandidateId?.startsWith('catalog-'));
-    const linkedCandidate = (item: { id: string; catalogPlaceId?: string }) => Boolean(item.catalogPlaceId || item.id.startsWith('catalog-'));
     const inferredRegion = firstStop && catalogRegionOf(firstStop).region;
     const baseRegion = trip.baseRegion === undefined
         ? (inferredRegion && inferredRegion !== 'other' ? { region: inferredRegion, area: '' } : undefined)
@@ -81,7 +79,7 @@ export function TripDialogs({ dialog: requested, open, close: closeDialog, trip,
             {dialog?.type === 'sharing' && owner && <TripCollaboratorsDialog id={trip.id} onClose={() => closeDialog('sharing')} />}
             <Suspense fallback={<LoadingSkeleton label="편집 화면 불러오는 중" count={2} className="fixed top-4 right-4 z-50 w-56 rounded-lg border border-line bg-paper p-2 shadow-pop" />}>
                 {schedulingCandidate && <CandidateScheduleDialog key={schedulingCandidate.id} candidate={schedulingCandidate} days={trip.days} initialDayId={day?.id ?? ''} onClose={() => closeDialog('scheduleCandidate')} onSave={editor.addCandidateToSchedule} />}
-                {editStopId !== undefined && (!editStop || (!catalogLoading && !editStopPlace && !linkedStop(editStop))) && <StopEditDialog open stop={editStop} dayOptions={dayOptions} hasPrevious={editStopId === null ? Boolean(day?.stops.length) : (day?.stops.findIndex(stop => stop.id === editStopId) ?? -1) > 0} bias={bias} currency={trip.currency} onClose={() => closeDialog('editStop')} onSave={editor.saveStop} />}
+                {editStopId !== undefined && (!editStop || (!catalogLoading && !editStopPlace && !hasCatalogLink(editStop))) && <StopEditDialog open stop={editStop} dayOptions={dayOptions} hasPrevious={editStopId === null ? Boolean(day?.stops.length) : (day?.stops.findIndex(stop => stop.id === editStopId) ?? -1) > 0} bias={bias} currency={trip.currency} onClose={() => closeDialog('editStop')} onSave={editor.saveStop} />}
                 {editDayId !== undefined && <DayEditDialog
                     open
                     day={editDay}
@@ -92,26 +90,26 @@ export function TripDialogs({ dialog: requested, open, close: closeDialog, trip,
                 />}
             </Suspense>
             <CandidateEditDialog
-                open={editCandidateId !== undefined && (!editCandidate || (!catalogLoading && !editCandidatePlace && !linkedCandidate(editCandidate)))}
+                open={editCandidateId !== undefined && (!editCandidate || (!catalogLoading && !editCandidatePlace && !hasCatalogLink(editCandidate)))}
                 candidate={editCandidate}
                 bias={bias}
                 onClose={() => closeDialog('editCandidate')}
                 onSave={editor.saveCandidate}
                 onDelete={editor.deleteCandidate}
             />
-            {editStop && (editStopPlace || linkedStop(editStop)) && <TripCatalogPlaceDialog key={editStop.id + ':edit'} item={{ ...editStop, note: tripStopNote(editStop, trip.candidates) }}
+            {editStop && (editStopPlace || hasCatalogLink(editStop)) && <TripCatalogPlaceDialog key={editStop.id + ':edit'} item={{ ...editStop, note: tripStopNote(editStop, trip.candidates) }}
                 place={editStopPlace} dayOptions={dayOptions} hasPrevious={(day?.stops.findIndex(item => item.id === editStop.id) ?? -1) > 0}
                 onClose={() => closeDialog('editStop')} onSave={(settings, targetDayId) => editor.saveStop({
                     ...editStop, ...settings, mode: settings.mode ?? editStop.mode,
                     transport: settings.mode && settings.mode !== editStop.mode ? undefined : editStop.transport,
                     catalogPlaceId: editStop.catalogPlaceId ?? editStopPlace?.id,
                 }, targetDayId)} />}
-            {editCandidate && (editCandidatePlace || linkedCandidate(editCandidate)) && <TripCatalogPlaceDialog key={editCandidate.id + ':edit'}
+            {editCandidate && (editCandidatePlace || hasCatalogLink(editCandidate)) && <TripCatalogPlaceDialog key={editCandidate.id + ':edit'}
                 item={editCandidate} place={editCandidatePlace} onClose={() => closeDialog('editCandidate')}
                 onSave={({ note, catalogIcon, catalogIconColor }) => editor.saveCandidate({
                     ...editCandidate, note, catalogIcon, catalogIconColor, catalogPlaceId: editCandidatePlace?.id ?? editCandidate.catalogPlaceId,
                 })} onDelete={() => void editor.deleteCandidate(editCandidate.id)} />}
-            {catalogLoading && ((editStop && !linkedStop(editStop)) || (editCandidate && !linkedCandidate(editCandidate))) && (
+            {catalogLoading && ((editStop && !hasCatalogLink(editStop)) || (editCandidate && !hasCatalogLink(editCandidate))) && (
                 <Modal open onClose={() => closeDialog(editStop ? 'editStop' : 'editCandidate')} labelledBy="trip-catalog-loading">
                     <ModalHead id="trip-catalog-loading" title="장소 정보 확인 중" onClose={() => closeDialog(editStop ? 'editStop' : 'editCandidate')} />
                     <LoadingSkeleton className="p-5" label="등록된 장소 정보 불러오는 중" />

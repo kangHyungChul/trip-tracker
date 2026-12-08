@@ -2,16 +2,18 @@
 // 화면 상태(선택·편집 창·알림)는 CatalogAdmin 이 맡고, 여기서는 서버와 목록 상태만 다룹니다.
 
 import { useEffect, useEffectEvent, useMemo, useState } from 'react';
-import { deleteCatalogPlace, importCatalogDrafts, loadCatalogAdmin, publishCatalogDraft, readPublishedPlace, saveCatalogDraft, unpublishCatalogPlace, updateCatalogDraftCoordinates } from '../lib/catalogAdmin';
+import { loadCatalogAdmin, publishCatalogDraft, readPublishedPlace, saveCatalogDraft, trashCatalogPlace, unpublishCatalogPlace, updateCatalogDraftCoordinates } from '../lib/catalogAdmin';
 import type { LatLng } from '../lib/coordinates';
 import { catalogPublication } from '../lib/catalogPublication';
 import { errorMessage } from '../lib/errors';
-import { catalogDraftsFromTrip, type CatalogPlace, type PlaceDraft } from '../lib/placeCatalog';
+import type { CatalogPlace, PlaceDraft } from '../lib/placeCatalog';
 
 const byName = (a: PlaceDraft, b: PlaceDraft) => a.name.localeCompare(b.name, 'ko');
 
 export function useCatalogAdminData({ onLoadError }: { onLoadError: (message: string) => void }) {
-    const [drafts, setDrafts] = useState<PlaceDraft[]>([]);
+    const [allDrafts, setDrafts] = useState<PlaceDraft[]>([]);
+    const drafts = useMemo(() => allDrafts.filter(item => !item.trashed_at), [allDrafts]);
+    const trashed = useMemo(() => allDrafts.filter(item => item.trashed_at), [allDrafts]);
     const [published, setPublished] = useState<CatalogPlace[]>([]);
     const [loading, setLoading] = useState(true);
     const reportLoadError = useEffectEvent(onLoadError);
@@ -67,23 +69,15 @@ export function useCatalogAdminData({ onLoadError }: { onLoadError: (message: st
         setPublished(items => items.filter(item => item.id !== id));
     }
 
-    /** 초안과 공개본을 함께 지웁니다. */
-    async function remove(id: string) {
-        await deleteCatalogPlace(id);
-        setDrafts(items => items.filter(item => item.id !== id));
-        setPublished(items => items.filter(item => item.id !== id));
+    async function reload() {
+        const result = await loadCatalogAdmin();
+        setDrafts(result.drafts);
+        setPublished(result.published);
     }
 
-    /** 여행 JSON 의 장소 중 아직 없는 것을 비공개 초안으로 가져오고, 가져온 수를 돌려줍니다. */
-    async function importFromTrip(file: File, approve: (added: number, skipped: number) => Promise<boolean>) {
-        const payload: unknown = JSON.parse(await file.text());
-        const places = catalogDraftsFromTrip(payload, drafts);
-        if (!places.length) return 0;
-        const duplicateCount = catalogDraftsFromTrip(payload, []).length - places.length;
-        if (!await approve(places.length, duplicateCount)) return undefined;
-        const imported = await importCatalogDrafts(places);
-        setDrafts(items => [...items, ...imported].sort(byName));
-        return places.length;
+    async function remove(id: string) {
+        await trashCatalogPlace(id);
+        await reload();
     }
 
     async function correctCoordinates(place: PlaceDraft, point: LatLng) {
@@ -94,5 +88,5 @@ export function useCatalogAdminData({ onLoadError }: { onLoadError: (message: st
             : items.filter(item => item.id !== draft.id));
     }
 
-    return { drafts, loading, publications, counts, save, unpublish, remove, importFromTrip, correctCoordinates };
+    return { drafts, published, trashed, reload, loading, publications, counts, save, unpublish, remove, correctCoordinates };
 }

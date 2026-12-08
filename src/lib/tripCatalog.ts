@@ -10,7 +10,13 @@ export type TripCatalogReference = { key: string; id?: string; name: string; loc
 const validId = (id: string | undefined): id is string => Boolean(id && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id));
 const normalized = (value: string) => value.normalize('NFKC').trim().toLowerCase();
 
+export function hasCatalogLink(item: Candidate | Stop) {
+    return !item.catalogDetached && Boolean(item.catalogPlaceId ||
+        ('title' in item ? item.sourceCandidateId : item.id)?.startsWith('catalog-'));
+}
+
 function candidateCatalogId(candidate?: Candidate) {
+    if (candidate?.catalogDetached) return undefined;
     const id = candidate?.catalogPlaceId ?? (candidate?.id.startsWith('catalog-') ? candidate.id.slice(8) : undefined);
     return validId(id) ? id : undefined;
 }
@@ -18,8 +24,8 @@ function candidateCatalogId(candidate?: Candidate) {
 export function tripCatalogReferences(trip: Pick<Trip, 'days' | 'candidates'>): TripCatalogReference[] {
     const candidates = new Map(trip.candidates?.map(item => [item.id, item]));
     return [
-        ...[...candidates.values()].map(item => ({ key: item.id, id: candidateCatalogId(item), name: item.name, localName: item.localQuery, lat: item.lat, lng: item.lng })),
-        ...trip.days.flatMap(day => day.stops.map(stop => {
+        ...[...candidates.values()].filter(item => !item.catalogDetached).map(item => ({ key: item.id, id: candidateCatalogId(item), name: item.name, localName: item.localQuery, lat: item.lat, lng: item.lng })),
+        ...trip.days.flatMap(day => day.stops.filter(stop => !stop.catalogDetached).map(stop => {
             const sourceId = stop.sourceCandidateId;
             const linked = stop.catalogPlaceId ?? candidateCatalogId(candidates.get(sourceId ?? ''))
                 ?? (sourceId?.startsWith('catalog-') ? sourceId.slice(8) : undefined);
@@ -80,7 +86,7 @@ export function catalogCandidateView(candidate: Candidate, place: CatalogPlace):
 }
 
 export function tripStopNote(stop: Stop, candidates: readonly Candidate[] | undefined) {
-    if (stop.catalogPlaceId || !stop.sourceCandidateId?.startsWith('catalog-')) return stop.note;
+    if (stop.catalogDetached || stop.catalogPlaceId || !stop.sourceCandidateId?.startsWith('catalog-')) return stop.note;
     const source = candidates?.find(candidate => candidate.id === stop.sourceCandidateId);
     const generated = source && [source.kind, source.menu, source.hours].filter(Boolean).join('\n');
     return stop.note === generated ? '' : stop.note;

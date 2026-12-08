@@ -35,7 +35,7 @@ export function catalogPlaceMarker(place: Pick<CatalogPlace, 'category' | 'icon'
     };
 }
 
-export type PlaceDraft = CatalogPlace & { review_note: string };
+export type PlaceDraft = CatalogPlace & { review_note: string; trashed_at?: string | null };
 export const CATALOG_SEARCH_LIMIT = 100;
 /** '내 주변 검색' 반경(m) 선택지 */
 export const NEARBY_RADII = [100, 300, 500, 1000];

@@ -15,6 +15,7 @@ export type CandidateCategory = StopIcon;
 /** 공개 장소와 연결된 여행별 표시 설정 */
 export interface CatalogPlaceOverrides {
     catalogPlaceId?: string;
+    catalogDetached?: true;
     catalogIcon?: StopIcon;
     catalogIconColor?: string;
 }

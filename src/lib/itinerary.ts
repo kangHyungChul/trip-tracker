@@ -41,9 +41,10 @@ export function scheduleCandidate(trip: Trip, input: ScheduleCandidateInput) {
         ...blankStop(), id: newId(), title: candidate.name, query: candidate.query, localQuery: candidate.localQuery,
         ...input.position, icon: candidate.catalogIcon ?? candidate.category, iconColor: candidate.catalogIconColor ?? candidate.iconColor, kind: STOP_ICON_LABELS[candidate.category],
         start: input.start, duration: '', mode: input.mode, sourceCandidateId: candidate.id, catalogPlaceId: candidate.catalogPlaceId,
+        catalogDetached: candidate.catalogDetached,
         catalogIcon: candidate.catalogIcon, catalogIconColor: candidate.catalogIconColor,
         fee: candidate.budget, parking: candidate.parking, businessHours: candidate.businessHours,
-        note: candidate.note ?? (candidate.catalogPlaceId || candidate.id.startsWith('catalog-') ? '' : [candidate.kind, candidate.menu, candidate.hours].filter(Boolean).join('\n')), source: candidate.source,
+        note: candidate.note ?? (!candidate.catalogDetached && (candidate.catalogPlaceId || candidate.id.startsWith('catalog-')) ? '' : [candidate.kind, candidate.menu, candidate.hours].filter(Boolean).join('\n')), source: candidate.source,
     };
     day.stops.splice(anchor + 1, 0, stop);
     // 등록 과정에서 위치를 보완했다면 원본 후보에도 반영합니다.

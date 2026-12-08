@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { createTrip, parseTrip } from './trip';
 import { createCatalogCandidate } from './placeCatalog';
 import type { CatalogPlace } from './placeCatalog';
-import { catalogCandidateView, matchTripCatalogPlaces, tripCatalogLookup, type TripCatalogReference } from './tripCatalog';
+import { catalogCandidateView, hasCatalogLink, matchTripCatalogPlaces, tripCatalogLookup, tripCatalogReferences, type TripCatalogReference } from './tripCatalog';
 
 const cafe: CatalogPlace = {
     id: '00000000-0000-0000-0000-000000000011', name: '하코다테 카페', local_name: '函館カフェ',
@@ -35,4 +35,14 @@ it('round-trips personal fields and refreshes public content without replacing o
     const updated = catalogCandidateView(restored, { ...cafe, hours: '10:00–18:00', name: '새 이름' });
     expect(updated).toMatchObject({ name: '새 이름', hours: '10:00–18:00', note: '케이크 먹기', catalogIcon: 'restaurant', iconColor: '#224466' });
     expect(createCatalogCandidate({ ...trip, candidates: [restored] }, cafe)).toMatchObject({ note: '케이크 먹기', catalogIconColor: '#224466' });
+});
+
+it('영구 삭제로 전환한 후보는 기존 ID를 보존하고 공개 장소에 다시 연결하지 않는다', () => {
+    const trip = createTrip('카탈로그 여행');
+    const candidate = { ...createCatalogCandidate(trip, cafe), catalogPlaceId: undefined,
+        catalogDetached: true as const, note: '사용자 메모' };
+    const restored = parseTrip({ ...trip, candidates: [candidate] });
+    expect(restored.candidates?.[0]).toMatchObject({ id: candidate.id, catalogDetached: true, note: '사용자 메모' });
+    expect(hasCatalogLink(restored.candidates![0])).toBe(false);
+    expect(tripCatalogReferences(restored)).toEqual([]);
 });

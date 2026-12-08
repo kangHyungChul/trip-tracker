@@ -24,5 +24,7 @@
 --    - 20261204074430_delete_catalog_place.sql : 관리자 장소 삭제
 --    - 20261207045855_catalog_place_images.sql : 장소 대표 사진, 최대 5장, 비공개 이미지 저장소
 --    - 20261207082642_sync_catalog_coordinates_and_publish_pending.sql : 좌표 보정 즉시 반영과 공개 대기 장소 공개
+--    - 20261208011307_catalog_place_trash.sql : 장소 휴지통과 영구 삭제 시 여행 장소 전환
+--    - 20261208011642_catalog_import_review.sql : 장소 JSON 변경 선택 적용과 이력 기록
 --    이미 적용한 SQL은 다시 실행하지 마세요. 이전 파일을 재실행하면 현재 쓰기 보호가 해제될 수 있습니다.
 --    SQL Editor 실행은 CLI 적용 이력에 남지 않습니다. 운영 DB 변경에는 위 CLI 방식을 사용하세요.

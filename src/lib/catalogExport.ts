@@ -3,6 +3,8 @@ import { publicationLabels, type CatalogPublication } from './catalogPublication
 import { createCatalogCandidate, type PlaceDraft } from './placeCatalog';
 import { placeCategoryLabel } from './placeCategories';
 import { createTrip } from './trip';
+import { CATALOG_BACKUP_FORMAT } from './catalogDataImport';
+import type { CatalogPlace } from './placeCatalog';
 
 export function catalogExportTrip(places: readonly PlaceDraft[]) {
     const trip = createTrip('장소 목록');
@@ -16,6 +18,17 @@ const exportName = () => 'trip-tracker-places-' + new Date().toISOString().slice
 
 export function downloadCatalogJson(places: readonly PlaceDraft[]) {
     downloadText(exportName() + '.json', JSON.stringify(catalogExportTrip(places), null, 4));
+}
+
+export function downloadCatalogBackup(drafts: readonly PlaceDraft[], published: readonly CatalogPlace[]) {
+    const byId = new Map(published.map(place => [place.id, place]));
+    const backup = {
+        format: CATALOG_BACKUP_FORMAT,
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        places: drafts.map(draft => ({ draft, published: byId.get(draft.id) ?? null })),
+    };
+    downloadText(exportName() + '-backup.json', JSON.stringify(backup, null, 2));
 }
 
 export async function catalogExcelBlob(

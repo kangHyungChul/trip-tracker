@@ -17,7 +17,7 @@ import { DayInfoPanel } from '../components/DayInfoPanel';
 import { TripListSection } from '../components/TripListSection';
 import { PlaceCategoryChips } from '../components/PlaceCategoryChips';
 import { useTripCatalog } from '../hooks/useTripCatalog';
-import { catalogCandidateView, catalogStopView, tripStopNote } from '../lib/tripCatalog';
+import { catalogCandidateView, catalogStopView, hasCatalogLink, tripStopNote } from '../lib/tripCatalog';
 import { TripMap, type FocusRequest } from '../components/TripMap';
 import { useTripPermission } from '../hooks/useTripPermission';
 import { exportTrip } from '../lib/backup';
@@ -410,7 +410,7 @@ export function TripPage({ initialTrip }: TripPageProps) {
             onNext={visibleStops && detailIndex < visibleStops.length - 1 ? () => openDetail(visibleStops[detailIndex + 1].id) : undefined} />,
         body: <StopDetailPanel key={detailStop.id} stop={{ ...detailStop, note: tripStopNote(detailStop, trip.candidates) }}
             place={catalog.get(detailStop.id)} loading={catalogLoading}
-            linked={Boolean(detailStop.catalogPlaceId || detailStop.sourceCandidateId?.startsWith('catalog-'))}
+            linked={hasCatalogLink(detailStop)}
             date={day.date} timeZone={trip.timeZone} checkedAt={trip.checkedAt}
             onEdit={editable ? () => openStopEdit(detailStop.id) : undefined} />,
     } : detailCandidate ? {
@@ -420,7 +420,7 @@ export function TripPage({ initialTrip }: TripPageProps) {
             onPrev={candidateIndex > 0 ? () => openCandidateDetail(listedCandidates[candidateIndex - 1].id) : undefined}
             onNext={candidateIndex >= 0 && candidateIndex < listedCandidates.length - 1 ? () => openCandidateDetail(listedCandidates[candidateIndex + 1].id) : undefined} />,
         body: <CandidateDetailPanel key={detailCandidate.id} candidate={detailCandidate} place={catalog.get(detailCandidate.id)} loading={catalogLoading}
-            linked={Boolean(detailCandidate.catalogPlaceId || detailCandidate.id.startsWith('catalog-'))}
+            linked={hasCatalogLink(detailCandidate)}
             onSchedule={editable ? () => setDialog({ type: 'scheduleCandidate', id: detailCandidate.id }) : undefined}
             onEdit={editable ? () => setDialog({ type: 'editCandidate', id: detailCandidate.id }) : undefined} />,
     } : undefined;

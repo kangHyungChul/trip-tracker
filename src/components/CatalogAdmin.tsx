@@ -1,6 +1,6 @@
 import { PlaceCategoryChips } from './PlaceCategoryChips';
 import { matchesPlaceSearch, placeSearchKeyword } from '../lib/placeSearchText';
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Ellipsis, Plus, Search, X } from 'lucide-react';
 import { categoryMatches } from '../lib/placeCategories';
 import { errorMessage } from '../lib/errors';
@@ -19,21 +19,24 @@ import { CatalogPlacesMap } from './CatalogPlacesMap';
 import { CatalogRegionFilters } from './CatalogRegionFilters';
 import { ManageCatalogRegions } from './ManageCatalogRegions';
 import { CatalogCoordinateCorrection } from './CatalogCoordinateCorrection';
-import { downloadCatalogExcel, downloadCatalogJson } from '../lib/catalogExport';
+import { CatalogTrashDialog } from './CatalogTrashDialog';
+import { CatalogImportDialog } from './CatalogImportDialog';
+import { downloadCatalogBackup, downloadCatalogExcel, downloadCatalogJson } from '../lib/catalogExport';
 import { useCatalogRegions } from '../hooks/useCatalogRegions';
 import { ALL_CATALOG_REGIONS, groupCatalogPlaces, matchesCatalogRegion } from '../lib/catalogRegions';
 
 export function CatalogAdmin() {
     const compact = usePlaceSheetLayout();
     const { regions } = useCatalogRegions();
-    const fileInput = useRef<HTMLInputElement>(null);
     const [toolsOpen, setToolsOpen] = useState(false);
     const [manageRegions, setManageRegions] = useState(false);
     const [correcting, setCorrecting] = useState(false);
+    const [trashOpen, setTrashOpen] = useState(false);
+    const [importOpen, setImportOpen] = useState(false);
     const toast = useToast();
     const confirm = useConfirm();
     const [notice, setNotice] = useState('');
-    const { drafts, loading, publications, counts, save, unpublish, remove, importFromTrip, correctCoordinates } = useCatalogAdminData({ onLoadError: setNotice });
+    const { drafts, published, trashed, reload, loading, publications, counts, save, unpublish, remove, correctCoordinates } = useCatalogAdminData({ onLoadError: setNotice });
     const [selection, setSelection] = useState('');
     const [listReveal, setListReveal] = useState(0);
     const [focusVersion, setFocusVersion] = useState(0);
@@ -77,15 +80,15 @@ export function CatalogAdmin() {
 
     async function deleteDraft() {
         if (!draft || !await confirm({
-            title: `‘${draft.name}’을(를) 삭제할까요?`,
-            message: '초안과 공개된 장소가 함께 지워지며 되돌릴 수 없습니다.\n이미 여행에 담긴 일정·후보는 그대로 남습니다.',
-            confirmLabel: '삭제', danger: true,
+            title: `‘${draft.name}’을(를) 휴지통으로 옮길까요?`,
+            message: '장소 탐색에서 숨겨집니다. 여행 일정·후보와 북마크 연결은 유지되며 휴지통에서 복구할 수 있습니다.',
+            confirmLabel: '휴지통으로 이동', danger: true,
         })) return;
         await run(async () => {
             await remove(draft.id);
             setSelection(current => current === draft.id ? '' : current);
             setEditor(null);
-            toast('장소를 삭제했습니다.');
+            toast('장소를 휴지통으로 옮겼습니다.');
         }, '장소를 삭제하지 못했습니다.');
     }
 
@@ -96,18 +99,6 @@ export function CatalogAdmin() {
             setEditor(null);
             toast('공개를 중단했습니다. 초안은 보관했습니다.');
         }, '공개를 중단하지 못했습니다.');
-    }
-
-    async function importDrafts(file: File) {
-        await run(async () => {
-            const count = await importFromTrip(file, (added, skipped) => confirm({
-                title: added + '곳을 초안으로 가져올까요?',
-                message: skipped ? '이미 등록된 장소 ' + skipped + '곳은 건너뜁니다.' : '가져온 장소는 비공개 초안으로 저장됩니다.',
-                confirmLabel: '가져오기',
-            }));
-            if (count === undefined) return;
-            toast(count ? count + '곳을 비공개 초안으로 가져왔습니다.' : '새로 가져올 장소가 없습니다.');
-        }, '여행 JSON에서 장소를 가져오지 못했습니다.');
     }
 
     const selected = drafts.find(item => item.id === selection);
@@ -209,10 +200,14 @@ export function CatalogAdmin() {
                 <ModalHead id="catalog-tools" title="장소 관리 도구" onClose={() => setToolsOpen(false)} />
                 <div className="grid gap-2 p-4">
                     <button type="button" className="btn btn-outline" onClick={() => { setToolsOpen(false); setManageRegions(true); }}>지역 관리</button>
+                    <button type="button" className="btn btn-outline" disabled={busy || loading} onClick={() => {
+                        setToolsOpen(false);
+                        setTrashOpen(true);
+                    }}>장소 휴지통 ({trashed.length})</button>
                     <button type="button" className="btn btn-outline" disabled={busy || loading || !visibleDrafts.length}
                         onClick={() => { setToolsOpen(false); setCorrecting(true); }}>좌표 일괄 보정</button>
                     <button type="button" className="btn btn-outline" disabled={busy || loading}
-                        onClick={() => { setToolsOpen(false); fileInput.current?.click(); }}>JSON 가져오기</button>
+                        onClick={() => { setToolsOpen(false); setImportOpen(true); }}>JSON 가져오기 및 변경 검토</button>
                     <fieldset className="grid gap-2 rounded-lg border border-line p-3" disabled={busy || loading || !visibleDrafts.length}>
                         <legend className="px-1 text-sm font-semibold">현재 목록 내보내기 ({visibleDrafts.length}곳)</legend>
                         <button type="button" className="btn btn-outline" onClick={() => {
@@ -221,17 +216,18 @@ export function CatalogAdmin() {
                         }}>JSON 다운로드</button>
                         <button type="button" className="btn btn-outline" onClick={() => {
                             setToolsOpen(false);
+                            void run(async () => downloadCatalogBackup(groupedDrafts.flatMap(group => group.places), published), '장소 백업을 내보내지 못했습니다.');
+                        }}>관리자 장소 백업</button>
+                        <button type="button" className="btn btn-outline" onClick={() => {
+                            setToolsOpen(false);
                             void run(() => downloadCatalogExcel(groupedDrafts, publications), 'Excel을 내보내지 못했습니다.');
                         }}>Excel 다운로드</button>
                     </fieldset>
                 </div>
             </Modal>
-            <input ref={fileInput} hidden type="file" accept=".json,application/json" onChange={event => {
-                const file = event.currentTarget.files?.[0];
-                event.currentTarget.value = '';
-                if (file) void importDrafts(file);
-            }} />
             {manageRegions && <ManageCatalogRegions onClose={() => setManageRegions(false)} />}
+            {trashOpen && <CatalogTrashDialog places={trashed} onClose={() => setTrashOpen(false)} onChange={reload} />}
+            {importOpen && <CatalogImportDialog drafts={[...drafts, ...trashed]} onClose={() => setImportOpen(false)} onChange={reload} />}
             {correcting && <CatalogCoordinateCorrection drafts={visibleDrafts} onClose={() => setCorrecting(false)} onApply={correctCoordinates} />}
             <CatalogPlaceEditor editorId={editor} draft={draft} status={editorStatus} bias={bias} busy={busy} feedback={feedback}
                 onNotice={setNotice} onClose={() => { setEditor(null); setNotice(''); }}
