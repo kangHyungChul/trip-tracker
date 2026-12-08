@@ -5,7 +5,8 @@ export type CatalogMember = { user_id: string; email: string | null; role: Membe
 export type ReportStatus = 'open' | 'resolved' | 'dismissed';
 export const reportReasons = { location: '잘못된 위치', closed: '폐업', hours: '영업시간 오류', other: '기타' } as const;
 export type CatalogReportReason = keyof typeof reportReasons;
-export type CatalogReport = { id: string; place_id: string; place_name: string; reason: CatalogReportReason; note: string; created_at: string; status: ReportStatus };
+export type CatalogReport = { id: string; place_id: string | null; place_name: string; reason: CatalogReportReason | 'new_place'; note: string;
+    proposed_address?: string; proposed_url?: string; created_at: string; status: ReportStatus };
 export type CatalogHistory = { id: number; batch_id: string; place_id: string; place_name: string; actor: string | null;
     created_at: string; before_fields: Record<string, unknown> | null; after_fields: Record<string, unknown>; undone_at: string | null };
 export type ImportFailure = { place_id: string; place_name: string; reason: string; created_at: string };
@@ -21,6 +22,8 @@ function workspaceError(error: { code?: string; message: string }) {
         catalog_place_usage_changed: '연결 건수가 바뀌었습니다. 다시 확인해 주세요.',
         catalog_merge_target_must_be_public: '공개 중인 원본을 병합하려면 기준 장소도 공개 중이어야 합니다.',
         catalog_report_already_processed: '이미 처리된 제보입니다.',
+        catalog_new_place_details_required: '장소 이름과 주소 또는 지도 링크를 입력해 주세요.',
+        catalog_sign_in_required: '로그인 후 제보할 수 있습니다.',
         catalog_history_unavailable: '이미 되돌렸거나 찾을 수 없는 작업입니다.',
     };
     if (error.code === 'PGRST202') return new Error('관리 도구를 사용하려면 DB 마이그레이션을 적용해 주세요.');
@@ -60,6 +63,14 @@ export async function undoCatalogHistory(id: number) {
 export async function submitCatalogReport(id: string, reason: CatalogReportReason, note: string) {
     const client = await getMemberClient();
     const { error } = await client.rpc('submit_catalog_place_report', { p_id: id, p_reason: reason, p_note: note });
+    if (error) throw workspaceError(error);
+}
+
+export async function submitNewPlaceReport(name: string, address: string, url: string, note: string) {
+    const client = await getMemberClient();
+    const { error } = await client.rpc('submit_new_catalog_place_report', {
+        p_name: name, p_address: address, p_url: url, p_note: note,
+    });
     if (error) throw workspaceError(error);
 }
 

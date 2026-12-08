@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Modal, ModalHead } from './Modal';
-import { Disclosure } from './common';
+import { Disclosure, ExternalLink } from './common';
 import { CatalogPlaceDetail } from './CatalogPlaceDetail';
 import { CatalogPlaceFields } from './CatalogPlaceFields';
 import { PublicationStatus } from './CatalogAdminList';
@@ -15,6 +15,8 @@ import type { CatalogPlace, PlaceDraft } from '../lib/placeCatalog';
 import { uploadCatalogImage, validateCatalogImages, type CatalogImage } from '../lib/catalogImages';
 import { CatalogImageManager } from './CatalogImageGallery';
 import { CatalogUsage } from './CatalogUsage';
+import type { CatalogReport } from '../lib/catalogWorkspace';
+import { safeURL } from '../lib/links';
 
 const blank = { name: '', local_name: '', aliases: '', category: 'sightseeing', lat: null, lng: null,
     address: '', description: '', hours: '', website: '', review_note: '' } satisfies Omit<PlaceDraft, 'id'>;
@@ -27,6 +29,7 @@ interface Props {
     /** 편집할 장소 ID. '' 은 새 장소, null 은 닫힘 */
     editorId: string | null;
     draft?: PlaceDraft;
+    proposal?: CatalogReport;
     status?: CatalogPublication;
     bias?: LatLng;
     busy: boolean;
@@ -40,7 +43,7 @@ interface Props {
     onToggleClosure: () => void;
 }
 
-export function CatalogPlaceEditor({ editorId, draft, status, bias, busy: saving, feedback, onNotice, onClose, onSave, onDelete, onArchive, onToggleClosure }: Props) {
+export function CatalogPlaceEditor({ editorId, draft, proposal, status, bias, busy: saving, feedback, onNotice, onClose, onSave, onDelete, onArchive, onToggleClosure }: Props) {
     const confirm = useConfirm();
     const form = useRef<HTMLFormElement>(null);
     const [dirty, setDirty] = useState(false);
@@ -63,7 +66,8 @@ export function CatalogPlaceEditor({ editorId, draft, status, bias, busy: saving
         setPreview(undefined);
         setImages(draft?.image_paths?.map(path => ({ path })) ?? []);
     }
-    const place = draft ?? blank;
+    const place = draft ?? (proposal ? { ...blank, name: proposal.place_name, address: proposal.proposed_address ?? '' } : blank);
+    const proposedUrl = safeURL(proposal?.proposed_url ?? '');
 
     async function close() {
         if (preview) { setPreview(undefined); return; }
@@ -160,6 +164,7 @@ export function CatalogPlaceEditor({ editorId, draft, status, bias, busy: saving
                 </div>}
                 <div hidden={Boolean(preview)}>
                     <fieldset disabled={busy} className="grid gap-6 p-4 sm:p-5">
+                        {proposedUrl && <ExternalLink href={proposedUrl} className="text-sm text-primary-ink">제보 지도 링크 확인</ExternalLink>}
                         <CatalogPlaceFields place={place} bias={bias} onChange={() => setDirty(true)} />
                         <CatalogImageManager images={images} name={place.name || '새 장소'} disabled={busy} onAdd={addImages}
                             onCover={image => {

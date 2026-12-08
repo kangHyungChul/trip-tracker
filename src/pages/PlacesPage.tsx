@@ -3,6 +3,7 @@ import { useMyLocation } from '../hooks/useMyLocation';
 import { useTripTarget } from '../hooks/useTripTarget';
 import { NearbyCircle } from '../components/NearbyCircle';
 import { PlaceDetail, PlaceDetailHeading } from '../components/PlaceDetail';
+import { NewPlaceReportDialog } from '../components/PlaceReportForm';
 import type { SheetSnap } from '../components/BottomSheet';
 import { PlaceMapFilterDialog } from '../components/PlaceMapFilterDialog';
 import { CatalogRegionFilters } from '../components/CatalogRegionFilters';
@@ -49,6 +50,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     const [region, setRegion] = useState<CatalogRegionFilter>(ALL_CATALOG_REGIONS);
     const [radius, setRadius] = useState(500);
     const [nearbyOpen, setNearbyOpen] = useState(false);
+    const [reportOpen, setReportOpen] = useState(false);
     const keywordTimer = useRef<number>(undefined);
     const [selected, setSelected] = useState<CatalogPlace>();
     const [snap, setSnap] = useState<SheetSnap>('half');
@@ -259,7 +261,10 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
                             <h2 className="font-semibold">{savedOnly ? '저장한 장소' : ready && mode === 'viewport' ? '지도에 보이는 장소' : '검색 결과'} {!listLoading && <span className="text-sm font-normal tabular-nums text-muted">{visible.length}</span>}</h2>
                             {!savedOnly && status && !loading && <p role="status" className="mt-1 text-xs text-muted">{status}</p>}
                         </div>
-                        {authenticated && <button type="button" className="chip" aria-pressed={savedOnly} onClick={() => setSavedOnly(value => !value)}>{savedOnly ? '지도 결과 보기' : '저장한 장소 보기'}</button>}
+                        {authenticated && <div className="flex flex-wrap items-center gap-2">
+                            <button type="button" className="chip" aria-pressed={savedOnly} onClick={() => setSavedOnly(value => !value)}>{savedOnly ? '지도 결과 보기' : '저장한 장소 보기'}</button>
+                            <button type="button" className="btn btn-text px-2" onClick={() => setReportOpen(true)}>신규 장소 제보</button>
+                        </div>}
                     </div>
             }>
                     <div className="sticky top-0 z-[2] grid min-w-0 gap-2 border-b border-line bg-paper px-3 py-2">
@@ -311,6 +316,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
             </PlaceMapLayout>
             <PlaceMapFilterDialog open={nearbyOpen} radius={radius} loading={loading}
                 onClose={() => setNearbyOpen(false)} onNearby={searchNearby} />
+            {reportOpen && authenticated && <NewPlaceReportDialog onClose={() => setReportOpen(false)} />}
 
         </div>
     );

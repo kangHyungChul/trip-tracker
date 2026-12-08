@@ -17,6 +17,7 @@ import { SourceLink } from './common';
 import { HoursSummary } from './ScheduleExtras';
 import { stopIconName } from './StopIcon';
 import { StopWeather } from './StopWeather';
+import { PlaceErrorReport } from './PlaceReportForm';
 
 const PILL = 'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-line bg-paper px-4 text-sm font-semibold text-ink hover:bg-bg';
 
@@ -93,7 +94,7 @@ function DetailActions({ children }: { children: ReactNode }) {
         className="drag-scroll flex min-w-0 gap-2 overflow-x-auto px-4 [scrollbar-width:none]">{children}</div>;
 }
 
-export function StopDetailPanel({ stop, place, linked, loading, date, timeZone, checkedAt, onEdit }: {
+export function StopDetailPanel({ stop, place, linked, loading, date, timeZone, checkedAt, onEdit, canReport }: {
     stop: Stop;
     place?: CatalogPlace;
     linked: boolean;
@@ -102,6 +103,7 @@ export function StopDetailPanel({ stop, place, linked, loading, date, timeZone, 
     timeZone?: string;
     checkedAt?: string;
     onEdit?: () => void;
+    canReport?: boolean;
 }) {
     const icon = 'size-5';
     return <div className="grid gap-4 py-4 text-sm">
@@ -139,6 +141,7 @@ export function StopDetailPanel({ stop, place, linked, loading, date, timeZone, 
         <div className="px-4"><StopWeather stop={stop} date={date} timeZone={timeZone} /></div>
 
         <CatalogMore place={place} loading={loading} linked={linked} />
+        {canReport && place && <div className="px-4"><PlaceErrorReport key={place.id} placeId={place.id} /></div>}
     </div>;
 }
 
@@ -157,13 +160,14 @@ function CatalogMore({ place, loading, linked }: { place?: CatalogPlace; loading
 }
 
 /** 후보 상세 본문: 일정 상세와 같은 구성 (사진 → 바로가기 → 정보 목록 → 정보 더보기) */
-export function CandidateDetailPanel({ candidate, place, linked, loading, onSchedule, onEdit }: {
+export function CandidateDetailPanel({ candidate, place, linked, loading, onSchedule, onEdit, canReport }: {
     candidate: Candidate;
     place?: CatalogPlace;
     linked: boolean;
     loading: boolean;
     onSchedule?: () => void;
     onEdit?: () => void;
+    canReport?: boolean;
 }) {
     const icon = 'size-5';
     const hours = candidate.hours || place?.hours;
@@ -197,6 +201,7 @@ export function CandidateDetailPanel({ candidate, place, linked, loading, onSche
         </ul>
 
         <CatalogMore place={place} loading={loading} linked={linked} />
+        {canReport && place && <div className="px-4"><PlaceErrorReport key={place.id} placeId={place.id} /></div>}
         {onSchedule && !place?.closed_at && <div className="border-t border-line px-4 pt-3">
             <button type="button" onClick={onSchedule} className="btn btn-primary w-full">
                 <Plus className="size-4" aria-hidden="true" />일정에 추가

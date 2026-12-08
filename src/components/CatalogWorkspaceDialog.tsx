@@ -10,6 +10,8 @@ import { useMemberAccount } from '../hooks/useMemberAccount';
 import { memberRoleLabels, type AssignableMemberRole } from '../lib/memberRole';
 import { catalogImportFields } from '../lib/catalogDataImport';
 import { Modal, ModalHead } from './Modal';
+import { ExternalLink } from './common';
+import { safeURL } from '../lib/links';
 
 export type WorkspaceSection = 'members' | 'reports' | 'history' | 'failures';
 const titles = { members: '회원 및 권한 관리', reports: '장소 오류 제보함', history: '장소 작업 이력', failures: '가져오기 실패' };
@@ -35,18 +37,19 @@ function useWorkspaceRows<T>(fetchRows: () => Promise<T[]>) {
     return { rows, error, loading, refresh, setError };
 }
 
-export function CatalogWorkspaceDialog({ section, placeIds, onClose, onEdit, onCatalogChange }: {
+export function CatalogWorkspaceDialog({ section, placeIds, onClose, onEdit, onNewReport, onCatalogChange }: {
     section: WorkspaceSection;
     placeIds?: readonly string[];
     onClose: () => void;
     onEdit: (id: string) => void;
+    onNewReport: (report: CatalogReport) => void;
     onCatalogChange: () => Promise<void>;
 }) {
     return <Modal open labelledBy="catalog-workspace-title" onClose={onClose} size="wide">
         <ModalHead id="catalog-workspace-title" title={titles[section]} subtitle={placeIds !== undefined ? '작업 현황의 지역·카테고리 필터 적용 중' : undefined} onClose={onClose} />
         <div className="grid gap-3 p-4">
             {section === 'members' && <Members />}
-            {section === 'reports' && <Reports onEdit={onEdit} placeIds={placeIds} />}
+            {section === 'reports' && <Reports onEdit={onEdit} onNewReport={onNewReport} placeIds={placeIds} />}
             {section === 'history' && <History onChange={onCatalogChange} placeIds={placeIds} />}
             {section === 'failures' && <ImportFailures placeIds={placeIds} />}
         </div>
@@ -126,7 +129,7 @@ function Members() {
     </>;
 }
 
-function Reports({ onEdit, placeIds }: { onEdit: (id: string) => void; placeIds?: readonly string[] }) {
+function Reports({ onEdit, onNewReport, placeIds }: { onEdit: (id: string) => void; onNewReport: (report: CatalogReport) => void; placeIds?: readonly string[] }) {
     const [status, setStatus] = useState<ReportStatus>('open');
     const [busy, setBusy] = useState(false);
     const fetchRows = useCallback(() => listCatalogReports(status, placeIds), [status, placeIds]);
@@ -139,17 +142,21 @@ function Reports({ onEdit, placeIds }: { onEdit: (id: string) => void; placeIds?
         finally { setBusy(false); }
     }
     return <>
+        {placeIds !== undefined && <p className="text-xs text-muted">지역·카테고리가 지정되지 않은 신규 장소 제보는 전체 제보함에서 확인할 수 있습니다.</p>}
         <div className="flex flex-wrap gap-2">{(Object.keys(reportLabels) as ReportStatus[]).map(value =>
             <button key={value} type="button" className="chip" aria-pressed={status === value} onClick={() => {
                 if (value !== status) { setStatus(value); refresh(); }
             }}>{reportLabels[value]}</button>)}</div>
         <Feedback error={error} loading={loading} empty={!rows.length} />
         <ul className="divide-y divide-line">{rows.map(report => <li key={report.id} className="grid gap-2 py-3">
-            <p className="font-semibold">{report.place_name} · {reportReasons[report.reason]}</p>
+            <p className="font-semibold">{report.place_name} · {report.reason === 'new_place' ? '신규 장소' : reportReasons[report.reason]}</p>
             <p className="text-xs text-muted">{dateLabel(report.created_at)} · {reportLabels[report.status]}</p>
             {report.note && <p className="whitespace-pre-wrap break-words text-sm">{report.note}</p>}
+            {report.proposed_address && <p className="break-words text-sm text-muted">{report.proposed_address}</p>}
+            {report.proposed_url && safeURL(report.proposed_url) && <ExternalLink href={safeURL(report.proposed_url)} className="text-sm text-primary-ink">제보 지도 링크</ExternalLink>}
             <div className="flex flex-wrap gap-2">
-                <button type="button" className="btn btn-outline" onClick={() => onEdit(report.place_id)}>장소 편집</button>
+                {report.place_id && <button type="button" className="btn btn-outline" onClick={() => { if (report.place_id) onEdit(report.place_id); }}>장소 편집</button>}
+                {report.reason === 'new_place' && report.status === 'open' && <button type="button" className="btn btn-outline" onClick={() => onNewReport(report)}>신규 장소 등록</button>}
                 {report.status === 'open' && <>
                     <button type="button" className="btn btn-outline" disabled={busy || loading} onClick={() => void resolve(report, 'resolved')}>처리 완료</button>
                     <button type="button" className="btn btn-outline" disabled={busy || loading} onClick={() => void resolve(report, 'dismissed')}>반려</button>

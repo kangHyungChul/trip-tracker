@@ -4,6 +4,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, Plus, TriangleAlert, Users } from 'lucide-react';
 import { AppHeader, headerButton, headerIconButton } from '../components/AppHeader';
 import { TripToolsMenu } from '../components/TripToolsMenu';
+import { NewPlaceReportDialog } from '../components/PlaceReportForm';
+import { useMemberAccount } from '../hooks/useMemberAccount';
 import { DesktopPlannerLayout, PhonePlannerLayout, RegularPlannerLayout } from '../components/PlannerLayouts';
 import { DayTabs } from '../components/DayTabs';
 import { PlannerHeading } from '../components/PlannerHeading';
@@ -45,6 +47,8 @@ interface TripPageProps {
 
 export function TripPage({ initialTrip }: TripPageProps) {
     const toast = useToast();
+    const { user } = useMemberAccount();
+    const [reportOpen, setReportOpen] = useState(false);
     const { trip, saveStatus, syncState, syncMessage, commit, update, replace, getTrip } = useTrip(initialTrip);
     const permission = useTripPermission(trip.id);
     const editable = permission !== 'viewer';
@@ -278,6 +282,7 @@ export function TripPage({ initialTrip }: TripPageProps) {
         onOverview: () => setDialog({ type: 'overview' }),
         onStorage: () => setDialog({ type: 'storage' }),
         onExport: () => exportTrip(getTrip()),
+        onReportPlace: user ? () => setReportOpen(true) : undefined,
     };
 
     /** 상단 바: 저장 상태 + 여행 공유 + 여행 도구 메뉴 */
@@ -399,9 +404,11 @@ export function TripPage({ initialTrip }: TripPageProps) {
         category={category} onCategoryChange={changeCategory} onEditStop={openStopEdit} onDeleteStop={editor.deleteStop} candidates={candidateList} schedule={schedule} />;
 
     /** 모달 모음 (모든 구성 공통) */
-    const dialogs = <TripDialogs onOverviewDay={selectDay} dialog={dialog} open={setDialog} close={closeDialog} trip={trip} day={day}
+    const dialogs = <><TripDialogs onOverviewDay={selectDay} dialog={dialog} open={setDialog} close={closeDialog} trip={trip} day={day}
         catalog={catalog} catalogLoading={catalogLoading} editable={editable} owner={owner} editor={editor}
-        getTrip={getTrip} replace={replace} saveStatus={saveStatus} />;
+        getTrip={getTrip} replace={replace} saveStatus={saveStatus} />
+        {reportOpen && user && <NewPlaceReportDialog onClose={() => setReportOpen(false)} />}
+    </>;
     const candidateIndex = detailCandidate ? listedCandidates.indexOf(detailCandidate) : -1;
     const detail = detailStop && day ? {
         id: detailStop.id,
@@ -411,7 +418,7 @@ export function TripPage({ initialTrip }: TripPageProps) {
             onNext={visibleStops && detailIndex < visibleStops.length - 1 ? () => openDetail(visibleStops[detailIndex + 1].id) : undefined} />,
         body: <StopDetailPanel key={detailStop.id} stop={{ ...detailStop, note: tripStopNote(detailStop, trip.candidates) }}
             place={catalog.get(detailStop.id)} loading={catalogLoading}
-            linked={hasCatalogLink(detailStop)}
+            linked={hasCatalogLink(detailStop)} canReport={Boolean(user)}
             date={day.date} timeZone={trip.timeZone} checkedAt={trip.checkedAt}
             onEdit={editable ? () => openStopEdit(detailStop.id) : undefined} />,
     } : detailCandidate ? {
@@ -421,7 +428,7 @@ export function TripPage({ initialTrip }: TripPageProps) {
             onPrev={candidateIndex > 0 ? () => openCandidateDetail(listedCandidates[candidateIndex - 1].id) : undefined}
             onNext={candidateIndex >= 0 && candidateIndex < listedCandidates.length - 1 ? () => openCandidateDetail(listedCandidates[candidateIndex + 1].id) : undefined} />,
         body: <CandidateDetailPanel key={detailCandidate.id} candidate={detailCandidate} place={catalog.get(detailCandidate.id)} loading={catalogLoading}
-            linked={hasCatalogLink(detailCandidate)}
+            linked={hasCatalogLink(detailCandidate)} canReport={Boolean(user)}
             onSchedule={editable ? () => setDialog({ type: 'scheduleCandidate', id: detailCandidate.id }) : undefined}
             onEdit={editable ? () => setDialog({ type: 'editCandidate', id: detailCandidate.id }) : undefined} />,
     } : undefined;

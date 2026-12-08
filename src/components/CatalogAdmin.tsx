@@ -29,6 +29,7 @@ import { downloadCatalogBackup, downloadCatalogExcel, downloadCatalogJson } from
 import { useCatalogRegions } from '../hooks/useCatalogRegions';
 import { ALL_CATALOG_REGIONS, groupCatalogPlaces, matchesCatalogRegion } from '../lib/catalogRegions';
 import { setCatalogClosure } from '../lib/catalogWorkspace';
+import type { CatalogReport } from '../lib/catalogWorkspace';
 
 export function CatalogAdmin() {
     const compact = usePlaceSheetLayout();
@@ -58,6 +59,7 @@ export function CatalogAdmin() {
     const [publication, setPublication] = useState<CatalogPublication[]>([]);
     /** 편집 창에 연 장소 ID ('' 은 새 장소, null 은 닫힘) */
     const [editor, setEditor] = useState<string | null>(null);
+    const [proposedPlace, setProposedPlace] = useState<CatalogReport>();
     const [busy, setBusy] = useState(false);
     const draft = drafts.find(item => item.id === editor);
 
@@ -145,6 +147,7 @@ export function CatalogAdmin() {
     }
 
     function openEditor(id: string) {
+        setProposedPlace(undefined);
         setEditor(id);
         setNotice('');
     }
@@ -275,13 +278,14 @@ export function CatalogAdmin() {
                 onHistory={ids => { setWorkspacePlaceIds(ids); setWorkspace('history'); }}
                 onFailures={ids => { setWorkspacePlaceIds(ids); setWorkspace('failures'); }} />}
             {workspace && <CatalogWorkspaceDialog key={workspace} section={workspace} placeIds={dashboardOpen ? workspacePlaceIds : undefined} onClose={() => setWorkspace(undefined)} onCatalogChange={reload}
+                onNewReport={report => { openEditor(''); setProposedPlace(report); }}
                 onEdit={id => {
                     if (!drafts.some(item => item.id === id)) { toast('장소가 휴지통에 있거나 삭제되었습니다.'); return; }
                     focusPlace(id); openEditor(id);
                 }} />}
             {bulkOpen && <CatalogBulkEditDialog places={visibleDrafts} onClose={() => setBulkOpen(false)} onChange={reload} />}
             {mergePair && <CatalogMergeDialog places={drafts} initial={mergePair} onClose={() => setMergePair(undefined)} onChange={reload} />}
-            <CatalogPlaceEditor editorId={editor} draft={draft} status={editorStatus} bias={bias} busy={busy} feedback={feedback}
+            <CatalogPlaceEditor editorId={editor} draft={draft} proposal={editor === '' ? proposedPlace : undefined} status={editorStatus} bias={bias} busy={busy} feedback={feedback}
                 onNotice={setNotice} onClose={() => { setEditor(null); setNotice(''); }}
                 onSave={saveDraft} onDelete={() => void deleteDraft()} onArchive={() => void archiveDraft()} onToggleClosure={() => void toggleClosure()} />
 
