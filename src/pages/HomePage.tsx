@@ -32,8 +32,13 @@ export function HomePage() {
     // 기기 캐시의 모든 여행 (손상된 여행도 안내를 위해 포함)
     const [entries, setEntries] = useState<StoredTrip[]>(readAllTrips);
     const [cloudSync, setCloudSync] = useState<CloudSync>({ state: cloud ? 'syncing' : 'done' });
-    const [newOpen, setNewOpen] = useUrlJson('new', false, value => value === true);
-    const [storageOpen, setStorageOpen] = useUrlJson('backup', false, value => value === true);
+    const [newOpen, setNewOpen] = useState(false);
+    const [storageOpen, setStorageOpen] = useState(false);
+    useEffect(() => {
+        const clear = () => { setNewOpen(false); setStorageOpen(false); };
+        window.addEventListener('trip-history-navigation', clear);
+        return () => window.removeEventListener('trip-history-navigation', clear);
+    }, []);
     const refresh = () => setEntries(readAllTrips());
 
     useEffect(() => {

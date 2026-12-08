@@ -1,7 +1,7 @@
 // 여행 화면에서 날짜, 지도 선택과 편집 흐름을 조정합니다.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useUrlJson, useUrlText } from '../hooks/useHashRoute';
+import { closeUrlPanel, useUrlJson, useUrlText } from '../hooks/useHashRoute';
 
 import { ArrowLeft, Check, Plus, TriangleAlert, Users } from 'lucide-react';
 import { AppHeader, headerButton, headerIconButton } from '../components/AppHeader';
@@ -50,6 +50,11 @@ function isTripDialog(value: unknown) {
     if (value.type === 'scheduleCandidate') return typeof value.id === 'string';
     return ['editStop', 'editDay', 'editCandidate'].includes(value.type) && (value.id === null || typeof value.id === 'string');
 }
+
+function keepTripPanel(panel: TripDialog) {
+    return panel.type === 'pickStop' || panel.type === 'pickCandidate' || panel.type === 'info'
+        || ((panel.type === 'editStop' || panel.type === 'editDay' || panel.type === 'editCandidate') && panel.id !== null);
+}
 /** 휴대폰 바텀시트에서 카드로 스크롤할 때, 위에 고정된 ‘일정/후보’ 탭 줄에 가리지 않도록 띄울 높이(px) */
 const SHEET_STICKY_OFFSET = 60;
 /** 휴대폰 화면의 동그란 아이콘 버튼 공통 스타일 (상단바·시트 머리) */
@@ -62,7 +67,7 @@ interface TripPageProps {
 export function TripPage({ initialTrip }: TripPageProps) {
     const toast = useToast();
     const { user } = useMemberAccount();
-    const [reportOpen, setReportOpen] = useUrlJson('report', false, value => value === true);
+    const [reportOpen, setReportOpen] = useState(false);
     const { trip, saveStatus, syncState, syncMessage, commit, update, replace, getTrip } = useTrip(initialTrip);
     const permission = useTripPermission(trip.id);
     const editable = permission !== 'viewer';
@@ -73,7 +78,7 @@ export function TripPage({ initialTrip }: TripPageProps) {
     const [initialDayId] = useState(() => readItem(lastDayKey(trip.id)) ?? '');
     const [selectedDayId, setSelectedDayId] = useUrlText('day', initialDayId);
     /** 선택된 일정 또는 후보 ID (지도와 목록이 공유) */
-    const [selectedId, setSelectedId] = useUrlText('selected', '', true);
+    const [selectedId, setSelectedId] = useState('');
     const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
     /** 순서 편집 모드 (드래그로 장소 순서 변경) */
     const [reorder, setReorder] = useState(false);
@@ -87,14 +92,33 @@ export function TripPage({ initialTrip }: TripPageProps) {
     const activeChipRef = useRef<HTMLButtonElement>(null);
 
     // ── 모달 상태 ──
-    const [requestedDialog, setDialog] = useUrlJson<TripDialog | null>('panel', null, isTripDialog);
+    const [urlDialog, setUrlDialog] = useUrlJson<TripDialog | null>('panel', null, value =>
+        isTripDialog(value) && keepTripPanel(value as TripDialog));
+    const [temporaryDialog, setTemporaryDialog] = useState<TripDialog | null>(null);
+    useEffect(() => {
+        const clear = () => { setTemporaryDialog(null); setReportOpen(false); };
+        window.addEventListener('trip-history-navigation', clear);
+        return () => window.removeEventListener('trip-history-navigation', clear);
+    }, []);
+    const requestedDialog = temporaryDialog ?? urlDialog;
+    function setDialog(next: TripDialog) {
+        if (keepTripPanel(next)) {
+            setTemporaryDialog(null);
+            setUrlDialog(next);
+        } else {
+            setTemporaryDialog(next);
+        }
+    }
     /** 상세를 연 장소 (일정 또는 후보). 일정·후보 모두 같은 자리(PC 패널·휴대폰 시트)에 엽니다. */
     const [detailRef, setDetailRef] = useUrlJson<{ kind: 'stop' | 'candidate'; id: string } | undefined>('detail', undefined, isTripDetail);
     const detailBackRef = useRef<HTMLButtonElement>(null);
     /** PC 장소 상세 패널 (지도 왼쪽). 지도가 이 너비만큼 피해서 위치를 보여 줍니다. */
     const detailDockRef = useRef<HTMLElement>(null);
     const listPosition = useRef<{ top: number; dayId: string; opener: HTMLElement | null }>(null);
-    const closeDialog = (type: TripDialog['type']) => setDialog(current => current?.type === type ? null : current);
+    const closeDialog = (type: TripDialog['type']) => {
+        if (temporaryDialog?.type === type) setTemporaryDialog(null);
+        if (urlDialog && requestedDialog?.type === type) closeUrlPanel('panel');
+    };
 
     // 브라우저 탭 제목을 여행 제목과 맞춥니다.
     useEffect(() => {
@@ -434,7 +458,7 @@ export function TripPage({ initialTrip }: TripPageProps) {
     const detail = detailStop && day ? {
         id: detailStop.id,
         heading: <StopDetailHeading stop={detailStop} address={catalog.get(detailStop.id)?.address} number={detailIndex + 1} total={visibleStops?.length ?? 0} date={day.date}
-            onBack={closeDetail} backRef={detailBackRef}
+            onBack={() => closeUrlPanel('detail')} backRef={detailBackRef}
             onPrev={detailIndex > 0 ? () => openDetail(visibleStops![detailIndex - 1].id) : undefined}
             onNext={visibleStops && detailIndex < visibleStops.length - 1 ? () => openDetail(visibleStops[detailIndex + 1].id) : undefined} />,
         body: <StopDetailPanel key={detailStop.id} stop={{ ...detailStop, note: tripStopNote(detailStop, trip.candidates) }}
@@ -445,7 +469,7 @@ export function TripPage({ initialTrip }: TripPageProps) {
     } : detailCandidate ? {
         id: detailCandidate.id,
         heading: <CandidateDetailHeading candidate={detailCandidate} address={catalog.get(detailCandidate.id)?.address} scheduled={trip.days.some(item => isScheduledFrom(item.stops, detailCandidate.id))}
-            number={candidateIndex + 1} total={listedCandidates.length} onBack={closeDetail} backRef={detailBackRef}
+            number={candidateIndex + 1} total={listedCandidates.length} onBack={() => closeUrlPanel('detail')} backRef={detailBackRef}
             onPrev={candidateIndex > 0 ? () => openCandidateDetail(listedCandidates[candidateIndex - 1].id) : undefined}
             onNext={candidateIndex >= 0 && candidateIndex < listedCandidates.length - 1 ? () => openCandidateDetail(listedCandidates[candidateIndex + 1].id) : undefined} />,
         body: <CandidateDetailPanel key={detailCandidate.id} candidate={detailCandidate} place={catalog.get(detailCandidate.id)} loading={catalogLoading}

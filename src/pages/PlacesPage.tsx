@@ -1,5 +1,5 @@
 import { usePlaceSearch } from '../hooks/usePlaceSearch';
-import { isRegion, isStringList, NO_FILTERS, useUrlJson, useUrlText } from '../hooks/useHashRoute';
+import { closeUrlPanel, isRegion, isStringList, NO_FILTERS, useUrlJson, useUrlText } from '../hooks/useHashRoute';
 import { fetchTripCatalogPlaces } from '../lib/tripCatalog';
 import { useMyLocation } from '../hooks/useMyLocation';
 import { useTripTarget } from '../hooks/useTripTarget';
@@ -52,8 +52,13 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     const [category, setCategory] = useUrlJson<string[]>('categories', NO_FILTERS, isStringList, true);
     const [region, setRegion] = useUrlJson<CatalogRegionFilter>('region', ALL_CATALOG_REGIONS, isRegion, true);
     const [radius, setRadius] = useState(500);
-    const [nearbyOpen, setNearbyOpen] = useUrlJson('nearby', false, value => value === true);
-    const [reportOpen, setReportOpen] = useUrlJson('report', false, value => value === true);
+    const [nearbyOpen, setNearbyOpen] = useState(false);
+    const [reportOpen, setReportOpen] = useState(false);
+    useEffect(() => {
+        const clear = () => { setNearbyOpen(false); setReportOpen(false); };
+        window.addEventListener('trip-history-navigation', clear);
+        return () => window.removeEventListener('trip-history-navigation', clear);
+    }, []);
     const [reportBias, setReportBias] = useState<LatLng>();
     const keywordTimer = useRef<number>(undefined);
     const [placeId, setPlaceId] = useUrlText('place');
@@ -207,7 +212,7 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     }
 
     function closeDetails() {
-        setPlaceId('');
+        closeUrlPanel('place');
         setSelected(undefined);
     }
 

@@ -2,8 +2,6 @@ import { matchesPlaceSearch, placeSearchKeyword } from '../lib/placeSearchText';
 import { useMemberAccount } from '../hooks/useMemberAccount';
 import { useSavedPlaces } from '../hooks/useSavedPlaces';
 import { useEffect, useMemo, useState } from 'react';
-import { isRegion, isStringList, NO_FILTERS, useUrlJson, useUrlText } from '../hooks/useHashRoute';
-import { fetchTripCatalogPlaces } from '../lib/tripCatalog';
 import type { Candidate } from '../types';
 import { hasCatalogLink } from '../lib/tripCatalog';
 import { catalogPlaceMarker, findPlacesByRegion, type CatalogPlace } from '../lib/placeCatalog';
@@ -28,30 +26,20 @@ export function RegisteredPlacePicker({ candidates, initialRegion, onCatalog, on
     const { user } = useMemberAccount();
     const [savedOnly, setSavedOnly] = useState(false);
     const { savedDetails, savedError, savedLoading, retry } = useSavedPlaces(user?.id, savedOnly);
-    const [query, setQuery] = useUrlText('pickerQ', '', true);
-    const [category, setCategory] = useUrlJson<string[]>('pickerCategories', NO_FILTERS, isStringList, true);
-    const [region, setRegion] = useUrlJson('pickerRegion', initialRegion ?? ALL_CATALOG_REGIONS, isRegion, true);
+    const [query, setQuery] = useState('');
+    const [category, setCategory] = useState<string[]>([]);
+    const [region, setRegion] = useState(initialRegion ?? ALL_CATALOG_REGIONS);
     const [results, setResults] = useState<CatalogPlace[]>([]);
     const [pending, setPending] = useState(memberAuthConfigured);
     const [error, setError] = useState('');
-    const [selectedId, setSelectedId] = useUrlText('pickerPlace');
-    const [restoredPlace, setRestoredPlace] = useState<CatalogPlace>();
+    const [selectedId, setSelectedId] = useState('');
     const [focusVersion, setFocusVersion] = useState(0);
     const keyword = placeSearchKeyword(query);
     const catalog = useMemo(() => savedOnly ? savedDetails.filter(place => categoryMatches(place.category, category)
         && matchesPlaceSearch(keyword, [place.name, place.local_name, place.aliases, place.address].filter(Boolean))) : results,
     [savedOnly, savedDetails, category, keyword, results]);
     const busy = savedOnly ? savedLoading : pending;
-    const selectedPlace = catalog.find(place => 'catalog:' + place.id === selectedId)
-        ?? (restoredPlace && 'catalog:' + restoredPlace.id === selectedId ? restoredPlace : undefined);
-    useEffect(() => {
-        if (!selectedId.startsWith('catalog:') || selectedPlace || !memberAuthConfigured) return;
-        let active = true;
-        void fetchTripCatalogPlaces([[selectedId.slice(8)], []]).then(([place]) => {
-            if (active && place) setRestoredPlace(place);
-        }, () => {});
-        return () => { active = false; };
-    }, [selectedId, selectedPlace]);
+    const selectedPlace = catalog.find(place => 'catalog:' + place.id === selectedId);
     const local = useMemo(() => candidates.filter(place => !hasCatalogLink(place) && categoryMatches(place.category, category) &&
         matchesCatalogRegion(place, region) && matchesPlaceSearch(keyword, [place.name, place.query, place.localQuery ?? ''])), [candidates, category, keyword, region]);
     const mapPlaces = useMemo(() => [

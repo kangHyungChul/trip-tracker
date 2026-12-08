@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Inbox, MapPin, MapPinPlus, MessageSquareWarning } from 'lucide-react';
 import { useConfirm } from '../hooks/useConfirm';
+import { useUrlJson } from '../hooks/useHashRoute';
 import { errorMessage } from '../lib/errors';
 import {
     dismissCatalogFailure, listCatalogFailures, listCatalogHistory, listCatalogMembers, listCatalogReports, reportReasons, resolveCatalogReport,
@@ -137,7 +138,8 @@ function Members() {
 }
 
 function Reports({ onEdit, onNewReport, placeIds, places }: { onEdit: (id: string) => void; onNewReport: (report: CatalogReport) => void; placeIds?: readonly string[]; places: readonly PlaceDraft[] }) {
-    const [status, setStatus] = useState<ReportStatus>('open');
+    const [status, setStatus] = useUrlJson<ReportStatus>('reportStatus', 'open',
+        value => value === 'open' || value === 'resolved' || value === 'dismissed', true);
     const [busy, setBusy] = useState(false);
     const [linking, setLinking] = useState<string>();
     const [keyword, setKeyword] = useState('');

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { closeUrlPanel, useUrlText } from './useHashRoute';
 import type { WorkspaceSection } from '../components/CatalogWorkspaceDialog';
 
 type TaskPanel = { type: 'workspace'; section: WorkspaceSection; placeIds?: readonly string[] }
@@ -10,17 +11,23 @@ export function useCatalogAdminPanels() {
     const [panel, setPanel] = useState<AdminPanel>();
     const [task, setTask] = useState<TaskPanel>();
     const [fromTools, setFromTools] = useState(false);
+    const [reports, setReports] = useUrlText('inbox');
     const dashboardOpen = panel?.type === 'dashboard';
-    const active = dashboardOpen ? task : panel;
+    const active: AdminPanel | undefined = reports === 'reports' ? { type: 'workspace', section: 'reports' } : dashboardOpen ? task : panel;
 
     function openPanel(next: AdminPanel, origin?: 'tools') {
+        if (next.type === 'workspace' && next.section === 'reports' && next.placeIds === undefined) {
+            setReports('reports');
+            return;
+        }
         setTask(undefined);
         setPanel(next);
         setFromTools(origin === 'tools');
     }
 
     function openTask(next: TaskPanel) {
-        if (dashboardOpen) setTask(next);
+        if (next.type === 'workspace' && next.section === 'reports') openPanel(next);
+        else if (dashboardOpen) setTask(next);
         else openPanel(next);
     }
 
@@ -31,7 +38,8 @@ export function useCatalogAdminPanels() {
     }
 
     function closeTask() {
-        if (dashboardOpen) setTask(undefined);
+        if (reports === 'reports') closeUrlPanel('inbox');
+        else if (dashboardOpen) setTask(undefined);
         else closePanel();
     }
 

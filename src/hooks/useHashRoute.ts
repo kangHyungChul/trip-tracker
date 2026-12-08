@@ -53,6 +53,7 @@ export function watchHashNavigation(confirmLeave: () => Promise<boolean>) {
             }
         }
         acceptedHash = location.hash;
+        window.dispatchEvent(new Event('trip-history-navigation'));
         window.dispatchEvent(new Event('trip-location-change'));
     };
     window.addEventListener('hashchange', onHash);
@@ -82,11 +83,27 @@ function useUrlState<T>(key: string, fallback: T, decode: (value: string) => T, 
         const query = params.toString();
         const target = (path.startsWith('#/') ? path : '#/') + (query ? '?' + query : '');
         if (replace) history.replaceState(history.state, '', target);
-        else history.pushState(null, '', target);
+        else history.pushState({ tripOpenedParam: key }, '', target);
         acceptedHash = location.hash;
         window.dispatchEvent(new Event('trip-location-change'));
     }, [key, fallback, decode, encode, path, replace]);
     return [value, set] as const;
+}
+
+/** 닫기 버튼은 앱에서 연 화면이면 뒤로, 직접 접속한 주소라면 목록으로 교체합니다. */
+export function closeUrlPanel(key: string) {
+    const [path, query] = location.hash.split('?', 2);
+    const params = new URLSearchParams(query);
+    if (!params.has(key)) return;
+    if (history.state?.tripOpenedParam === key && !dirtyEditors.size) {
+        history.back();
+        return;
+    }
+    params.delete(key);
+    const rest = params.toString();
+    history.replaceState(null, '', path + (rest ? '?' + rest : ''));
+    acceptedHash = location.hash;
+    window.dispatchEvent(new Event('trip-location-change'));
 }
 
 const identity = (value: string) => value;

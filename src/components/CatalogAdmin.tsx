@@ -1,7 +1,7 @@
 import { PlaceCategoryChips } from './PlaceCategoryChips';
 import { matchesPlaceSearch, placeSearchKeyword } from '../lib/placeSearchText';
-import { useMemo, useState } from 'react';
-import { isRegion, isStringList, NO_FILTERS, useUrlJson, useUrlText } from '../hooks/useHashRoute';
+import { useEffect, useMemo, useState } from 'react';
+import { closeUrlPanel, isRegion, isStringList, NO_FILTERS, useUrlJson, useUrlText } from '../hooks/useHashRoute';
 import { Plus, Search, SlidersHorizontal, X } from 'lucide-react';
 import { categoryMatches } from '../lib/placeCategories';
 import { errorMessage } from '../lib/errors';
@@ -53,9 +53,20 @@ export function CatalogAdmin() {
     const [category, setCategory] = useUrlJson<string[]>('categories', NO_FILTERS, isStringList, true);
     const [publication, setPublication] = useUrlJson<CatalogPublication[]>('publication', NO_FILTERS as CatalogPublication[], isStringList, true);
     /** 편집 창에 연 장소 ID ('' 은 새 장소, null 은 닫힘) */
-    const [requestedEditor, setEditor] = useUrlJson<string | null>('edit', null, value => typeof value === 'string');
-    const editor = requestedEditor === '' || drafts.some(item => item.id === requestedEditor) ? requestedEditor : null;
+    const [requestedEditor, setUrlEditor] = useUrlJson<string | null>('edit', null, value => typeof value === 'string' && !!value);
+    const [newEditor, setNewEditor] = useState(false);
+    const editor = newEditor ? '' : drafts.some(item => item.id === requestedEditor) ? requestedEditor : null;
+    function setEditor(id: string | null) {
+        setNewEditor(id === '');
+        if (id === null) closeUrlPanel('edit');
+        else if (id) setUrlEditor(id);
+    }
     const [proposedPlace, setProposedPlace] = useState<CatalogReport>();
+    useEffect(() => {
+        const clear = () => { setNewEditor(false); setProposedPlace(undefined); };
+        window.addEventListener('trip-history-navigation', clear);
+        return () => window.removeEventListener('trip-history-navigation', clear);
+    }, []);
     const [reportRevision, setReportRevision] = useState(0);
     const [reportCompletionPending, setReportCompletionPending] = useState(false);
     const [busy, setBusy] = useState(false);
