@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Inbox, MapPin, MapPinPlus, MessageSquareWarning } from 'lucide-react';
+import { ChevronDown, Inbox, MapPin, MapPinPlus, MessageSquareWarning } from 'lucide-react';
 import { useConfirm } from '../hooks/useConfirm';
 import { useUrlJson } from '../hooks/useHashRoute';
 import { errorMessage } from '../lib/errors';
 import {
-    dismissCatalogFailure, listCatalogFailures, listCatalogHistory, listCatalogMembers, listCatalogReports, reportReasons, resolveCatalogReport,
+    CATALOG_REPORT_PAGE_SIZE, dismissCatalogFailure, listCatalogFailures, listCatalogHistory, listCatalogMembers, listCatalogReports, reportReasons, resolveCatalogReport,
     undoCatalogHistory, updateCatalogMemberRole, type CatalogHistory, type CatalogMember, type CatalogReport,
     type ReportStatus,
 } from '../lib/catalogWorkspace';
@@ -144,7 +144,8 @@ function Reports({ onEdit, onNewReport, placeIds, places }: { onEdit: (id: strin
     const [linking, setLinking] = useState<string>();
     const [keyword, setKeyword] = useState('');
     const [placeId, setPlaceId] = useState('');
-    const fetchRows = useCallback(() => listCatalogReports(status, placeIds), [status, placeIds]);
+    const [page, setPage] = useState(1);
+    const fetchRows = useCallback(() => listCatalogReports(status, page, placeIds), [status, page, placeIds]);
     const { rows, error, loading, refresh, setError } = useWorkspaceRows(fetchRows);
     async function resolve(report: CatalogReport, next: Exclude<ReportStatus, 'open'>) {
         setBusy(true);
@@ -168,29 +169,32 @@ function Reports({ onEdit, onNewReport, placeIds, places }: { onEdit: (id: strin
         {placeIds !== undefined && <p className="text-xs text-muted">지역·카테고리가 지정되지 않은 신규 장소 제보는 전체 제보함에서 확인할 수 있습니다.</p>}
         <div role="group" aria-label="제보 처리 상태" className="grid grid-cols-3 gap-1 rounded-xl bg-sunken p-1">{(Object.keys(reportLabels) as ReportStatus[]).map(value =>
             <button key={value} type="button" className="min-h-10 rounded-lg px-2 text-sm font-semibold text-muted hover:bg-paper/70 aria-pressed:bg-paper aria-pressed:text-ink aria-pressed:shadow-sm" aria-pressed={status === value} onClick={() => {
-                if (value !== status) { setStatus(value); refresh(); }
+                if (value !== status) { setPage(1); setStatus(value); refresh(); }
             }}>{reportLabels[value]}</button>)}</div>
+        <p className="text-xs text-muted">페이지당 최대 {CATALOG_REPORT_PAGE_SIZE}건 · 접수 후 168시간 동안 미처리 시 자동 반려 · 완료·반려 시점부터 30일 후 목록에서 숨김</p>
         <Feedback error={error} loading={loading} empty={false} />
         {!loading && !error && !rows.length && <div className="grid justify-items-center gap-2 rounded-xl border border-dashed border-line py-10 text-muted">
             <Inbox className="size-6" aria-hidden="true" />
             <p className="text-sm">{reportLabels[status]} 제보가 없습니다.</p>
         </div>}
-        <ul aria-label={reportLabels[status] + ' 제보 목록'} className="grid gap-3" aria-busy={loading}>{(loading ? [] : rows).map(report => {
+        <ul aria-label={reportLabels[status] + ' 제보 목록'} className="grid gap-2" aria-busy={loading}>{(loading ? [] : rows.slice(0, CATALOG_REPORT_PAGE_SIZE)).map(report => {
             const isNew = report.reason === 'new_place';
             const Icon = isNew ? MapPinPlus : MessageSquareWarning;
-            return <li key={report.id} className="overflow-hidden rounded-2xl border border-line bg-paper">
-            <div className="grid gap-3 p-4 sm:p-5">
-                <div className="flex items-start gap-3">
-                    <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${isNew ? 'bg-primary-soft text-primary-ink' : 'bg-amber-100 text-amber-900'}`}>
-                        <Icon className="size-5" aria-hidden="true" />
+            return <li key={report.id} className="overflow-hidden rounded-xl border border-line bg-paper">
+            <details>
+                <summary className="flex cursor-pointer items-center gap-2 px-3 py-2 hover:bg-bg">
+                    <span className={`grid size-7 shrink-0 place-items-center rounded-md ${isNew ? 'bg-primary-soft text-primary-ink' : 'bg-amber-100 text-amber-900'}`}>
+                        <Icon className="size-4" aria-hidden="true" />
                     </span>
                     <div className="min-w-0 flex-1">
-                        <p className="text-xs font-medium text-muted">{report.reason === 'new_place' ? '신규 장소' : reportReasons[report.reason]}</p>
-                        <h3 className="wrap-anywhere text-base font-semibold">{report.place_name}</h3>
-                        <time dateTime={report.created_at} className="text-xs text-muted">{dateLabel(report.created_at)}</time>
+                        <p className="truncate text-sm font-semibold">{report.place_name}</p>
+                        <p className="truncate text-xs text-muted">{report.reason === 'new_place' ? '신규 장소' : reportReasons[report.reason]} · <time dateTime={report.created_at}>{dateLabel(report.created_at)}</time></p>
                     </div>
-                    <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-semibold ${reportTone[report.status]}`}>{reportLabels[report.status]}</span>
-                </div>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${reportTone[report.status]}`}>{report.automatically_dismissed ? '자동 반려' : reportLabels[report.status]}</span>
+                    <ChevronDown className="size-4 shrink-0 text-muted" aria-hidden="true" />
+                </summary>
+            <div className="grid gap-2 border-t border-line px-3 py-2">
+                {report.resolved_at && <p className="text-xs text-muted">처리 시각 · {dateLabel(report.resolved_at)}</p>}
                 {report.note && <p className="rounded-xl bg-bg px-3 py-2.5 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">{report.note}</p>}
                 {report.proposed_address && <p className="flex items-start gap-2 text-sm text-muted"><MapPin className="mt-0.5 size-4 shrink-0" aria-hidden="true" /><span className="wrap-anywhere">{report.proposed_address}</span></p>}
                 <div className="flex flex-wrap gap-x-4 gap-y-1 empty:hidden">
@@ -228,8 +232,14 @@ function Reports({ onEdit, onNewReport, placeIds, places }: { onEdit: (id: strin
                 </label>
                 <button type="button" className="btn btn-primary justify-self-start" disabled={!placeId} onClick={() => void link(report)}>연결하고 처리 완료</button>
             </fieldset>}
+            </details>
         </li>;
         })}</ul>
+        <nav aria-label="제보 목록 페이지" className="flex items-center justify-center gap-3">
+            <button type="button" className="btn btn-outline btn-sm" disabled={page === 1 || loading} onClick={() => { setPage(page - 1); refresh(); }}>이전</button>
+            <span className="text-sm tabular-nums" aria-live="polite">{page}페이지</span>
+            <button type="button" className="btn btn-outline btn-sm" disabled={loading || rows.length <= CATALOG_REPORT_PAGE_SIZE} onClick={() => { setPage(page + 1); refresh(); }}>다음</button>
+        </nav>
     </>;
 }
 

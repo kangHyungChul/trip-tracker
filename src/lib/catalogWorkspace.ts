@@ -8,7 +8,7 @@ export const reportReasons = { location: '잘못된 위치', closed: '폐업', h
 export type CatalogReportReason = keyof typeof reportReasons;
 export type CatalogReport = { id: string; place_id: string | null; place_name: string; reason: CatalogReportReason | 'new_place'; note: string;
     proposed_address?: string; proposed_url?: string; proposed_lat?: number | null; proposed_lng?: number | null;
-    linked_place_id?: string | null; created_at: string; status: ReportStatus };
+    linked_place_id?: string | null; created_at: string; resolved_at?: string | null; automatically_dismissed?: boolean; status: ReportStatus };
 export type CatalogHistory = { id: number; batch_id: string; place_id: string; place_name: string; actor: string | null;
     created_at: string; before_fields: Record<string, unknown> | null; after_fields: Record<string, unknown>; undone_at: string | null };
 export type ImportFailure = { place_id: string; place_name: string; reason: string; created_at: string };
@@ -52,7 +52,13 @@ export const listCatalogFailures = (placeIds?: readonly string[]) => workspace<I
 export const dismissCatalogFailure = (id: string) => workspace('dismiss-failure', undefined, id);
 export const listCatalogMembers = (query: string) => workspace<CatalogMember[]>('members', query);
 export const updateCatalogMemberRole = (id: string, role: AssignableMemberRole) => workspace('role', role, id);
-export const listCatalogReports = (status: ReportStatus, placeIds?: readonly string[]) => workspace<CatalogReport[]>('reports', status, undefined, undefined, placeIds);
+export const CATALOG_REPORT_PAGE_SIZE = 20;
+export async function listCatalogReports(status: ReportStatus, page: number, placeIds?: readonly string[]) {
+    const client = await getMemberClient();
+    const { data, error } = await client.rpc('list_catalog_report_page', { p_status: status, p_page: page, p_places: placeIds ?? null });
+    if (error) throw workspaceError(error);
+    return data as CatalogReport[];
+}
 export const resolveCatalogReport = (id: string, status: Exclude<ReportStatus, 'open'>) => workspace('resolve-report', status, id);
 
 export async function completeNewPlaceReport(reportId: string, placeId: string) {
