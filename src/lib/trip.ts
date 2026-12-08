@@ -88,6 +88,7 @@ function validateCandidate(value: unknown, ids: Set<string>): Candidate {
         name,
         query,
         ...(value.localQuery === undefined ? {} : { localQuery: str(value.localQuery, 10000, message) }),
+        ...(value.googleMapsUrl === undefined ? {} : { googleMapsUrl: str(value.googleMapsUrl, 2000, message) }),
         lat: hasCoords ? num(value.lat, -90, 90, coordMessage) : null,
         lng: hasCoords ? num(value.lng, -180, 180, coordMessage) : null,
         menu: str(value.menu, 10000, message),

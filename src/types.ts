@@ -29,6 +29,7 @@ export interface Candidate extends CatalogPlaceOverrides {
     category: CandidateCategory;   // 지도에 표시할 장소 종류
     name: string;             // 장소 이름
     localQuery?: string;
+    googleMapsUrl?: string;
     query: string;            // 구글지도 검색어·주소 (길찾기 목적지)
     lat: number | null;       // 지도 배지 위도 (아직 위치를 모르면 null → 지도에 표시 안 함)
     lng: number | null;       // 지도 배지 경도

@@ -4,6 +4,7 @@ import { isLatLng } from './coordinates';
 import { isStopIcon } from './stopIcons';
 import { isIconColor } from './iconColors';
 import type { CatalogMenuItem } from './catalogDetails';
+import { googleMapsLink } from './links';
 
 export const CATALOG_BACKUP_FORMAT = 'trip-tracker-catalog';
 export const catalogImportFields = [
@@ -16,6 +17,7 @@ export const catalogImportFields = [
     { label: '소개', keys: ['description'] },
     { label: '영업시간', keys: ['hours'] },
     { label: '공식 링크', keys: ['website'] },
+    { label: 'Google 지도 링크', keys: ['google_maps_url'] },
     { label: '관리자 메모', keys: ['review_note'] },
     { label: '아이콘', keys: ['icon', 'icon_color'] },
     { label: '카테고리 상세', keys: ['category_details'] },
@@ -44,6 +46,11 @@ function readBackupPlace(value: unknown, row: number): CatalogImportEntry['place
         if (!(key in value)) continue;
         if (typeof value[key] !== 'string') throw fail();
         place[key] = value[key];
+    }
+    if ('google_maps_url' in value) {
+        const link = value.google_maps_url;
+        if (link !== null && (typeof link !== 'string' || link.length > 2000 || !googleMapsLink(link))) throw fail();
+        place.google_maps_url = link;
     }
     if ('lat' in value || 'lng' in value) {
         if (isLatLng(value)) {
@@ -93,8 +100,8 @@ export function planCatalogImport(payload: unknown, existing: readonly PlaceDraf
             if (!isRecord(record)) throw new Error(`장소 백업 ${index + 1}번째 항목을 확인해 주세요.`);
             return readBackupPlace(record.draft, index);
         })
-        : catalogDraftsFromTrip(payload, []).map(({ name, category, local_name, aliases, lat, lng, description, hours, website }) =>
-            ({ name, category, local_name, aliases, lat, lng, description, hours, website }));
+        : catalogDraftsFromTrip(payload, []).map(({ name, category, local_name, aliases, lat, lng, description, hours, website, google_maps_url }) =>
+            ({ name, category, local_name, aliases, lat, lng, description, hours, website, google_maps_url }));
     const byId = new Map(existing.map(place => [place.id, place]));
     return places.map(place => {
         const byExactId = place.id && byId.get(place.id);

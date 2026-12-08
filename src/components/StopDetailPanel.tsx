@@ -182,7 +182,7 @@ export function CandidateDetailPanel({ candidate, place, linked, loading, onSche
             <a href={gmaps(destination, true, 'walking')} target="_blank" rel="noopener noreferrer"
                 className={onSchedule ? PILL : PILL + ' border-primary bg-primary text-white hover:bg-primary-hover'}>길찾기<span className="sr-only"> (새 창)</span></a>
             <a href={placeMapsUrl({ ...candidate, name: place?.name || candidate.name, localName: place?.local_name || candidate.localQuery,
-                address: place?.address, url: place?.google_maps_url || place?.website || candidate.source })} target="_blank" rel="noopener noreferrer" className={PILL}>
+                address: place?.address, url: place?.google_maps_url || candidate.googleMapsUrl || place?.website || candidate.source })} target="_blank" rel="noopener noreferrer" className={PILL}>
                 <MapPin className="size-4" aria-hidden="true" />구글지도<span className="sr-only"> (새 창)</span></a>
             {candidate.localQuery && <a href={gmaps(candidate.localQuery)} target="_blank" rel="noopener noreferrer" className={PILL}>현지어 검색<span className="sr-only"> (새 창)</span></a>}
             {onEdit && <button type="button" className={PILL} onClick={onEdit}>편집</button>}

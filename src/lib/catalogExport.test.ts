@@ -7,16 +7,18 @@ it('내보낸 장소 목록을 기존 여행 JSON 검증기와 관리자 가져�
     const place: PlaceDraft = {
         id: 'place-1', name: '검증 카페', local_name: '喫茶店', category: 'cafe', aliases: '',
         address: '函館市', lat: 41.77, lng: 140.73, description: '설명', hours: '09:00–18:00',
-        website: 'https://example.com/', review_note: '내부 메모',
+        website: 'https://example.com/', google_maps_url: 'https://www.google.com/maps?cid=123', review_note: '내부 메모',
     };
     const json = catalogExportTrip([place]);
     const decoded = JSON.parse(JSON.stringify(json));
     expect(parseTrip(decoded).candidates).toMatchObject([{
         name: place.name, localQuery: place.local_name, query: '검증 카페 函館市',
         catalogPlaceId: place.id, lat: place.lat, lng: place.lng,
+        googleMapsUrl: place.google_maps_url,
     }]);
     expect(catalogDraftsFromTrip(decoded, [])).toMatchObject([{
         name: place.name, local_name: place.local_name, category: place.category, lat: place.lat, lng: place.lng,
+        google_maps_url: place.google_maps_url,
     }]);
 });
 

@@ -2,7 +2,7 @@ import { parseTrip } from './trip';
 import { inferStopIcon, isStopIcon } from './stopIcons';
 import { DEFAULT_ICON_COLOR, isIconColor } from './iconColors';
 import { catalogCategoryFilter, placeCategoryGroup, stopCategory } from './placeCategories';
-import { placeMapsUrl, safeURL } from './links';
+import { googleMapsLink, placeMapsUrl, safeURL } from './links';
 import { getMemberClient } from './memberAuth';
 import { scheduleCandidate } from './itinerary';
 import type { Candidate, CandidateCategory, Trip } from '../types';
@@ -72,6 +72,7 @@ export function createCatalogCandidate(current: Trip, place: CatalogPlace): Cand
     return {
         ...current.candidates?.find(item => item.id === candidateId),
         id: candidateId, catalogPlaceId: place.id, name: place.name, localQuery: place.local_name,
+        googleMapsUrl: place.google_maps_url || undefined,
         query: place.address ? place.name + ' ' + place.address : place.name,
         category: place.category, lat: place.lat, lng: place.lng, iconColor: catalogPlaceMarker(place).color,
         kind: place.description, hours: place.hours, source: place.website,
@@ -122,6 +123,7 @@ export function catalogDraftsFromTrip(payload: unknown, existing: PlaceDraft[]):
             lat: candidate.lat, lng: candidate.lng, address: '', description: candidate.kind.slice(0, 3000),
             hours: candidate.hours.replace(/^기존 여행 기록(?:[^\S\r\n]*·[^\S\r\n]*|$)/u, '').slice(0, 1000),
             website: safeURL(candidate.source).slice(0, 2000), review_note,
+            google_maps_url: googleMapsLink(candidate.googleMapsUrl ?? '') || undefined,
         });
     }
 

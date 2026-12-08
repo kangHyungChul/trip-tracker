@@ -8,6 +8,14 @@ const draft: PlaceDraft = {
 };
 const backup = (place: object) => ({ format: CATALOG_BACKUP_FORMAT, version: 1, places: [{ draft: place }] });
 
+it('백업의 지도 링크를 복원하고 누락과 명시적 삭제를 구분한다', () => {
+    const link = 'https://www.google.com/maps?cid=123';
+    expect(planCatalogImport(backup({ ...draft, google_maps_url: link }), [draft])[0].place.google_maps_url).toBe(link);
+    expect(planCatalogImport(backup({ ...draft, google_maps_url: null }), [draft])[0].place.google_maps_url).toBeNull();
+    expect(planCatalogImport(backup(draft), [draft])[0].place).not.toHaveProperty('google_maps_url');
+    expect(() => planCatalogImport(backup({ ...draft, google_maps_url: 'https://example.com' }), [draft])).toThrow();
+});
+
 it('백업 ID가 있으면 이름이 달라도 기존 장소에 연결하고, 동명 장소는 모두 표시한다', () => {
     const existing = [draft, { ...draft, id: 'second', address: '다른 주소' }];
     expect(planCatalogImport(backup({ id: draft.id, name: '변경된 이름', category: 'cafe' }), existing)[0].matches).toEqual([draft]);
