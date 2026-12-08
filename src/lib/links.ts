@@ -10,7 +10,7 @@ import type { TravelMode } from '../types';
 export function safeURL(value: string): string {
     try {
         const url = new URL(value);
-        return ['https:', 'http:'].includes(url.protocol) ? url.href : '';
+        return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password ? url.href : '';
     } catch {
         // URL 형식이 아니면(빈 문자열 포함) 링크를 만들지 않습니다.
         return '';

@@ -35,7 +35,7 @@ export async function catalogExcelBlob(
     groups: readonly { label: string; places: PlaceDraft[] }[],
     publications: ReadonlyMap<string, CatalogPublication>,
 ) {
-    const { default: writeExcelFile } = await import('write-excel-file/universal-single-thread');
+    const { default: writeExcelFile } = await import('write-excel-file/universal');
     const headers = ['장소명', '현지어 이름', '카테고리', '지역', '공개 상태', '주소', '위도', '경도',
         '검색 별칭', '영업시간', '웹사이트', '설명', '아이콘', '아이콘 색상', '카테고리 상세', '이미지 경로', '관리자 메모', '장소 ID'];
     const rows = groups.flatMap(group => group.places.map(place => [

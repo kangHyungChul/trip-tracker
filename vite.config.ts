@@ -6,26 +6,25 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 // Vite 설정 파일은 Node 가 직접 읽으므로 .ts 확장자까지 적어야 합니다.
 import { checkPublicKey } from './src/lib/supabaseKey.ts';
-import { resolveShortMapsLink } from './api/resolve-maps-url.ts';
+import { GET as resolveMapsUrl } from './api/resolve-maps-url.ts';
 
 /**
  * 개발 서버 전용 미들웨어: 배포 환경의 Vercel 서버 함수(/api/resolve-maps-url)와 같은 동작을 로컬에서 제공합니다.
- * (npm run dev 에서는 Vercel 함수가 실행되지 않으므로 같은 함수를 직접 호출)
+ * (npm run dev 에서는 요청·응답을 변환해 같은 핸들러를 직접 호출)
  */
 function devMapsLinkApi(): Plugin {
     return {
         name: 'dev-resolve-maps-url',
         configureServer(server) {
             server.middlewares.use('/api/resolve-maps-url', async (req, res) => {
-                // req.url 은 마운트 경로 뒤의 나머지("?url=…")만 담고 있어 임의의 기준 주소를 붙여 해석합니다.
-                const target = new URL(req.url ?? '', 'http://localhost').searchParams.get('url') ?? '';
-                res.setHeader('Content-Type', 'application/json; charset=utf-8');
-                try {
-                    res.end(JSON.stringify({ url: await resolveShortMapsLink(target) }));
-                } catch (error) {
-                    res.statusCode = 400;
-                    res.end(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }));
+                if (req.method !== 'GET') {
+                    res.writeHead(405, { Allow: 'GET' }).end();
+                    return;
                 }
+                const response = await resolveMapsUrl(new Request(new URL(req.url ?? '', 'http://localhost')));
+                res.statusCode = response.status;
+                response.headers.forEach((value, key) => res.setHeader(key, value));
+                res.end(await response.text());
             });
         },
     };

@@ -22,7 +22,8 @@ import { CatalogCoordinateCorrection } from './CatalogCoordinateCorrection';
 import { CatalogTrashDialog } from './CatalogTrashDialog';
 import { CatalogImportDialog } from './CatalogImportDialog';
 import { CatalogAdminDashboard } from './CatalogAdminDashboard';
-import { CatalogWorkspaceDialog, type WorkspaceSection } from './CatalogWorkspaceDialog';
+import { CatalogWorkspaceDialog } from './CatalogWorkspaceDialog';
+import { useCatalogAdminPanels } from '../hooks/useCatalogAdminPanels';
 import { CatalogBulkEditDialog } from './CatalogBulkEditDialog';
 import { CatalogMergeDialog } from './CatalogMergeDialog';
 import { downloadCatalogBackup, downloadCatalogExcel, downloadCatalogJson } from '../lib/catalogExport';
@@ -34,16 +35,7 @@ import type { CatalogReport } from '../lib/catalogWorkspace';
 export function CatalogAdmin() {
     const compact = usePlaceSheetLayout();
     const { regions } = useCatalogRegions();
-    const [toolsOpen, setToolsOpen] = useState(false);
-    const [manageRegions, setManageRegions] = useState(false);
-    const [correcting, setCorrecting] = useState(false);
-    const [trashOpen, setTrashOpen] = useState(false);
-    const [importOpen, setImportOpen] = useState(false);
-    const [dashboardOpen, setDashboardOpen] = useState(false);
-    const [workspace, setWorkspace] = useState<WorkspaceSection>();
-    const [workspacePlaceIds, setWorkspacePlaceIds] = useState<readonly string[]>();
-    const [bulkOpen, setBulkOpen] = useState(false);
-    const [mergePair, setMergePair] = useState<readonly [string, string]>();
+    const { panel, task, dashboardOpen, openPanel, openTask, closePanel, closeTask } = useCatalogAdminPanels();
     const toast = useToast();
     const confirm = useConfirm();
     const [notice, setNotice] = useState('');
@@ -181,10 +173,10 @@ export function CatalogAdmin() {
     return (
         <>
             <div className="mb-2 flex shrink-0 flex-wrap items-center gap-2 max-md:px-3">
-                <button type="button" className="btn btn-outline btn-sm" onClick={() => setDashboardOpen(true)}>작업 현황</button>
+                <button type="button" className="btn btn-outline btn-sm" onClick={() => openPanel({ type: 'dashboard' })}>작업 현황</button>
                 {!compact && <>
-                    <button type="button" className="btn btn-outline btn-sm" onClick={() => setWorkspace('reports')}>장소 제보</button>
-                    <button type="button" className="btn btn-outline btn-sm" onClick={() => setWorkspace('members')}>회원 관리</button>
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => openTask({ type: 'workspace', section: 'reports' })}>장소 제보</button>
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => openTask({ type: 'workspace', section: 'members' })}>회원 관리</button>
                 </>}
             </div>
             {!compact && publicationFilters}
@@ -204,7 +196,7 @@ export function CatalogAdmin() {
                         <button type="button" className="btn min-h-10 shrink-0 px-2 text-primary-ink max-md:hover:underline md:bg-primary md:px-3 md:text-white md:hover:bg-primary-hover" disabled={busy || loading} onClick={() => openEditor('')}>
                             <Plus className="size-4" aria-hidden="true" />새 장소
                         </button>
-                        <button type="button" className="icon-btn" aria-haspopup="dialog" aria-label="장소 관리 도구" onClick={() => setToolsOpen(true)}>
+                        <button type="button" className="icon-btn" aria-haspopup="dialog" aria-label="장소 관리 도구" onClick={() => openPanel({ type: 'tools' })}>
                             <Ellipsis className="size-5" aria-hidden="true" />
                         </button>
                         </div>
@@ -231,60 +223,59 @@ export function CatalogAdmin() {
                     </div>}
             </PlaceMapLayout>
 
-            <Modal open={toolsOpen} onClose={() => setToolsOpen(false)} labelledBy="catalog-tools" size="small">
-                <ModalHead id="catalog-tools" title="장소 관리 도구" onClose={() => setToolsOpen(false)} />
+            <Modal open={panel?.type === 'tools'} onClose={() => closePanel()} labelledBy="catalog-tools" size="small">
+                <ModalHead id="catalog-tools" title="장소 관리 도구" onClose={() => closePanel()} />
                 <div className="grid gap-2 p-4">
-                    <button type="button" className="btn btn-outline" onClick={() => { setToolsOpen(false); setDashboardOpen(true); }}>작업 현황과 데이터 점검</button>
-                    <button type="button" className="btn btn-outline" onClick={() => { setToolsOpen(false); setWorkspace('members'); }}>회원 및 권한 관리</button>
-                    <button type="button" className="btn btn-outline" onClick={() => { setToolsOpen(false); setWorkspace('reports'); }}>장소 오류 제보함</button>
-                    <button type="button" className="btn btn-outline" onClick={() => { setToolsOpen(false); setWorkspace('history'); }}>작업 이력</button>
-                    <button type="button" className="btn btn-outline" disabled={!visibleDrafts.length || loading} onClick={() => { setToolsOpen(false); setBulkOpen(true); }}>선택 장소 일괄 편집</button>
-                    <button type="button" className="btn btn-outline" disabled={drafts.length < 2 || loading} onClick={() => { setToolsOpen(false); setMergePair([selection, '']); }}>중복 장소 병합</button>
-                    <button type="button" className="btn btn-outline" onClick={() => { setToolsOpen(false); setManageRegions(true); }}>지역 관리</button>
+                    <button type="button" className="btn btn-outline" onClick={() => openPanel({ type: 'dashboard' })}>작업 현황과 데이터 점검</button>
+                    <button type="button" className="btn btn-outline" onClick={() => openTask({ type: 'workspace', section: 'members' })}>회원 및 권한 관리</button>
+                    <button type="button" className="btn btn-outline" onClick={() => openTask({ type: 'workspace', section: 'reports' })}>장소 오류 제보함</button>
+                    <button type="button" className="btn btn-outline" onClick={() => openTask({ type: 'workspace', section: 'history' })}>작업 이력</button>
+                    <button type="button" className="btn btn-outline" disabled={!visibleDrafts.length || loading} onClick={() => { openPanel({ type: 'bulk' }); }}>선택 장소 일괄 편집</button>
+                    <button type="button" className="btn btn-outline" disabled={drafts.length < 2 || loading} onClick={() => { openTask({ type: 'merge', pair: [selection, ''] }); }}>중복 장소 병합</button>
+                    <button type="button" className="btn btn-outline" onClick={() => { openPanel({ type: 'regions' }); }}>지역 관리</button>
                     <button type="button" className="btn btn-outline" disabled={busy || loading} onClick={() => {
-                        setToolsOpen(false);
-                        setTrashOpen(true);
+                        openPanel({ type: 'trash' });
                     }}>장소 휴지통 ({trashed.length})</button>
                     <button type="button" className="btn btn-outline" disabled={busy || loading || !visibleDrafts.length}
-                        onClick={() => { setToolsOpen(false); setCorrecting(true); }}>좌표 일괄 보정</button>
+                        onClick={() => { openPanel({ type: 'correction' }); }}>좌표 일괄 보정</button>
                     <button type="button" className="btn btn-outline" disabled={busy || loading}
-                        onClick={() => { setToolsOpen(false); setImportOpen(true); }}>JSON 가져오기 및 변경 검토</button>
+                        onClick={() => { openPanel({ type: 'import' }); }}>JSON 가져오기 및 변경 검토</button>
                     <fieldset className="grid gap-2 rounded-lg border border-line p-3" disabled={busy || loading || !visibleDrafts.length}>
                         <legend className="px-1 text-sm font-semibold">현재 목록 내보내기 ({visibleDrafts.length}곳)</legend>
                         <button type="button" className="btn btn-outline" onClick={() => {
-                            setToolsOpen(false);
+                            closePanel();
                             void run(async () => downloadCatalogJson(groupedDrafts.flatMap(group => group.places)), 'JSON을 내보내지 못했습니다.');
                         }}>JSON 다운로드</button>
                         <button type="button" className="btn btn-outline" onClick={() => {
-                            setToolsOpen(false);
+                            closePanel();
                             void run(async () => downloadCatalogBackup(groupedDrafts.flatMap(group => group.places), published), '장소 백업을 내보내지 못했습니다.');
                         }}>관리자 장소 백업</button>
                         <button type="button" className="btn btn-outline" onClick={() => {
-                            setToolsOpen(false);
+                            closePanel();
                             void run(() => downloadCatalogExcel(groupedDrafts, publications), 'Excel을 내보내지 못했습니다.');
                         }}>Excel 다운로드</button>
                     </fieldset>
                 </div>
             </Modal>
-            {manageRegions && <ManageCatalogRegions onClose={() => setManageRegions(false)} />}
-            {trashOpen && <CatalogTrashDialog places={trashed} onClose={() => setTrashOpen(false)} onChange={reload} />}
-            {importOpen && <CatalogImportDialog drafts={[...drafts, ...trashed, ...merged]} onClose={() => setImportOpen(false)} onChange={reload} />}
-            {correcting && <CatalogCoordinateCorrection drafts={visibleDrafts} onClose={() => setCorrecting(false)} onApply={correctCoordinates} />}
-            {dashboardOpen && <CatalogAdminDashboard drafts={drafts} merged={merged} trashed={trashed} publications={publications} onClose={() => setDashboardOpen(false)}
-                taskOpen={Boolean(workspace || mergePair || editor !== null)}
+            {panel?.type === 'regions' && <ManageCatalogRegions onClose={() => closePanel()} />}
+            {panel?.type === 'trash' && <CatalogTrashDialog places={trashed} onClose={() => closePanel()} onChange={reload} />}
+            {panel?.type === 'import' && <CatalogImportDialog drafts={[...drafts, ...trashed, ...merged]} onClose={() => closePanel()} onChange={reload} />}
+            {panel?.type === 'correction' && <CatalogCoordinateCorrection drafts={visibleDrafts} onClose={() => closePanel()} onApply={correctCoordinates} />}
+            {dashboardOpen && <CatalogAdminDashboard drafts={drafts} merged={merged} trashed={trashed} publications={publications} onClose={() => closePanel()}
+                taskOpen={Boolean(task || editor !== null)}
                 onEdit={id => { focusPlace(id); openEditor(id); }}
-                onMerge={(first, second) => setMergePair([first, second])}
-                onReports={ids => { setWorkspacePlaceIds(ids); setWorkspace('reports'); }}
-                onHistory={ids => { setWorkspacePlaceIds(ids); setWorkspace('history'); }}
-                onFailures={ids => { setWorkspacePlaceIds(ids); setWorkspace('failures'); }} />}
-            {workspace && <CatalogWorkspaceDialog key={workspace} section={workspace} placeIds={dashboardOpen ? workspacePlaceIds : undefined} onClose={() => setWorkspace(undefined)} onCatalogChange={reload}
+                onMerge={(first, second) => openTask({ type: 'merge', pair: [first, second] })}
+                onReports={placeIds => openTask({ type: 'workspace', section: 'reports', placeIds })}
+                onHistory={placeIds => openTask({ type: 'workspace', section: 'history', placeIds })}
+                onFailures={placeIds => openTask({ type: 'workspace', section: 'failures', placeIds })} />}
+            {task?.type === 'workspace' && <CatalogWorkspaceDialog key={task.section} section={task.section} placeIds={task.placeIds} onClose={closeTask} onCatalogChange={reload}
                 onNewReport={report => { openEditor(''); setProposedPlace(report); }}
                 onEdit={id => {
                     if (!drafts.some(item => item.id === id)) { toast('장소가 휴지통에 있거나 삭제되었습니다.'); return; }
                     focusPlace(id); openEditor(id);
                 }} />}
-            {bulkOpen && <CatalogBulkEditDialog places={visibleDrafts} onClose={() => setBulkOpen(false)} onChange={reload} />}
-            {mergePair && <CatalogMergeDialog places={drafts} initial={mergePair} onClose={() => setMergePair(undefined)} onChange={reload} />}
+            {panel?.type === 'bulk' && <CatalogBulkEditDialog places={visibleDrafts} onClose={() => closePanel()} onChange={reload} />}
+            {task?.type === 'merge' && <CatalogMergeDialog places={drafts} initial={task.pair} onClose={closeTask} onChange={reload} />}
             <CatalogPlaceEditor editorId={editor} draft={draft} proposal={editor === '' ? proposedPlace : undefined} status={editorStatus} bias={bias} busy={busy} feedback={feedback}
                 onNotice={setNotice} onClose={() => { setEditor(null); setNotice(''); }}
                 onSave={saveDraft} onDelete={() => void deleteDraft()} onArchive={() => void archiveDraft()} onToggleClosure={() => void toggleClosure()} />

@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { useConfirm } from '../hooks/useConfirm';
 import { readCatalogPlaceUsage } from '../lib/catalogAdmin';
-import { catalogImportChanges, catalogImportHasValue, catalogImportValues } from '../lib/catalogDataImport';
+import { formatCatalogFieldValue, catalogImportChanges, catalogImportHasValue, catalogImportValues } from '../lib/catalogDataImport';
 import { mergeCatalogPlaces } from '../lib/catalogWorkspace';
 import { errorMessage } from '../lib/errors';
 import type { PlaceDraft } from '../lib/placeCatalog';
 import { Modal, ModalFooter, ModalHead } from './Modal';
 
-const show = (value: unknown) => value == null || value === '' ? '—' : typeof value === 'object' ? JSON.stringify(value) : String(value);
 
 export function CatalogMergeDialog({ places, initial, onClose, onChange }: {
     places: readonly PlaceDraft[];
@@ -71,8 +70,8 @@ export function CatalogMergeDialog({ places, initial, onClose, onChange }: {
                 <input type="checkbox" checked={fields.includes(field.label)} disabled={busy} onChange={event => setFields(current =>
                     event.target.checked ? [...current, field.label] : current.filter(item => item !== field.label))} />
                 <span className="min-w-0 break-words"><strong>{field.label}</strong>
-                    <span className="block text-muted">기준 {field.keys.map(key => show(target?.[key])).join(' / ')}</span>
-                    <span className="block">원본 {field.keys.map(key => show(source?.[key])).join(' / ')}</span>
+                    <span className="block text-muted">기준 {field.keys.map(key => formatCatalogFieldValue(target?.[key])).join(' / ')}</span>
+                    <span className="block">원본 {field.keys.map(key => formatCatalogFieldValue(source?.[key])).join(' / ')}</span>
                 </span>
             </label>)}
             {error && <p role="alert" className="text-sm text-danger">{error}</p>}

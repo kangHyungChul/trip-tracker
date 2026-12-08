@@ -122,3 +122,8 @@ export function catalogImportValues(place: Partial<PlaceDraft>, fields: readonly
     return Object.fromEntries(fields.flatMap(field => field.keys.flatMap(key =>
         place[key] === undefined ? [] : [[key, place[key]]])));
 }
+
+export function formatCatalogFieldValue(value: unknown) {
+    if (value == null || value === '') return '—';
+    return typeof value === 'object' ? JSON.stringify(value) : String(value);
+}

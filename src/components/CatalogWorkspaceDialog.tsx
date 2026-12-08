@@ -8,7 +8,7 @@ import {
 } from '../lib/catalogWorkspace';
 import { useMemberAccount } from '../hooks/useMemberAccount';
 import { memberRoleLabels, type AssignableMemberRole } from '../lib/memberRole';
-import { catalogImportFields } from '../lib/catalogDataImport';
+import { formatCatalogFieldValue, catalogImportFields } from '../lib/catalogDataImport';
 import { Modal, ModalHead } from './Modal';
 import { ExternalLink } from './common';
 import { safeURL } from '../lib/links';
@@ -17,7 +17,6 @@ export type WorkspaceSection = 'members' | 'reports' | 'history' | 'failures';
 const titles = { members: '회원 및 권한 관리', reports: '장소 오류 제보함', history: '장소 작업 이력', failures: '가져오기 실패' };
 const reportLabels = { open: '미처리', resolved: '처리 완료', dismissed: '반려' };
 const dateLabel = (value: string) => new Date(value).toLocaleString('ko-KR');
-const valueText = (value: unknown) => value == null || value === '' ? '—' : typeof value === 'object' ? JSON.stringify(value) : String(value);
 
 function useWorkspaceRows<T>(fetchRows: () => Promise<T[]>) {
     const [rows, setRows] = useState<T[]>([]);
@@ -192,7 +191,7 @@ function History({ onChange, placeIds }: { onChange: () => Promise<void>; placeI
                 <dl className="my-2 grid gap-2 text-sm">{Object.entries(row.after_fields).map(([key, value]) =>
                     <div key={key} className="border-t border-line pt-1 break-words">
                         <dt className="font-semibold">{catalogImportFields.find(field => field.keys.some(fieldKey => fieldKey === key))?.label ?? key}</dt>
-                        <dd>{valueText(row.before_fields?.[key])} → {valueText(value)}</dd>
+                        <dd>{formatCatalogFieldValue(row.before_fields?.[key])} → {formatCatalogFieldValue(value)}</dd>
                     </div>)}</dl>
                 {!row.undone_at && <button type="button" className="btn btn-outline" disabled={busy || loading} onClick={() => void undo(row)}>되돌리기</button>}
             </details>

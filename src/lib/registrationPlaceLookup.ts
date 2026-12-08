@@ -4,7 +4,7 @@ import { readMapsLink, searchGooglePlaces, type FoundPlace } from './placeLookup
 
 const normalize = (text: string) => text.normalize('NFKC').trim().toLocaleLowerCase().replace(/\s+/g, ' ');
 
-export function exactCatalogPlaceName(place: CatalogPlace, keyword: string) {
+function exactCatalogPlaceName(place: CatalogPlace, keyword: string) {
     return [place.name, place.local_name, ...place.aliases.split(/[,;|\n]/)].some(name => normalize(name) === normalize(keyword));
 }
 

@@ -22,18 +22,17 @@ const MAX_REDIRECTS = 6;
  * 짧은 링크를 따라가 최종 구글지도 주소를 반환합니다.
  * 실패하면 사용자에게 보여줄 한국어 메시지로 Error 를 던집니다.
  */
-export async function resolveShortMapsLink(input: string): Promise<string> {
-    if (!isShortMapsLink(input)) throw new Error('구글지도 짧은 공유 링크(maps.app.goo.gl)가 아닙니다.');
+async function resolveShortMapsLink(input: string): Promise<string> {
     let current = new URL(input);
+    current.protocol = 'https:';
+    const signal = AbortSignal.timeout(8000);
     for (let i = 0; i < MAX_REDIRECTS; i += 1) {
-        // 구글 도메인(짧은 링크 도메인 제외)에 도착하면 그 주소가 최종 장소 주소입니다.
-        if (isGoogleHost(current.hostname) && !isShortHost(current.hostname)) return current.href;
         // redirect: 'manual' → 자동으로 따라가지 않고 3xx 응답의 Location 헤더를 직접 읽습니다.
         const response = await fetch(current.href, {
             method: 'GET',
             redirect: 'manual',
             headers: { 'User-Agent': 'Mozilla/5.0 (compatible; TripTracker/1.0)' },
-            signal: AbortSignal.timeout(8000), // 8초 안에 응답이 없으면 중단
+            signal,
         });
         // 본문은 필요 없으므로 바로 버려 연결 자원을 돌려줍니다.
         await response.body?.cancel();
@@ -43,9 +42,11 @@ export async function resolveShortMapsLink(input: string): Promise<string> {
         }
         // Location 은 상대 경로일 수도 있어 현재 주소를 기준으로 절대 주소로 만듭니다.
         const next = new URL(location, current);
-        if (next.protocol !== 'https:' || !(isGoogleHost(next.hostname) || isShortHost(next.hostname))) {
+        if (next.protocol !== 'https:' || next.username || next.password || next.port) {
             throw new Error('구글지도가 아닌 주소로 이동하는 링크입니다.');
         }
+        if (isGoogleHost(next.hostname) && !isShortHost(next.hostname)) return next.href;
+        if (!isShortMapsLink(next.href)) throw new Error('구글지도가 아닌 주소로 이동하는 링크입니다.');
         current = next;
     }
     throw new Error('리디렉션이 너무 많습니다.');
@@ -65,12 +66,16 @@ const json = (body: unknown, status = 200) =>
 /** Vercel 함수 진입점 (웹 표준 Request/Response 방식) */
 export async function GET(request: Request): Promise<Response> {
     const target = new URL(request.url).searchParams.get('url') ?? '';
-    if (!target || target.length > 2000) return json({ error: 'url 파라미터가 필요합니다.' }, 400);
+    if (!target || target.length > 2000) return json({ error: 'url 파라미터를 확인해 주세요.' }, 400);
+    if (!isShortMapsLink(target) || !isValidSource(target)) return json({ error: '올바른 구글지도 공유 링크를 입력해 주세요.' }, 400);
     try {
         return json({ url: await resolveShortMapsLink(target) });
-    } catch (error) {
-        const message = error instanceof Error ? error.message : '짧은 링크를 풀지 못했습니다.';
-        // 입력이 잘못된 경우 400, 구글 쪽 응답 문제는 502
-        return json({ error: message }, isShortMapsLink(target) ? 502 : 400);
+    } catch {
+        return json({ error: '짧은 링크를 풀지 못했습니다. 브라우저 주소창의 구글지도 주소를 사용해 보세요.' }, 502);
     }
+}
+
+function isValidSource(value: string) {
+    const { username, password, port } = new URL(value);
+    return !username && !password && !port;
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { applyCatalogImport } from '../lib/catalogAdmin';
-import { catalogImportChanges, catalogImportHasValue, catalogImportValues, planCatalogImport, type CatalogImportEntry } from '../lib/catalogDataImport';
+import { formatCatalogFieldValue, catalogImportChanges, catalogImportHasValue, catalogImportValues, planCatalogImport, type CatalogImportEntry } from '../lib/catalogDataImport';
 import { errorMessage } from '../lib/errors';
 import { dismissCatalogFailure, recordCatalogFailure } from '../lib/catalogWorkspace';
 import type { PlaceDraft } from '../lib/placeCatalog';
@@ -11,7 +11,6 @@ type Row = { id: string; entry: CatalogImportEntry; choice: Choice };
 type Operation = { index: number; id: string; before: Record<string, unknown> | null; patch: Record<string, unknown> };
 const MAX_FILE_BYTES = 10_000_000;
 const idPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-const fieldValue = (value: unknown) => value == null || value === '' ? '—' : typeof value === 'object' ? JSON.stringify(value) : String(value);
 
 export function CatalogImportDialog({ drafts, onChange, onClose }: {
     drafts: readonly PlaceDraft[];
@@ -122,8 +121,8 @@ export function CatalogImportDialog({ drafts, onChange, onClose }: {
                                 ...choice, fields: event.target.checked ? [...choice.fields, field.label] : choice.fields.filter(label => label !== field.label),
                             })} />
                             <span className="min-w-0 break-words"><strong>{field.label}</strong>{!catalogImportHasValue(entry.place, field) && ' · 기존 값 지우기'}
-                                <span className="block text-muted">현재 {field.keys.map(key => fieldValue(target[key])).join(' / ')}</span>
-                                <span className="block">변경 {field.keys.map(key => fieldValue(entry.place[key] ?? (entry.place[key] === undefined ? target[key] : null))).join(' / ')}</span>
+                                <span className="block text-muted">현재 {field.keys.map(key => formatCatalogFieldValue(target[key])).join(' / ')}</span>
+                                <span className="block">변경 {field.keys.map(key => formatCatalogFieldValue(entry.place[key] ?? (entry.place[key] === undefined ? target[key] : null))).join(' / ')}</span>
                             </span>
                         </label>)}
                     </fieldset>

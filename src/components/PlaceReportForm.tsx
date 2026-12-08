@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { errorMessage } from '../lib/errors';
+import { safeURL } from '../lib/links';
 import { reportReasons, submitCatalogReport, submitNewPlaceReport, type CatalogReportReason } from '../lib/catalogWorkspace';
 import { Modal, ModalHead } from './Modal';
 
@@ -23,12 +24,7 @@ function ReportForm({ placeId, initialName, onBusy }: { placeId?: string; initia
                 const address = text('address');
                 const url = text('url');
                 if (!name || (!address && !url)) throw new Error('장소 이름과 주소 또는 지도 링크를 입력해 주세요.');
-                if (url) {
-                    const parsed = URL.canParse(url) ? new URL(url) : undefined;
-                    if (!parsed || !['https:', 'http:'].includes(parsed.protocol) || parsed.username || parsed.password) {
-                        throw new Error('올바른 지도 링크를 입력해 주세요.');
-                    }
-                }
+                if (url && !safeURL(url)) throw new Error('올바른 지도 링크를 입력해 주세요.');
                 await submitNewPlaceReport(name, address, url, text('note'));
             } else {
                 await submitCatalogReport(placeId, text('reason') as CatalogReportReason, text('note'));

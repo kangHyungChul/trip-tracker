@@ -21,7 +21,7 @@ import { MyLocationMarker } from './MyLocationMarker';
 import { SamePlaceList } from './SamePlaceList';
 import { stopCategory } from '../lib/placeCategories';
 import { BASE_MAP_OPTIONS, DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM, PLACE_MAP_ZOOM } from '../lib/googleMaps';
-import { MAP_ICON_BUTTON, ROUTE_COLOR, type MapVariant } from './mapPresentation';
+import { MAP_ICON_BUTTON, PRIMARY_COLOR, type MapVariant } from './mapPresentation';
 import { RoutePanel } from './RoutePanel';
 import { MapClusters } from './MapClusters';
 import { RoutePolylines } from './RoutePolylines';
@@ -270,7 +270,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
                     onClick={() => setInfoId(null)}
                     className={`${fill || desktop ? 'h-full' : MAP_HEIGHT}`}
                 >
-                    <RoutePolylines results={routeResults} color={ROUTE_COLOR} />
+                    <RoutePolylines results={routeResults} color={PRIMARY_COLOR} />
                     <MapClusters items={groupEntries} positionOf={mapItemGroupPosition}
                         countOf={([, group]) => group.length} render={([key, group]) => {
                         const active = group.find(member => member.id === selectedId);
