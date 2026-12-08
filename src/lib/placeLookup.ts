@@ -98,6 +98,18 @@ export async function addressNear(name: string, point: LatLng) {
     }
 }
 
+export async function addressAtPosition(point: LatLng) {
+    if (!isGoogleReady()) return '';
+    try {
+        const { Geocoder } = await google.maps.importLibrary('geocoding') as google.maps.GeocodingLibrary;
+        const { results } = await new Geocoder().geocode({ location: point });
+        return results.find(result => result.types.some(type =>
+            ['street_address', 'premise', 'subpremise', 'establishment', 'point_of_interest'].includes(type)))?.formatted_address ?? '';
+    } catch {
+        return '';
+    }
+}
+
 /**
  * 사용자가 입력한 구글지도 URL 또는 장소 이름으로 위치를 찾습니다.
  * 실패하면 사용자에게 보여줄 한국어 메시지로 Error 를 던집니다.

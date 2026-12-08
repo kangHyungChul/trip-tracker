@@ -1,5 +1,20 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { resolveLocation, resolveLocationWithFallback } from './placeLookup';
+import { addressAtPosition, resolveLocation, resolveLocationWithFallback } from './placeLookup';
+
+it('좌표로 주소를 조회할 때 행정구역보다 건물 주소를 사용한다', async () => {
+    const point = { lat: 31.596, lng: 130.565 };
+    const geocode = vi.fn().mockResolvedValue({ results: [
+        { types: ['locality'], formatted_address: '가고시마시' },
+        { types: ['premise'], formatted_address: '3-1 Honkōshinmachi' },
+    ] });
+    vi.stubGlobal('google', { maps: { importLibrary: async () => ({ Geocoder: class { geocode = geocode; } }) } });
+    try {
+        await expect(addressAtPosition(point)).resolves.toBe('3-1 Honkōshinmachi');
+        expect(geocode).toHaveBeenCalledWith({ location: point });
+    } finally {
+        vi.unstubAllGlobals();
+    }
+});
 
 describe('한글 우선 장소 검색', () => {
     const place = { displayName: '하코다테 공항', location: { lat: () => 41.77, lng: () => 140.82 } };

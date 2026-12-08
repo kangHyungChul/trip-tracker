@@ -59,7 +59,7 @@ export function PlaceRegistrationFields({ initial, bias, showAddress, regionFiel
             return;
         }
         setAddress(value.slice(0, 500));
-        setAddressNote(value ? undefined : '주소를 확인하지 못했습니다. 지도에서 장소 이름이나 아이콘을 선택해 보세요.');
+        setAddressNote(value ? undefined : '주소를 자동으로 확인하지 못했습니다. 직접 입력할 수 있습니다.');
     }
 
     async function selectMapPlace(point: LatLng | null, placeId: string | null) {
@@ -102,7 +102,7 @@ export function PlaceRegistrationFields({ initial, bias, showAddress, regionFiel
                     </select>
                 </label>}
             </div>}
-            {!reportMode && <input type="hidden" name="address" value={address} />}
+            {!reportMode && !showAddress && <input type="hidden" name="address" value={address} />}
             {regionFields}
             <section aria-label="지도 위치" className="grid min-w-0 gap-3 rounded-xl border border-line bg-paper p-3 sm:p-4">
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
@@ -125,12 +125,13 @@ export function PlaceRegistrationFields({ initial, bias, showAddress, regionFiel
                         setMapStatus(undefined);
                         selectPosition(place, place.googleMapsUrl);
                         setName(value => value.trim() ? value : place.name.slice(0, 250));
-                        applyAddress(place.address);
+                        if (place.address || place.lat !== latitude || place.lng !== longitude) applyAddress(place.address);
                     }} />
-                {!reportMode && showAddress && <div className="grid gap-0.5 text-sm" aria-live="polite">
-                    <span className="font-semibold">주소</span>
-                    <p className={address ? 'wrap-anywhere text-ink' : 'text-muted'}>{address || addressNote || '아직 주소가 없습니다.'}</p>
-                </div>}
+                {!reportMode && showAddress && <label className={label}>주소
+                    <input className={field} name="address" value={address} maxLength={500}
+                        onChange={event => setAddress(event.target.value)} />
+                    {!address && addressNote && <span className="text-xs text-muted" role="status">{addressNote}</span>}
+                </label>}
             </section>
             {reportMode && <label className={label}>주소 (선택)
                 <input className={field} name="address" value={address} onChange={event => setAddress(event.target.value)} maxLength={500} />

@@ -5,7 +5,7 @@ import { errorMessage } from '../lib/errors';
 import { useId, useState } from 'react';
 import { MapPin, MapPinOff } from 'lucide-react';
 import { gmaps } from '../lib/links';
-import { addressNear, type FoundPlace } from '../lib/placeLookup';
+import { addressAtPosition, addressNear, type FoundPlace } from '../lib/placeLookup';
 import { findGoogleRegistrationPlaces, findRegistrationPlaces } from '../lib/registrationPlaceLookup';
 import { ExternalLink } from './common';
 
@@ -33,10 +33,14 @@ export function PlaceLocator({ lat, lng, onFound, bias, query, localQuery, withA
     const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
     const [choices, setChoices] = useState<{ places: (FoundPlace & { localName?: string })[]; keyword: string; fallback?: string; googleMapsUrl?: string; source: 'catalog' | 'google' }>();
 
-    function selectPlace(place: FoundPlace) {
-        onFound(place);
+    async function selectPlace(place: FoundPlace, fromLink = false) {
+        const name = place.name || query?.trim();
+        const address = place.address || (withAddress
+            ? (fromLink && name ? await addressNear(name, place) : '') || await addressAtPosition(place)
+            : '');
+        onFound({ ...place, address });
         setChoices(undefined);
-        setMessage({ text: `위치를 가져왔습니다${place.name ? ` · ${place.name}` : ''}${withAddress && !place.address ? ' · 주소를 확인하지 못했습니다.' : ''}`, ok: true });
+        setMessage({ text: `위치를 가져왔습니다${place.name ? ` · ${place.name}` : ''}${withAddress && !address ? ' · 주소를 확인하지 못했습니다.' : ''}`, ok: true });
         setInput('');
     }
 
@@ -44,7 +48,7 @@ export function PlaceLocator({ lat, lng, onFound, bias, query, localQuery, withA
         const results = await findGoogleRegistrationPlaces(keyword, fallback, bias);
         const places = googleMapsUrl ? results.map(place => ({ ...place, googleMapsUrl })) : results;
         if (!places.length) throw new Error('장소를 찾지 못했습니다. 지역명을 함께 입력하거나 지도 링크를 붙여넣어 보세요.');
-        if (places.length === 1) selectPlace(places[0]);
+        if (places.length === 1) await selectPlace(places[0]);
         else setChoices({ places, keyword, fallback, source: 'google' });
     }
 
@@ -66,12 +70,7 @@ export function PlaceLocator({ lat, lng, onFound, bias, query, localQuery, withA
         if (!search) return;
         setChoices(undefined);
         const result = await findRegistrationPlaces(search, search === query?.trim() ? localQuery : undefined, bias);
-        if (result.kind === 'match') {
-            const place = result.place;
-            const name = place.name || query?.trim();
-            const address = place.address || (withAddress && result.fromLink && name ? await addressNear(name, place) : '');
-            selectPlace({ ...place, address });
-        }
+        if (result.kind === 'match') await selectPlace(result.place, result.fromLink);
         if (result.kind === 'choices') setChoices({ ...result, source: 'catalog' });
         if (result.kind === 'google') await searchGoogle(result.keyword, result.fallback, result.googleMapsUrl);
     });
@@ -113,7 +112,8 @@ export function PlaceLocator({ lat, lng, onFound, bias, query, localQuery, withA
                 <p role="status" className="text-sm font-semibold">{choices.source === 'catalog' ? '등록된 장소' : 'Google 지도 검색 결과'} · {choices.places.length}곳</p>
                 <ul className="max-h-60 overflow-y-auto rounded-lg border border-line bg-paper">
                     {choices.places.map((place, index) => <li key={index} className="border-b border-line last:border-0">
-                        <button type="button" className="grid min-h-11 w-full gap-0.5 px-3 py-2 text-left hover:bg-bg" disabled={busy} onClick={() => selectPlace(place)}>
+                        <button type="button" className="grid min-h-11 w-full gap-0.5 px-3 py-2 text-left hover:bg-bg" disabled={busy}
+                            onClick={() => void run(() => selectPlace(place))}>
                             <span className="text-sm font-semibold">{place.name || '이름 없는 장소'}</span>
                             {place.localName && place.localName !== place.name && <span className="text-xs text-muted">{place.localName}</span>}
                             <span className="text-xs text-muted">{place.address || `${place.lat.toFixed(5)}, ${place.lng.toFixed(5)}`}</span>
