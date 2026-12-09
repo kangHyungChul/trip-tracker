@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { ChevronRight, Pencil, Trash2 } from 'lucide-react';
+import { ChevronRight, Copy, Pencil, Trash2 } from 'lucide-react';
 import { useCatalogRegions } from '../hooks/useCatalogRegions';
 import { useConfirm } from '../hooks/useConfirm';
 import { errorMessage } from '../lib/errors';
@@ -73,6 +73,17 @@ export function ManageCatalogRegions({ onClose, backTo }: { onClose: () => void;
         await change(() => deleteCatalogRegion(id), scope + '을 삭제했습니다.');
     }
 
+    async function copyId(id: string, name: string) {
+        try {
+            await navigator.clipboard.writeText(id);
+            setError('');
+            setFeedback(`‘${name}’ ID를 복사했습니다.`);
+        } catch {
+            setFeedback('');
+            setError('ID를 자동으로 복사하지 못했습니다. 목록에서 ID 텍스트를 선택해 복사해 주세요.');
+        }
+    }
+
     const close = () => { if (!busy) onClose(); };
 
     return <Modal open onClose={close} onCancel={close} labelledBy="catalog-regions-title">
@@ -85,18 +96,28 @@ export function ManageCatalogRegions({ onClose, backTo }: { onClose: () => void;
             {!selected && <p className="text-sm text-muted">대지역을 추가한 뒤 목록에서 선택하면 소지역을 관리할 수 있습니다.</p>}
             <ul className="max-h-64 divide-y divide-line overflow-auto rounded-lg border border-line px-3">
                 {rows.length === 0 && <li className="py-3 text-sm text-muted">등록된 {scope}이 없습니다.</li>}
-                {rows.map(row => <li key={row.id} className="flex items-center gap-1 py-1">
-                    {selected
-                        ? <span className="min-w-0 flex-1 py-2 text-sm font-medium wrap-anywhere">{row.name}</span>
-                        : <button type="button" disabled={busy} className="flex min-h-10 min-w-0 flex-1 items-center gap-2 text-left text-sm font-semibold" onClick={() => openParent(row.id)}>
-                            <span className="min-w-0 wrap-anywhere">{row.name}</span>
-                            {row.count !== undefined && <span className="shrink-0 text-xs text-muted">{row.count}개</span>}
-                            <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
-                        </button>}
-                    <button type="button" className="grid size-10 shrink-0 place-items-center hover:text-primary-ink" disabled={busy} aria-label={row.name + ' 이름 수정'}
-                        onClick={() => { resetForm(); setEditing(row.id); setLabel(row.name); setFeedback(''); }}><Pencil className="size-4" aria-hidden="true" /></button>
-                    <button type="button" className="grid size-10 shrink-0 place-items-center text-danger" disabled={busy} aria-label={row.name + ' 삭제'}
-                        onClick={() => void remove(row.id, row.name)}><Trash2 className="size-4" aria-hidden="true" /></button>
+                {rows.map(row => <li key={row.id} className="grid py-1">
+                    <div className="flex items-center gap-1">
+                        {selected
+                            ? <span className="min-w-0 flex-1 py-2 text-sm font-medium wrap-anywhere">{row.name}</span>
+                            : <button type="button" disabled={busy} className="flex min-h-10 min-w-0 flex-1 items-center gap-2 text-left text-sm font-semibold" onClick={() => openParent(row.id)}>
+                                <span className="min-w-0 wrap-anywhere">{row.name}</span>
+                                {row.count !== undefined && <span className="shrink-0 text-xs text-muted">{row.count}개</span>}
+                                <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
+                            </button>}
+                        <button type="button" className="grid size-10 shrink-0 place-items-center hover:text-primary-ink" disabled={busy} aria-label={row.name + ' 이름 수정'}
+                            onClick={() => { resetForm(); setEditing(row.id); setLabel(row.name); setFeedback(''); }}><Pencil className="size-4" aria-hidden="true" /></button>
+                        <button type="button" className="grid size-10 shrink-0 place-items-center text-danger" disabled={busy} aria-label={row.name + ' 삭제'}
+                            onClick={() => void remove(row.id, row.name)}><Trash2 className="size-4" aria-hidden="true" /></button>
+                    </div>
+                    <div className="flex min-w-0 items-center gap-2 text-xs text-muted">
+                        <span className="shrink-0 font-medium">{selected ? 'area_id' : 'region_id'}</span>
+                        <code className="min-w-0 flex-1 wrap-anywhere select-all">{row.id}</code>
+                        <button type="button" className="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-bg hover:text-primary-ink"
+                            disabled={busy} aria-label={`${row.name} ID 복사`} onClick={() => void copyId(row.id, row.name)}>
+                            <Copy className="size-4" aria-hidden="true" />
+                        </button>
+                    </div>
                 </li>)}
             </ul>
             <form onSubmit={submit} className="grid gap-2">
