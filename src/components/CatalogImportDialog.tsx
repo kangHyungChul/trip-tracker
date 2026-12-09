@@ -4,6 +4,9 @@ import { formatCatalogFieldValue, catalogImportChanges, catalogImportHasValue, c
 import { errorMessage } from '../lib/errors';
 import { dismissCatalogFailure, recordCatalogFailure } from '../lib/catalogWorkspace';
 import type { PlaceDraft } from '../lib/placeCatalog';
+import { placeCategoryLabel } from '../lib/placeCategories';
+import type { Region } from '../lib/catalogRegions';
+import { CatalogImportPreview } from './CatalogImportPreview';
 import { Modal, ModalFooter, ModalHead } from './Modal';
 
 type Choice = { target: string; fields: string[]; create: boolean };
@@ -12,13 +15,15 @@ type Operation = { index: number; id: string; before: Record<string, unknown> | 
 const MAX_FILE_BYTES = 10_000_000;
 const idPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-export function CatalogImportDialog({ drafts, onChange, onClose, backTo }: {
+export function CatalogImportDialog({ drafts, regions, onChange, onClose, backTo }: {
     drafts: readonly PlaceDraft[];
+    regions: readonly Region[];
     onChange: () => Promise<void>;
     onClose: () => void;
     backTo?: string;
 }) {
     const [rows, setRows] = useState<Row[]>([]);
+    const [expanded, setExpanded] = useState<ReadonlySet<number>>(() => new Set());
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
     const [results, setResults] = useState<Record<number, { ok: boolean; message: string }>>({});
@@ -27,6 +32,7 @@ export function CatalogImportDialog({ drafts, onChange, onClose, backTo }: {
     async function read(file: File) {
         setBusy(true);
         setRows([]);
+        setExpanded(new Set());
         setResults({});
         setError('');
         try {
@@ -98,12 +104,26 @@ export function CatalogImportDialog({ drafts, onChange, onClose, backTo }: {
                 }} />
             </label>
             {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-            {rows.map(({ entry, choice }, index) => {
+            {rows.map(({ id, entry, choice }, index) => {
                 const target = entry.matches.find(match => match.id === choice.target);
                 const disabled = busy || results[index]?.ok;
-                return <details key={index} className="rounded-lg border border-line p-3">
-                    <summary className="cursor-pointer font-semibold">{entry.place.name}
+                return <details key={index} className="rounded-lg border border-line p-3" onToggle={event => {
+                    if (entry.matches.length) return;
+                    const open = event.currentTarget.open;
+                    setExpanded(previous => {
+                        if (previous.has(index) === open) return previous;
+                        const next = new Set(previous);
+                        if (open) next.add(index);
+                        else next.delete(index);
+                        return next;
+                    });
+                }}>
+                    <summary className="cursor-pointer wrap-anywhere font-semibold">{entry.place.name}
                         <span className="ml-2 text-sm font-normal text-muted">{results[index]?.message ?? (entry.matches.length ? `일치 가능 ${entry.matches.length}곳` : '신규 장소')}</span>
+                        {!entry.matches.length && <span className="mt-1 block text-sm font-normal text-muted">
+                            {[placeCategoryLabel(entry.place.category), entry.place.local_name, entry.place.address].filter(Boolean).join(' · ')}
+                            {choice.create && !results[index] && <span className="ml-2 font-semibold text-primary-ink">등록 선택됨</span>}
+                        </span>}
                     </summary>
                     <fieldset className="mt-3 grid gap-2" disabled={disabled}>
                         {entry.matches.length ? <label className="grid gap-1 text-sm">반영할 기존 장소
@@ -127,6 +147,9 @@ export function CatalogImportDialog({ drafts, onChange, onClose, backTo }: {
                             </span>
                         </label>)}
                     </fieldset>
+                    {!entry.matches.length && expanded.has(index) && <div className="mt-3">
+                        <CatalogImportPreview id={id} place={entry.place} regions={regions} />
+                    </div>}
                 </details>;
             })}
         </div>

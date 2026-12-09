@@ -2,7 +2,7 @@ import { PlaceCategoryChips } from './PlaceCategoryChips';
 import { matchesPlaceSearch, placeSearchKeyword } from '../lib/placeSearchText';
 import { useEffect, useMemo, useState } from 'react';
 import { closeUrlPanel, isRegion, isStringList, NO_FILTERS, useUrlJson, useUrlText } from '../hooks/useHashRoute';
-import { Plus, Search, SlidersHorizontal, X } from 'lucide-react';
+import { Plus, Search, X } from 'lucide-react';
 import { categoryMatches } from '../lib/placeCategories';
 import { errorMessage } from '../lib/errors';
 import type { PlaceDraft } from '../lib/placeCatalog';
@@ -13,7 +13,7 @@ import { useCatalogAdminData } from '../hooks/useCatalogAdminData';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { CatalogAdminList } from './CatalogAdminList';
 import { CatalogPlaceEditor } from './CatalogPlaceEditor';
-import { CatalogAdminTools } from './CatalogAdminTools';
+import { CatalogAdminTools, CatalogListActions, type CatalogExport } from './CatalogAdminTools';
 import { PlaceMapLayout, usePlaceSheetLayout } from './PlaceMapLayout';
 import type { SheetSnap } from './BottomSheet';
 import { CatalogPlacesMap } from './CatalogPlacesMap';
@@ -38,7 +38,7 @@ declare const __TRIP_TRACKER_BUILD__: string;
 export function CatalogAdmin() {
     const compact = usePlaceSheetLayout();
     const { regions } = useCatalogRegions();
-    const { panel, task, dashboardOpen, panelBackTo, taskBackTo, openPanel, openTask, closePanel, closeTask } = useCatalogAdminPanels();
+    const { panel, task, dashboardOpen, taskBackTo, openPanel, openTask, closePanel, closeTask } = useCatalogAdminPanels();
     const toast = useToast();
     const confirm = useConfirm();
     const [notice, setNotice] = useState('');
@@ -193,6 +193,15 @@ export function CatalogAdmin() {
         </div>
     );
 
+    function exportVisible(format: CatalogExport) {
+        void run(async () => {
+            const places = groupedDrafts.flatMap(group => group.places);
+            if (format === 'trip-json') downloadCatalogJson(places);
+            else if (format === 'backup') downloadCatalogBackup(places, published);
+            else await downloadCatalogExcel(groupedDrafts, publications);
+        }, '장소 목록을 내보내지 못했습니다.');
+    }
+
     const publicationFilters = (
             <div role="group" aria-label="공개 상태 필터" className={compact
                 ? 'flex min-w-0 gap-2 overflow-x-auto'
@@ -213,14 +222,12 @@ export function CatalogAdmin() {
     return (
         <>
             <div className="mb-2 flex shrink-0 flex-wrap items-center gap-2 max-md:px-3">
-                <button type="button" className="btn btn-outline btn-sm" aria-haspopup="dialog" onClick={() => openPanel({ type: 'tools' })}>
-                    <SlidersHorizontal className="size-4" aria-hidden="true" />장소 관리 도구
-                </button>
                 <button type="button" className="btn btn-outline btn-sm" onClick={() => openPanel({ type: 'dashboard' })}>작업 현황</button>
-                {!compact && <>
-                    <button type="button" className="btn btn-outline btn-sm" onClick={() => openTask({ type: 'workspace', section: 'reports' })}>장소 제보</button>
-                    <button type="button" className="btn btn-outline btn-sm" onClick={() => openTask({ type: 'workspace', section: 'members' })}>회원 관리</button>
-                </>}
+                <button type="button" className="btn btn-outline btn-sm" disabled={busy || loading} onClick={() => openPanel({ type: 'import' })}>JSON 가져오기</button>
+                <CatalogAdminTools trashCount={trashed.length} onAction={action => {
+                    if (action === 'regions' || action === 'trash') openPanel({ type: action });
+                    else openTask({ type: 'workspace', section: action });
+                }} />
                 <span className="ml-auto shrink-0 text-xs text-muted">
                     현재 빌드 <code title={__TRIP_TRACKER_BUILD__}>{__TRIP_TRACKER_BUILD__.slice(0, 8) || '개발 모드'}</code>
                 </span>
@@ -254,6 +261,13 @@ export function CatalogAdmin() {
                         {compact && publicationFilters}
                         <CatalogRegionFilters value={region} onChange={value => { setRegion(value); setSelection(''); }} />
                         <PlaceCategoryChips value={category} onChange={setCategory} scroll />
+                        <CatalogListActions count={visibleDrafts.length} busy={busy || loading}
+                            canMerge={visibleDrafts.length > 0 && drafts.length >= 2}
+                            onBulk={() => openPanel({ type: 'bulk' })}
+                            onCorrect={() => openPanel({ type: 'correction' })}
+                            onMerge={() => openPanel({ type: 'merge', pair: [visibleDrafts.some(place => place.id === selection) ? selection
+                                : visibleDrafts.length === 1 ? visibleDrafts[0].id : '', ''] })}
+                            onExport={exportVisible} />
                     </div>
 
                     {loading ? <LoadingSkeleton label="관리자 장소 목록 불러오는 중" count={6} className="p-2" /> : (
@@ -266,30 +280,10 @@ export function CatalogAdmin() {
                     </div>}
             </PlaceMapLayout>
 
-            <CatalogAdminTools open={panel?.type === 'tools'} onClose={closePanel} total={drafts.length}
-                visibleCount={visibleDrafts.length} trashCount={trashed.length} busy={busy || loading}
-                onAction={action => {
-                    switch (action) {
-                        case 'dashboard': case 'bulk': case 'regions': case 'trash': case 'import':
-                            openPanel({ type: action }, 'tools'); break;
-                        case 'members': case 'reports': case 'history':
-                            openPanel({ type: 'workspace', section: action }, 'tools'); break;
-                        case 'merge': openPanel({ type: 'merge', pair: [selection, ''] }, 'tools'); break;
-                        case 'correction': openPanel({ type: 'correction' }, 'tools'); break;
-                        case 'trip-json': case 'backup': case 'excel':
-                            closePanel();
-                            void run(async () => {
-                                const places = groupedDrafts.flatMap(group => group.places);
-                                if (action === 'trip-json') downloadCatalogJson(places);
-                                else if (action === 'backup') downloadCatalogBackup(places, published);
-                                else await downloadCatalogExcel(groupedDrafts, publications);
-                            }, '장소 목록을 내보내지 못했습니다.');
-                    }
-                }} />
-            {panel?.type === 'regions' && <ManageCatalogRegions onClose={closePanel} backTo={panelBackTo} />}
-            {panel?.type === 'trash' && <CatalogTrashDialog places={trashed} onClose={closePanel} backTo={panelBackTo} onChange={reload} />}
-            {panel?.type === 'import' && <CatalogImportDialog drafts={[...drafts, ...trashed, ...merged]} onClose={closePanel} backTo={panelBackTo} onChange={reload} />}
-            {dashboardOpen && <CatalogAdminDashboard drafts={drafts} trashed={trashed} publications={publications} onClose={closePanel} backTo={panelBackTo}
+            {panel?.type === 'regions' && <ManageCatalogRegions onClose={closePanel} />}
+            {panel?.type === 'trash' && <CatalogTrashDialog places={trashed} onClose={closePanel} onChange={reload} />}
+            {panel?.type === 'import' && <CatalogImportDialog drafts={[...drafts, ...trashed, ...merged]} regions={regions} onClose={closePanel} onChange={reload} />}
+            {dashboardOpen && <CatalogAdminDashboard drafts={drafts} trashed={trashed} publications={publications} onClose={closePanel}
                 taskOpen={Boolean(task || editor !== null)}
                 onEdit={id => { focusPlace(id); openEditor(id); }}
                 onMerge={(first, second) => openTask({ type: 'merge', pair: [first, second] })}
@@ -306,7 +300,7 @@ export function CatalogAdmin() {
                     if (!drafts.some(item => item.id === id)) { toast('장소가 휴지통에 있거나 삭제되었습니다.'); return; }
                     focusPlace(id); openEditor(id);
                 }} />}
-            {panel?.type === 'bulk' && <CatalogBulkEditDialog places={visibleDrafts} onClose={closePanel} backTo={panelBackTo} onChange={reload} />}
+            {panel?.type === 'bulk' && <CatalogBulkEditDialog places={visibleDrafts} onClose={closePanel} onChange={reload} />}
             {task?.type === 'merge' && <CatalogMergeDialog places={drafts} initial={task.pair} onClose={closeTask} backTo={taskBackTo} onChange={reload} />}
             <CatalogPlaceEditor editorId={editor} draft={draft} proposal={editor !== null ? proposedPlace : undefined} status={editorStatus} bias={bias} busy={busy} feedback={feedback}
                 onNotice={setNotice} onClose={() => { setEditor(null); setProposedPlace(undefined); setNotice(''); }}
