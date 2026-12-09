@@ -5,6 +5,7 @@ import { isStopIcon } from './stopIcons';
 import { isIconColor } from './iconColors';
 import { isCatalogMenuPhotoPath, type CatalogMenuItem } from './catalogDetails';
 import { googleMapsLink } from './links';
+import { CATALOG_REGIONS, catalogRegionOf, type Region } from './catalogRegions';
 
 export const CATALOG_BACKUP_FORMAT = 'trip-tracker-catalog';
 export const catalogImportFields = [
@@ -30,6 +31,7 @@ export type CatalogImportField = typeof catalogImportFields[number];
 export interface CatalogImportEntry {
     place: Partial<PlaceDraft> & Pick<PlaceDraft, 'name' | 'category'>;
     matches: readonly PlaceDraft[];
+    regionNote?: string;
 }
 
 const normalized = (value: string) => value.normalize('NFKC').trim().toLowerCase().replace(/\s+/gu, ' ');
@@ -95,7 +97,7 @@ function readBackupPlace(value: unknown, row: number): CatalogImportEntry['place
     return place;
 }
 
-export function planCatalogImport(payload: unknown, existing: readonly PlaceDraft[]): CatalogImportEntry[] {
+export function planCatalogImport(payload: unknown, existing: readonly PlaceDraft[], regions: readonly Region[] = CATALOG_REGIONS): CatalogImportEntry[] {
     const isBackup = isRecord(payload) && payload.format === CATALOG_BACKUP_FORMAT;
     if (isBackup && (payload.version !== 1 || !Array.isArray(payload.places))) throw new Error('지원하는 장소 백업 버전인지 확인해 주세요.');
     const places: CatalogImportEntry['place'][] = isBackup
@@ -103,16 +105,34 @@ export function planCatalogImport(payload: unknown, existing: readonly PlaceDraf
             if (!isRecord(record)) throw new Error(`장소 백업 ${index + 1}번째 항목을 확인해 주세요.`);
             return readBackupPlace(record.draft, index);
         })
-        : catalogDraftsFromTrip(payload, []).map(({ name, category, local_name, aliases, lat, lng, description, hours, website, google_maps_url }) =>
-            ({ name, category, local_name, aliases, lat, lng, description, hours, website, google_maps_url }));
+        : catalogDraftsFromTrip(payload, []).map(({ name, category, local_name, aliases, lat, lng, description, hours, website, google_maps_url, region_id, area_id }) =>
+            ({ name, category, local_name, aliases, lat, lng, description, hours, website, google_maps_url, region_id, area_id }));
     const byId = new Map(existing.map(place => [place.id, place]));
     return places.map(place => {
         const byExactId = place.id && byId.get(place.id);
         if (byExactId) return { place, matches: [byExactId] };
         const names = [place.name, place.local_name ?? ''].map(normalized).filter(Boolean);
         const matches = existing.filter(draft => [draft.name, draft.local_name].some(name => names.includes(normalized(name))));
-        return { place, matches };
+        if (isBackup) return { place, matches };
+        return resolveTravelRegion(place, matches, regions);
     });
+}
+
+function resolveTravelRegion(place: CatalogImportEntry['place'], matches: readonly PlaceDraft[], regions: readonly Region[]): CatalogImportEntry {
+    if (place.region_id === null) return { place: { ...place, area_id: null }, matches };
+    if (place.region_id === undefined && matches.length) return { place, matches };
+    const inferred = place.region_id === undefined ? catalogRegionOf({ lat: place.lat ?? null, lng: place.lng ?? null }) : undefined;
+    const regionId = place.region_id ?? inferred?.region;
+    const areaId = inferred ? inferred.area : place.area_id?.slice((regionId?.length ?? 0) + 1);
+    const region = regions.find(item => item.key === regionId);
+    const area = region?.areas.find(item => item.key === areaId);
+    if (place.region_id && (!region || (place.area_id && !area))) {
+        const regionNote = '파일에 지정된 지역이 현재 지역 목록에 없습니다.';
+        return { place: matches.length ? { ...place, region_id: undefined, area_id: undefined } :
+            { ...place, region_id: region?.key ?? null, area_id: null }, matches, regionNote };
+    }
+    return { place: { ...place, region_id: region?.key ?? null, area_id: region && area ? region.key + ':' + area.key : null }, matches,
+        regionNote: inferred && region ? '좌표로 추정한 지역입니다.' : undefined };
 }
 
 export function catalogImportChanges(place: CatalogImportEntry['place'], current?: PlaceDraft) {

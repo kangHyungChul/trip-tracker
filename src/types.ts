@@ -12,13 +12,15 @@
 import type { StopIcon } from './lib/stopIcons';
 export type CandidateCategory = StopIcon;
 
-/** 공개 장소와 연결된 여행별 표시 설정 */
+/** 공개 장소 연결 정보와 여행별 표시 설정 */
 export interface CatalogPlaceOverrides {
     catalogPlaceId?: string;
     catalogDetached?: true;
     catalogKeepPosition?: true;
     catalogIcon?: StopIcon;
     catalogIconColor?: string;
+    region_id?: string | null;
+    area_id?: string | null;
 }
 
 /** 여행 전체에서 관리하는 장소 후보 */

@@ -58,12 +58,21 @@ function uniqueId(value: unknown, ids: Set<string>, message: string): string {
 function catalogOverrides(value: Record<string, unknown>, message: string) {
     if (value.catalogIcon !== undefined && !isStopIcon(value.catalogIcon)) throw new Error(message);
     if (value.catalogIconColor !== undefined && !isIconColor(value.catalogIconColor)) throw new Error(message);
+    const region = value.region_id;
+    const area = value.area_id;
+    if (region != null && (typeof region !== 'string' || !/^[a-z0-9-]{1,64}$/.test(region))) throw new Error('장소의 대지역 ID를 확인해 주세요.');
+    if (area != null && (typeof area !== 'string' || typeof region !== 'string'
+        || !area.startsWith(region + ':') || !/^[a-z0-9-]{1,64}$/.test(area.slice(region.length + 1)))) {
+        throw new Error('장소의 소지역 ID와 대지역 ID를 확인해 주세요.');
+    }
     return {
         ...(value.catalogDetached === true ? { catalogDetached: true as const } : {}),
         ...(value.catalogKeepPosition === true ? { catalogKeepPosition: true as const } : {}),
         ...(value.catalogPlaceId !== undefined ? { catalogPlaceId: str(value.catalogPlaceId, 100, message) } : {}),
         ...(value.catalogIcon !== undefined ? { catalogIcon: value.catalogIcon } : {}),
         ...(value.catalogIconColor !== undefined ? { catalogIconColor: value.catalogIconColor } : {}),
+        ...(region !== undefined ? { region_id: region } : {}),
+        ...(area !== undefined ? { area_id: area } : {}),
     };
 }
 

@@ -7,6 +7,7 @@ import type { PlaceDraft } from '../lib/placeCatalog';
 import { placeCategoryLabel } from '../lib/placeCategories';
 import type { Region } from '../lib/catalogRegions';
 import { CatalogImportPreview } from './CatalogImportPreview';
+import { CatalogRegionFilters } from './CatalogRegionFilters';
 import { Modal, ModalFooter, ModalHead } from './Modal';
 
 type Choice = { target: string; fields: string[]; create: boolean };
@@ -37,7 +38,7 @@ export function CatalogImportDialog({ drafts, regions, onChange, onClose, backTo
         setError('');
         try {
             if (file.size > MAX_FILE_BYTES) throw new Error('10MB 이하의 JSON을 선택해 주세요.');
-            const entries = planCatalogImport(JSON.parse(await file.text()), drafts);
+            const entries = planCatalogImport(JSON.parse(await file.text()), drafts, regions);
             setRows(entries.map(entry => ({
                 id: entry.place.id && idPattern.test(entry.place.id) ? entry.place.id : crypto.randomUUID(), entry,
                 choice: { target: entry.matches.length === 1 ? entry.matches[0].id : '', fields: [], create: false },
@@ -136,6 +137,16 @@ export function CatalogImportDialog({ drafts, regions, onChange, onClose, backTo
                         </label> : <label className="flex items-center gap-2 text-sm">
                             <input type="checkbox" checked={choice.create} onChange={event => choose(index, { ...choice, create: event.target.checked })} /> 새 초안으로 등록
                         </label>}
+                        {entry.regionNote && <p className="text-sm text-muted">{entry.regionNote}</p>}
+                        {!entry.matches.length && expanded.has(index) && <div className="grid gap-1.5">
+                            <span className="text-sm font-semibold">등록할 지역</span>
+                            <CatalogRegionFilters assignment optional emptyRegionLabel="미분류 지역"
+                                value={{ region: entry.place.region_id ?? '', area: entry.place.area_id?.split(':')[1] ?? '' }}
+                                onChange={({ region, area }) => setRows(previous => previous.map((row, i) => i === index ? {
+                                    ...row, entry: { ...row.entry, regionNote: undefined, place: { ...row.entry.place,
+                                        region_id: region || null, area_id: region && area ? region + ':' + area : null } },
+                                } : row))} />
+                        </div>}
                         {target?.trashed_at && <p className="text-sm text-muted">휴지통에서 먼저 복구해야 적용할 수 있습니다.</p>}
                         {target && !target.trashed_at && catalogImportChanges(entry.place, target).map(field => <label key={field.label} className="flex items-start gap-2 border-t border-line py-2 text-sm">
                             <input type="checkbox" checked={choice.fields.includes(field.label)} onChange={event => choose(index, {

@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { CATALOG_BACKUP_FORMAT, catalogImportChanges, catalogImportHasValue, catalogImportValues, planCatalogImport } from './catalogDataImport';
 import type { PlaceDraft } from './placeCatalog';
+import { catalogExportTrip } from './catalogExport';
 
 const draft: PlaceDraft = {
     id: 'first', category: 'cafe', name: '같은 이름', local_name: 'カフェ', lat: 41, lng: 140,
@@ -28,4 +29,27 @@ it('누락된 필드는 유지하고 빈 문자열 삭제와 좌표 변경을 �
     expect(fields.map(field => field.label)).toEqual(['좌표', '영업시간']);
     expect(catalogImportHasValue(place, fields[1])).toBe(false);
     expect(catalogImportValues(place, [fields[0]])).toEqual({ lat: 42, lng: 140 });
+});
+
+it('구형 여행 JSON은 신규 장소만 좌표로 분류하고 기존 장소의 지역은 보존한다', () => {
+    const trip = catalogExportTrip([{ ...draft, lat: 41.77, lng: 140.73 }]);
+    const [newPlace] = planCatalogImport(trip, []);
+    expect(newPlace.place).toMatchObject({ region_id: 'hakodate', area_id: 'hakodate:station' });
+    expect(newPlace.regionNote).toContain('좌표');
+    const [matched] = planCatalogImport(trip, [{ ...draft, region_id: 'hakodate', area_id: 'hakodate:bay' }]);
+    expect(catalogImportChanges(matched.place, matched.matches[0]).map(field => field.label)).not.toContain('지역');
+});
+
+it('좌표가 같아도 명시적인 미분류나 현재 카탈로그에 지정한 지역을 우선한다', () => {
+    const regions = [{ key: 'custom', label: '신규 대지역', areas: [{ key: 'center', label: '중심가' }] }];
+    const places = [
+        { ...draft, lat: 41.77, lng: 140.73, region_id: null, area_id: null },
+        { ...draft, id: 'second', name: '다른 장소', lat: 41.77, lng: 140.73, region_id: 'custom', area_id: 'custom:center' },
+    ];
+    const [unassigned, custom] = planCatalogImport(catalogExportTrip(places), [], regions);
+    expect(unassigned.place).toMatchObject({ region_id: null, area_id: null });
+    expect(custom.place).toMatchObject({ region_id: 'custom', area_id: 'custom:center' });
+    const missing = planCatalogImport(catalogExportTrip([places[1]]), [], [])[0];
+    expect(missing.place).toMatchObject({ region_id: null, area_id: null });
+    expect(missing.regionNote).toContain('현재 지역 목록에 없습니다');
 });
