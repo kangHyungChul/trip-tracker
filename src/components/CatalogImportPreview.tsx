@@ -4,6 +4,7 @@ import { catalogRegionOf, type Region } from '../lib/catalogRegions';
 import { catalogPlaceMarker, type CatalogPlace } from '../lib/placeCatalog';
 import { CatalogPlaceDetail } from './CatalogPlaceDetail';
 import { PlaceMarker } from './PlaceMarker';
+import { PlacePositionMap } from './PlacePositionMap';
 
 export function CatalogImportPreview({ id, place, regions }: {
     id: string;
@@ -15,10 +16,11 @@ export function CatalogImportPreview({ id, place, regions }: {
         lat: null, lng: null, ...place, id,
     };
     const marker = catalogPlaceMarker(preview);
+    const position = isLatLng(preview) ? { lat: preview.lat, lng: preview.lng } : null;
     const facts = [
         ['현지어 이름', preview.local_name],
         ['지역', preview.region_id ? catalogRegionOf(preview, regions).label : '미분류 지역'],
-        ['좌표', isLatLng(preview) ? `${preview.lat}, ${preview.lng}` : '좌표 없음'],
+        ['좌표', position ? `${position.lat}, ${position.lng}` : '좌표 없음'],
         ['검색 별칭', preview.aliases],
         ['한 줄 설명', preview.short_description],
         ['관리자 메모', place.review_note],
@@ -29,6 +31,7 @@ export function CatalogImportPreview({ id, place, regions }: {
             <PlaceMarker icon={marker.category} color={marker.color} />
             <h3 className="font-semibold">신규 장소 초안 미리보기</h3>
         </div>
+        {position && <PlacePositionMap position={position} icon={marker} label="초안 위치 지도" />}
         <dl className="grid gap-x-5 gap-y-3 text-sm sm:grid-cols-2">
             {facts.map(([label, value]) => <div key={label} className="min-w-0">
                 <dt className="font-semibold">{label}</dt>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ChevronDown, FileJson, Upload } from 'lucide-react';
 import { applyCatalogImport } from '../lib/catalogAdmin';
 import { formatCatalogFieldValue, catalogImportChanges, catalogImportHasValue, catalogImportValues, planCatalogImport, type CatalogImportEntry } from '../lib/catalogDataImport';
 import { errorMessage } from '../lib/errors';
@@ -24,6 +25,7 @@ export function CatalogImportDialog({ drafts, regions, onChange, onClose, backTo
     backTo?: string;
 }) {
     const [rows, setRows] = useState<Row[]>([]);
+    const [fileName, setFileName] = useState('');
     const [expanded, setExpanded] = useState<ReadonlySet<number>>(() => new Set());
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
@@ -31,6 +33,7 @@ export function CatalogImportDialog({ drafts, regions, onChange, onClose, backTo
     const close = () => { if (!busy) onClose(); };
 
     async function read(file: File) {
+        setFileName(file.name);
         setBusy(true);
         setRows([]);
         setExpanded(new Set());
@@ -97,18 +100,34 @@ export function CatalogImportDialog({ drafts, regions, onChange, onClose, backTo
         <ModalHead id="catalog-import-title" title="JSON 가져오기 및 변경 검토" onClose={close} backTo={backTo} />
         <div className="grid gap-3 p-4">
             <p className="text-sm text-muted">여행 v3 JSON과 관리자 장소 백업을 지원합니다. 적용할 장소와 항목을 선택하세요. 신규 장소는 비공개 초안으로 등록됩니다.</p>
-            <label className="grid gap-1 text-sm font-semibold">JSON 파일
-                <input type="file" accept=".json,application/json" disabled={busy} onChange={event => {
+            <label className="relative flex min-w-0 flex-wrap items-center gap-3 rounded-xl border border-line bg-bg p-3 focus-within:ring-2 focus-within:ring-primary sm:p-4">
+                <input aria-label="JSON 파일" className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+                    type="file" accept=".json,application/json" disabled={busy} onChange={event => {
                     const file = event.currentTarget.files?.[0];
                     event.currentTarget.value = '';
                     if (file) void read(file);
                 }} />
+                <FileJson className="size-5 shrink-0 text-primary-ink" aria-hidden="true" />
+                <span className="min-w-0 flex-1 wrap-anywhere text-sm">
+                    <strong className="block font-semibold">{fileName || 'JSON 파일'}</strong>
+                    {!fileName && <span className="text-xs text-muted">최대 10MB</span>}
+                </span>
+                <span aria-hidden="true" className="btn btn-outline min-h-10 shrink-0 peer-disabled:opacity-50">
+                    <Upload className="size-4" />{busy ? '처리 중…' : fileName ? '파일 바꾸기' : '파일 선택'}
+                </span>
             </label>
             {error && <p role="alert" className="text-sm text-danger">{error}</p>}
             {rows.map(({ id, entry, choice }, index) => {
                 const target = entry.matches.find(match => match.id === choice.target);
                 const disabled = busy || results[index]?.ok;
-                return <details key={index} className="rounded-lg border border-line p-3" onToggle={event => {
+                return <div key={index} className={`grid min-w-0 items-start rounded-xl border p-3 ${entry.matches.length
+                    ? 'grid-cols-1' : 'grid-cols-[auto_minmax(0,1fr)] gap-x-2'} ${choice.create ? 'border-primary/40 bg-primary-soft/40' : 'border-line'}`}>
+                    {!entry.matches.length && <label className="grid size-11 -m-1 shrink-0 cursor-pointer place-items-center rounded-lg hover:bg-bg" title="새 초안으로 등록">
+                        <input type="checkbox" checked={choice.create} disabled={disabled}
+                            aria-label={`${entry.place.name} 새 초안으로 등록`}
+                            onChange={event => choose(index, { ...choice, create: event.target.checked })} />
+                    </label>}
+                    <details className="group min-w-0" onToggle={event => {
                     if (entry.matches.length) return;
                     const open = event.currentTarget.open;
                     setExpanded(previous => {
@@ -119,12 +138,14 @@ export function CatalogImportDialog({ drafts, regions, onChange, onClose, backTo
                         return next;
                     });
                 }}>
-                    <summary className="cursor-pointer wrap-anywhere font-semibold">{entry.place.name}
+                    <summary className="flex min-w-0 cursor-pointer list-none items-start justify-between gap-2 rounded-md [&::-webkit-details-marker]:hidden">
+                        <span className="min-w-0 wrap-anywhere font-semibold">{entry.place.name}
                         <span className="ml-2 text-sm font-normal text-muted">{results[index]?.message ?? (entry.matches.length ? `일치 가능 ${entry.matches.length}곳` : '신규 장소')}</span>
                         {!entry.matches.length && <span className="mt-1 block text-sm font-normal text-muted">
                             {[placeCategoryLabel(entry.place.category), entry.place.local_name, entry.place.address].filter(Boolean).join(' · ')}
-                            {choice.create && !results[index] && <span className="ml-2 font-semibold text-primary-ink">등록 선택됨</span>}
                         </span>}
+                        </span>
+                        <ChevronDown className="mt-0.5 size-4 shrink-0 text-muted group-open:rotate-180" aria-hidden="true" />
                     </summary>
                     <fieldset className="mt-3 grid gap-2" disabled={disabled}>
                         {entry.matches.length ? <label className="grid gap-1 text-sm">반영할 기존 장소
@@ -134,9 +155,7 @@ export function CatalogImportDialog({ drafts, regions, onChange, onClose, backTo
                                     {[match.name, match.local_name, match.address || (match.lat != null ? `${match.lat}, ${match.lng}` : ''), match.trashed_at ? '휴지통' : ''].filter(Boolean).join(' · ')}
                                 </option>)}
                             </select>
-                        </label> : <label className="flex items-center gap-2 text-sm">
-                            <input type="checkbox" checked={choice.create} onChange={event => choose(index, { ...choice, create: event.target.checked })} /> 새 초안으로 등록
-                        </label>}
+                        </label> : null}
                         {entry.regionNote && <p className="text-sm text-muted">{entry.regionNote}</p>}
                         {!entry.matches.length && expanded.has(index) && <div className="grid gap-1.5">
                             <span className="text-sm font-semibold">등록할 지역</span>
@@ -161,7 +180,8 @@ export function CatalogImportDialog({ drafts, regions, onChange, onClose, backTo
                     {!entry.matches.length && expanded.has(index) && <div className="mt-3">
                         <CatalogImportPreview id={id} place={entry.place} regions={regions} />
                     </div>}
-                </details>;
+                    </details>
+                </div>;
             })}
         </div>
         <ModalFooter>

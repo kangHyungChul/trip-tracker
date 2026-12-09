@@ -1,10 +1,10 @@
-import { useState, type FormEvent } from 'react';
-import { ChevronRight, Copy, Pencil, Trash2 } from 'lucide-react';
+import { useRef, useState, type FormEvent } from 'react';
+import { ArrowLeft, Check, ChevronRight, Copy, MapPin, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useCatalogRegions } from '../hooks/useCatalogRegions';
 import { useConfirm } from '../hooks/useConfirm';
 import { errorMessage } from '../lib/errors';
 import { deleteCatalogRegion, saveCatalogRegion } from '../lib/catalogRegionApi';
-import { Modal, ModalFooter, ModalHead } from './Modal';
+import { Modal, ModalHead } from './Modal';
 
 const messages: Record<string, string> = {
     '23505': '같은 단계에 이미 이 이름이 있습니다.',
@@ -24,6 +24,8 @@ export function ManageCatalogRegions({ onClose, backTo }: { onClose: () => void;
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const [feedback, setFeedback] = useState('');
+    const [copiedId, setCopiedId] = useState('');
+    const nameInput = useRef<HTMLInputElement>(null);
     const selected = regions.find(region => region.key === parent);
     const scope = selected ? '소지역' : '대지역';
     const rows: { id: string; name: string; count?: number }[] = selected
@@ -40,12 +42,14 @@ export function ManageCatalogRegions({ onClose, backTo }: { onClose: () => void;
         setParent(id);
         resetForm();
         setFeedback('');
+        setCopiedId('');
     }
 
     async function change(operation: () => Promise<void>, success: string) {
         setBusy(true);
         setError('');
         setFeedback('');
+        setCopiedId('');
         try {
             await operation();
             await reload();
@@ -77,61 +81,78 @@ export function ManageCatalogRegions({ onClose, backTo }: { onClose: () => void;
         try {
             await navigator.clipboard.writeText(id);
             setError('');
+            setCopiedId(id);
             setFeedback(`‘${name}’ ID를 복사했습니다.`);
         } catch {
             setFeedback('');
+            setCopiedId('');
             setError('ID를 자동으로 복사하지 못했습니다. 목록에서 ID 텍스트를 선택해 복사해 주세요.');
         }
     }
 
     const close = () => { if (!busy) onClose(); };
+    const rowAction = 'grid size-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink disabled:opacity-50';
 
     return <Modal open onClose={close} onCancel={close} labelledBy="catalog-regions-title">
-        <ModalHead id="catalog-regions-title" title="지역 관리" onClose={close} backTo={backTo} />
-        <div className="grid gap-4 p-5">
-            <div className="flex flex-wrap items-center gap-2">
-                {selected && <button type="button" className="btn btn-outline" disabled={busy} onClick={() => openParent('')}>← 대지역 목록</button>}
-                <h3 className="text-base font-semibold">{selected ? selected.label + ' 소지역' : '대지역 목록'}</h3>
+        <div className="sticky top-0 z-10 bg-paper">
+            <ModalHead id="catalog-regions-title" title="지역 관리" onClose={close} backTo={backTo} />
+        </div>
+        <div className="grid gap-4 px-4 py-4 sm:gap-5 sm:px-6">
+            <div className="grid min-w-0 gap-1">
+                {selected && <button type="button" className="-ml-2 flex min-h-11 items-center gap-1.5 justify-self-start rounded-lg px-2 text-sm font-semibold text-primary-ink hover:bg-primary-soft"
+                    disabled={busy} onClick={() => openParent('')}><ArrowLeft className="size-4" aria-hidden="true" />대지역 목록</button>}
+                <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                    <h3 className="min-w-0 wrap-anywhere text-base font-bold">{selected ? selected.label + ' 소지역' : '대지역 목록'}</h3>
+                    <span className="text-xs tabular-nums text-muted">{rows.length}개</span>
+                </div>
             </div>
-            {!selected && <p className="text-sm text-muted">대지역을 추가한 뒤 목록에서 선택하면 소지역을 관리할 수 있습니다.</p>}
-            <ul className="max-h-64 divide-y divide-line overflow-auto rounded-lg border border-line px-3">
-                {rows.length === 0 && <li className="py-3 text-sm text-muted">등록된 {scope}이 없습니다.</li>}
-                {rows.map(row => <li key={row.id} className="grid py-1">
-                    <div className="flex items-center gap-1">
+            <form onSubmit={submit} className="grid min-w-0 gap-2 rounded-xl bg-bg p-3 sm:p-4">
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                    <label htmlFor="catalog-region-name" className="text-sm font-semibold">{editing ? scope + ' 이름 수정' : '새 ' + scope + ' 이름'}</label>
+                    {editing && <button type="button" className="min-h-8 rounded-md px-2 text-xs font-medium text-muted hover:bg-sunken" disabled={busy} onClick={resetForm}>수정 취소</button>}
+                </div>
+                <div className="flex min-w-0 flex-wrap items-stretch gap-2">
+                    <input ref={nameInput} id="catalog-region-name" className="place-field min-h-11 min-w-28 flex-1 scroll-mt-24" required maxLength={80} disabled={busy}
+                        value={label} onChange={event => { setLabel(event.target.value); setFeedback(''); setCopiedId(''); }} />
+                    <button type="submit" className="btn btn-primary min-h-11 shrink-0" disabled={busy || !label.trim()}>
+                        {!editing && <Plus className="size-4 shrink-0" aria-hidden="true" />}
+                        {busy ? '처리 중…' : editing ? '이름 저장' : scope + ' 추가'}
+                    </button>
+                </div>
+            </form>
+            {error && <p role="alert" className="wrap-anywhere text-sm text-danger">{error}</p>}
+            <p role="status" className={feedback ? 'text-sm text-primary-ink' : 'sr-only'}>{feedback}</p>
+            <ul aria-label={scope + ' 목록'} className="divide-y divide-line border-y border-line">
+                {rows.length === 0 && <li className="flex items-center gap-2 py-5 text-sm text-muted">
+                    <MapPin className="size-4 shrink-0" aria-hidden="true" />등록된 {scope}이 없습니다.
+                </li>}
+                {rows.map(row => <li key={row.id} className={`grid min-w-0 gap-0.5 py-2 ${editing === row.id ? 'bg-primary-soft/50' : ''}`}>
+                    <div className="flex items-center gap-0.5">
                         {selected
                             ? <span className="min-w-0 flex-1 py-2 text-sm font-medium wrap-anywhere">{row.name}</span>
-                            : <button type="button" disabled={busy} className="flex min-h-10 min-w-0 flex-1 items-center gap-2 text-left text-sm font-semibold" onClick={() => openParent(row.id)}>
+                            : <button type="button" disabled={busy} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg text-left text-sm font-semibold hover:text-primary-ink" onClick={() => openParent(row.id)}>
                                 <span className="min-w-0 wrap-anywhere">{row.name}</span>
-                                {row.count !== undefined && <span className="shrink-0 text-xs text-muted">{row.count}개</span>}
-                                <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
+                                {row.count !== undefined && <span className="shrink-0 text-xs font-normal text-muted">소지역 {row.count}개</span>}
+                                <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden="true" />
                             </button>}
-                        <button type="button" className="grid size-10 shrink-0 place-items-center hover:text-primary-ink" disabled={busy} aria-label={row.name + ' 이름 수정'}
-                            onClick={() => { resetForm(); setEditing(row.id); setLabel(row.name); setFeedback(''); }}><Pencil className="size-4" aria-hidden="true" /></button>
-                        <button type="button" className="grid size-10 shrink-0 place-items-center text-danger" disabled={busy} aria-label={row.name + ' 삭제'}
+                        <button type="button" className={rowAction} disabled={busy} aria-label={row.name + ' 이름 수정'}
+                            onClick={() => {
+                                setError(''); setEditing(row.id); setLabel(row.name); setFeedback(''); setCopiedId('');
+                                nameInput.current?.focus();
+                            }}><Pencil className="size-4" aria-hidden="true" /></button>
+                        <button type="button" className={`${rowAction} hover:text-danger`} disabled={busy} aria-label={row.name + ' 삭제'}
                             onClick={() => void remove(row.id, row.name)}><Trash2 className="size-4" aria-hidden="true" /></button>
                     </div>
-                    <div className="flex min-w-0 items-center gap-2 text-xs text-muted">
+                    <div className="flex min-w-0 items-center gap-2 rounded-lg bg-bg pl-2.5 text-xs text-muted">
                         <span className="shrink-0 font-medium">{selected ? 'area_id' : 'region_id'}</span>
                         <code className="min-w-0 flex-1 wrap-anywhere select-all">{row.id}</code>
-                        <button type="button" className="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-bg hover:text-primary-ink"
+                        <button type="button" className={rowAction}
                             disabled={busy} aria-label={`${row.name} ID 복사`} onClick={() => void copyId(row.id, row.name)}>
-                            <Copy className="size-4" aria-hidden="true" />
+                            {copiedId === row.id ? <Check className="size-4 text-primary-ink" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
                         </button>
                     </div>
                 </li>)}
             </ul>
-            <form onSubmit={submit} className="grid gap-2">
-                <label className="place-field-label">{scope} 이름
-                    <input className="place-field" required maxLength={80} disabled={busy} value={label} onChange={event => { setLabel(event.target.value); setFeedback(''); }} />
-                </label>
-                <div className="flex flex-wrap justify-end gap-2">
-                    {editing && <button type="button" className="btn btn-outline" disabled={busy} onClick={resetForm}>수정 취소</button>}
-                    <button type="submit" className="btn btn-primary" disabled={busy || !label.trim()}>{editing ? '이름 저장' : scope + ' 추가'}</button>
-                </div>
-            </form>
-            {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-            {feedback && <p role="status" className="text-sm text-primary-ink">{feedback}</p>}
         </div>
-        <ModalFooter><button type="button" className="btn btn-outline" disabled={busy} onClick={close}>닫기</button></ModalFooter>
     </Modal>;
 }
