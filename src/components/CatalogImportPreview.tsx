@@ -5,11 +5,13 @@ import { catalogPlaceMarker, type CatalogPlace } from '../lib/placeCatalog';
 import { CatalogPlaceDetail } from './CatalogPlaceDetail';
 import { PlaceMarker } from './PlaceMarker';
 import { PlacePositionMap } from './PlacePositionMap';
+import type { CatalogImage } from '../lib/catalogImages';
 
-export function CatalogImportPreview({ id, place, regions }: {
+export function CatalogImportPreview({ id, place, regions, images }: {
     id: string;
     place: CatalogImportEntry['place'];
     regions: readonly Region[];
+    images?: readonly CatalogImage[];
 }) {
     const preview: CatalogPlace = {
         local_name: '', aliases: '', address: '', description: '', hours: '', website: '',
@@ -38,6 +40,6 @@ export function CatalogImportPreview({ id, place, regions }: {
                 <dd className="wrap-anywhere whitespace-pre-line text-muted">{value}</dd>
             </div>)}
         </dl>
-        <CatalogPlaceDetail place={preview} />
+        <CatalogPlaceDetail place={preview} images={images} />
     </section>;
 }

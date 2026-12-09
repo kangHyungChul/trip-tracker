@@ -20,9 +20,10 @@ interface Props {
     onLocated?: () => void;
     onCategoryChange?: (category: CandidateCategory) => void;
     reportMode?: 'new' | 'location';
+    editMetadata?: boolean;
 }
 
-export function PlaceRegistrationFields({ initial, bias, showAddress, regionFields, catalogMapLink, mapIcon, onLocated, onCategoryChange, reportMode }: Props) {
+export function PlaceRegistrationFields({ initial, bias, showAddress, regionFields, catalogMapLink, mapIcon, onLocated, onCategoryChange, reportMode, editMetadata }: Props) {
     const [name, setName] = useState(initial?.name ?? '');
     const [address, setAddress] = useState(initial?.address ?? '');
     const [category, setCategory] = useState<CandidateCategory>(initial?.category ?? 'sightseeing');
@@ -102,7 +103,7 @@ export function PlaceRegistrationFields({ initial, bias, showAddress, regionFiel
                     </select>
                 </label>}
             </div>}
-            {!reportMode && <input type="hidden" name="address" value={address} />}
+            {!reportMode && !editMetadata && <input type="hidden" name="address" value={address} />}
             {regionFields}
             <section aria-label="지도 위치" className="grid min-w-0 gap-3 rounded-xl border border-line bg-paper p-3 sm:p-4">
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
@@ -115,7 +116,7 @@ export function PlaceRegistrationFields({ initial, bias, showAddress, regionFiel
                         장소 열기<span className="sr-only"> (Google 지도, 새 창)</span>
                     </ExternalLink>}
                 </div>
-                {catalogMapLink && <input type="hidden" name="google_maps_url" value={googleMapsUrl} />}
+                {catalogMapLink && !editMetadata && <input type="hidden" name="google_maps_url" value={googleMapsUrl} />}
                 <PlacePositionMap position={position} bias={bias} icon={mapIcon ?? { category }} onSelect={selectMapPlace} />
                 {mapStatus && <p role="status" className="text-sm text-muted">{mapStatus.message}</p>}
                 {mapStatus?.loading && <input type="hidden" name="location_pending" value="1" />}
@@ -127,13 +128,17 @@ export function PlaceRegistrationFields({ initial, bias, showAddress, regionFiel
                         setName(value => value.trim() ? value : place.name.slice(0, 250));
                         if (place.address || place.lat !== latitude || place.lng !== longitude) applyAddress(place.address);
                     }} />
-                {!reportMode && showAddress && <div className="grid gap-0.5 text-sm" aria-live="polite">
+                {!reportMode && showAddress && !editMetadata && <div className="grid gap-0.5 text-sm" aria-live="polite">
                     <span className="font-semibold">주소</span>
                     <p className={address ? 'wrap-anywhere text-ink' : 'text-muted'}>{address || addressNote || '아직 주소가 없습니다.'}</p>
                 </div>}
             </section>
-            {reportMode && <label className={label}>주소 (선택)
+            {(reportMode || editMetadata) && <label className={label}>주소 (선택)
                 <input className={field} name="address" value={address} onChange={event => setAddress(event.target.value)} maxLength={500} />
+            </label>}
+            {editMetadata && <label className={label}>Google 지도 링크 (선택)
+                <input className={field} name="google_maps_url" type="url" maxLength={2000} value={googleMapsUrl}
+                    onChange={event => setGoogleMapsUrl(event.target.value)} />
             </label>}
             <details className="text-sm">
                 <summary className="cursor-pointer font-medium text-muted">좌표 직접 입력</summary>

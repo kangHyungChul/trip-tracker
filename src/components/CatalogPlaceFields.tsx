@@ -10,10 +10,12 @@ import { PlaceRegistrationFields } from './PlaceRegistrationFields';
 import { PlaceIconPicker } from './PlaceIconPicker';
 import type { LatLng } from '../lib/coordinates';
 
-export function CatalogPlaceFields({ place, bias, onChange }: {
+export function CatalogPlaceFields({ place, bias, onChange, importReview = false, stagedMenuFiles }: {
     place: Omit<PlaceDraft, 'id'>;
     bias?: LatLng;
     onChange: () => void;
+    importReview?: boolean;
+    stagedMenuFiles?: readonly (File | undefined)[];
 }) {
     const [category, setCategory] = useState(place.category);
     const [icon, setIcon] = useState(place.icon ?? undefined);
@@ -26,11 +28,12 @@ export function CatalogPlaceFields({ place, bias, onChange }: {
     const fields = categoryPlaceFields(category);
 
     return <>
-        <PlaceRegistrationFields initial={place} bias={bias} showAddress mapIcon={{ category: icon ?? category, color: color ?? DEFAULT_ICON_COLOR }}
+        <PlaceRegistrationFields initial={place} bias={bias} showAddress editMetadata={importReview} mapIcon={{ category: icon ?? category, color: color ?? DEFAULT_ICON_COLOR }}
             onLocated={onChange} onCategoryChange={setCategory}
             catalogMapLink={{ url: place.google_maps_url, localName: place.local_name, website: place.website }}
             regionFields={<>
-                <CatalogRegionFilters assignment value={region} onChange={value => { setRegion(value); onChange(); }} />
+                <CatalogRegionFilters assignment optional={importReview} emptyRegionLabel={importReview ? '미분류 지역' : undefined}
+                    value={region} onChange={value => { setRegion(value); onChange(); }} />
                 <label className="place-field-label">한 줄 설명
                     <input className="place-field min-w-0 text-sm" name="short_description" maxLength={100}
                         defaultValue={place.short_description ?? ''} placeholder="예: 하코다테항을 내려다보는 전망대" />
@@ -58,7 +61,7 @@ export function CatalogPlaceFields({ place, bias, onChange }: {
                     </label>
                 ))}
             </div>
-            {hasCatalogMenu(category) && <CatalogMenuFields initial={catalogMenu(place.category_details)} onChange={onChange} />}
+            {hasCatalogMenu(category) && <CatalogMenuFields key={category} initial={catalogMenu(place.category_details)} stagedFiles={stagedMenuFiles} onChange={onChange} />}
         </Disclosure>}
     </>;
 }

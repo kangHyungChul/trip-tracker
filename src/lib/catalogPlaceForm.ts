@@ -8,6 +8,8 @@ import { googleMapsLink } from './links';
 export function readCatalogPlaceForm(data: FormData, id: string): PlaceDraft {
     const value = (key: string) => String(data.get(key) ?? '').trim();
     if (data.has('location_pending')) throw new Error('장소 정보를 가져온 뒤 다시 시도해 주세요.');
+    const name = value('name');
+    if (!name) throw new Error('장소 이름을 입력해 주세요.');
     const position = parseCoordinateFields(value('lat'), value('lng'));
     if (!position && (value('lat') || value('lng'))) throw new Error('올바른 위도와 경도를 입력해 주세요.');
     const category = value('category');
@@ -30,7 +32,7 @@ export function readCatalogPlaceForm(data: FormData, id: string): PlaceDraft {
     if (mapsInput && !mapsUrl) throw new Error('올바른 Google 지도 링크를 입력해 주세요.');
     return {
         icon: isStopIcon(icon) ? icon : null, icon_color: iconColor(value('icon_color')), category_details: categoryDetails,
-        id, name: value('name'), local_name: value('local_name'),
+        id, name, local_name: value('local_name'),
         region_id: region || null, area_id: region && area ? region + ':' + area : null,
         aliases: value('aliases'), category, address: value('address'),
         lat: position?.lat ?? null, lng: position?.lng ?? null,

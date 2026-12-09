@@ -13,8 +13,7 @@ import { errorMessage } from '../lib/errors';
 import type { CatalogPublication } from '../lib/catalogPublication';
 import type { LatLng } from '../lib/coordinates';
 import type { CatalogPlace, PlaceDraft } from '../lib/placeCatalog';
-import { uploadCatalogImage, validateCatalogImages, type CatalogImage } from '../lib/catalogImages';
-import { catalogMenu } from '../lib/catalogDetails';
+import { catalogMenuFiles, prepareCatalogPlaceMedia, validateCatalogImages, type CatalogImage, type CatalogPlaceMedia } from '../lib/catalogImages';
 import { CatalogImageManager } from './CatalogImageGallery';
 import { CatalogUsage } from './CatalogUsage';
 import type { CatalogReport } from '../lib/catalogWorkspace';
@@ -39,14 +38,15 @@ interface Props {
     onNotice: (message: string) => void;
     onClose: () => void;
     /** 초안이 저장됐으면 true (공개 단계가 실패해도) */
-    onSave: (input: PlaceDraft, publish: boolean, completeReport: boolean) => Promise<boolean>;
-    onDelete: () => void;
-    onArchive: () => void;
-    onToggleClosure: () => void;
+    onSave?: (input: PlaceDraft, publish: boolean, completeReport: boolean) => Promise<boolean>;
+    onDelete?: () => void;
+    onArchive?: () => void;
+    onToggleClosure?: () => void;
     onFinishProposal?: () => void;
+    importReview?: { media?: CatalogPlaceMedia; onStage: (place: PlaceDraft, media: CatalogPlaceMedia) => void };
 }
 
-export function CatalogPlaceEditor({ editorId, draft, proposal, status, bias, busy: saving, feedback, onNotice, onClose, onSave, onDelete, onArchive, onToggleClosure, onFinishProposal }: Props) {
+export function CatalogPlaceEditor({ editorId, draft, proposal, status, bias, busy: saving, feedback, onNotice, onClose, onSave, onDelete, onArchive, onToggleClosure, onFinishProposal, importReview }: Props) {
     const confirm = useConfirm();
     const form = useRef<HTMLFormElement>(null);
     const [dirty, setDirty] = useState(false);
@@ -58,7 +58,8 @@ export function CatalogPlaceEditor({ editorId, draft, proposal, status, bias, bu
     }, [dirty, editorId]);
     const [revision, setRevision] = useState(0);
     const [preview, setPreview] = useState<CatalogPlace>();
-    const [images, setImages] = useState<CatalogImage[]>(() => draft?.image_paths?.map(path => ({ path })) ?? []);
+    const initialImages = () => [...(importReview?.media?.photos ?? draft?.image_paths?.map(path => ({ path })) ?? [])];
+    const [images, setImages] = useState<CatalogImage[]>(initialImages);
     const [uploading, setUploading] = useState(false);
     const objectUrls = useRef(new Set<string>());
     const staged = useRef<{ id: string; uploads: WeakMap<File, string> }>(null);
@@ -73,7 +74,7 @@ export function CatalogPlaceEditor({ editorId, draft, proposal, status, bias, bu
         setShownId(editorId);
         setDirty(false);
         setPreview(undefined);
-        setImages(draft?.image_paths?.map(path => ({ path })) ?? []);
+        setImages(initialImages());
     }
     const place = draft ?? (proposal ? { ...blank, name: proposal.place_name, address: proposal.proposed_address ?? '',
         lat: proposal.proposed_lat ?? null, lng: proposal.proposed_lng ?? null } : blank);
@@ -88,7 +89,7 @@ export function CatalogPlaceEditor({ editorId, draft, proposal, status, bias, bu
     async function reset() {
         if (!dirty || !await confirm({ title: '저장하지 않은 변경사항을 초기화할까요?', confirmLabel: '초기화', danger: true })) return;
         setRevision(version => version + 1);
-        setImages(draft?.image_paths?.map(path => ({ path })) ?? []);
+        setImages(initialImages());
         objectUrls.current.forEach(url => URL.revokeObjectURL(url));
         objectUrls.current.clear();
         setDirty(false);
@@ -121,29 +122,12 @@ export function CatalogPlaceEditor({ editorId, draft, proposal, status, bias, bu
         setUploading(true);
         try {
             const input = readCatalogPlaceForm(data, id);
-            const menuFiles = data.getAll('menu_photo_file').filter((_, index) => String(data.getAll('menu_name')[index] ?? '').trim());
-            const menu = catalogMenu(input.category_details);
-            for (const [index, item] of menu.entries()) {
-                const file = menuFiles[index];
-                if (file instanceof File && file.size) {
-                    const path = uploads.get(file) ?? await uploadCatalogImage(id, file);
-                    uploads.set(file, path);
-                    item.photoPath = path;
-                    item.photo = '';
-                }
+            const media = { photos: images, menuFiles: catalogMenuFiles(data, importReview?.media?.menuFiles) };
+            if (importReview) {
+                importReview.onStage(input, media);
+                return;
             }
-            if (input.category_details?.menuItems) input.category_details.menuItems = menu;
-            input.image_paths = [];
-            for (const image of images) {
-                if ('path' in image) {
-                    input.image_paths.push(image.path);
-                    continue;
-                }
-                const path = uploads.get(image.file) ?? await uploadCatalogImage(id, image.file);
-                uploads.set(image.file, path);
-                input.image_paths.push(path);
-            }
-            if (await onSave(input, mode === 'publish', data.has('complete_report'))) {
+            if (onSave && await onSave(await prepareCatalogPlaceMedia(input, media, uploads), mode === 'publish', data.has('complete_report'))) {
                 setDirty(false);
                 staged.current = null;
             }
@@ -174,7 +158,8 @@ export function CatalogPlaceEditor({ editorId, draft, proposal, status, bias, bu
     return (
         <Modal open={editorId !== null} onClose={close} onCancel={close} labelledBy="catalog-editor-title">
             <form ref={form} key={`${editorId}:${revision}`} onChange={() => setDirty(true)} onSubmit={submit}>
-                <ModalHead id="catalog-editor-title" title={draft?.name ?? '새 장소'} subtitle={status ? <PublicationStatus state={status} /> : '아직 저장되지 않은 장소'} onClose={close} />
+                <ModalHead id="catalog-editor-title" title={importReview ? '가져올 초안 편집' : draft?.name ?? '새 장소'}
+                    subtitle={importReview ? draft?.name : status ? <PublicationStatus state={status} /> : '아직 저장되지 않은 장소'} onClose={close} />
                 <div role="tablist" aria-label="편집 화면" className="flex gap-1 border-b border-line px-3 sm:px-4">
                     <button type="button" role="tab" aria-selected={!preview} className={TAB} onClick={() => setPreview(undefined)}>편집</button>
                     <button type="button" role="tab" aria-selected={Boolean(preview)} className={TAB} onClick={showPreview}>미리보기</button>
@@ -187,7 +172,8 @@ export function CatalogPlaceEditor({ editorId, draft, proposal, status, bias, bu
                 <div hidden={Boolean(preview)}>
                     <fieldset disabled={busy} className="grid gap-6 p-4 sm:p-5">
                         {proposedUrl && <ExternalLink href={proposedUrl} className="text-sm text-primary-ink">제보 지도 링크 확인</ExternalLink>}
-                        <CatalogPlaceFields place={place} bias={bias} onChange={() => setDirty(true)} />
+                        <CatalogPlaceFields place={place} bias={bias} importReview={Boolean(importReview)}
+                            stagedMenuFiles={importReview?.media?.menuFiles} onChange={() => setDirty(true)} />
                         <CatalogImageManager images={images} name={place.name || '새 장소'} disabled={busy} onAdd={addImages}
                             onReorder={next => {
                                 setImages(next);
@@ -198,7 +184,7 @@ export function CatalogPlaceEditor({ editorId, draft, proposal, status, bias, bu
                                 setDirty(true);
                             }}
                             onRemove={image => {
-                                if ('preview' in image) { URL.revokeObjectURL(image.preview); objectUrls.current.delete(image.preview); }
+                                if ('preview' in image && objectUrls.current.delete(image.preview)) URL.revokeObjectURL(image.preview);
                                 setImages(current => current.filter(item => item !== image));
                                 setDirty(true);
                             }} />
@@ -221,7 +207,7 @@ export function CatalogPlaceEditor({ editorId, draft, proposal, status, bias, bu
                         {proposal && <label className="flex items-center gap-2 rounded-lg border border-line p-3 text-sm">
                             <input type="checkbox" name="complete_report" defaultChecked /> 저장 후 이 제보를 처리 완료로 표시
                         </label>}
-                        {draft && <section aria-labelledby="catalog-manage-title" className="grid gap-2 border-t border-line pt-4">
+                        {draft && !importReview && <section aria-labelledby="catalog-manage-title" className="grid gap-2 border-t border-line pt-4">
                             <h3 id="catalog-manage-title" className="text-sm font-semibold">장소 관리</h3>
                             <CatalogUsage key={draft.id} id={draft.id} />
                             <Disclosure title="상태 변경">
@@ -242,10 +228,11 @@ export function CatalogPlaceEditor({ editorId, draft, proposal, status, bias, bu
                     {feedback && <div className="w-full">{feedback}</div>}
                     {onFinishProposal && <button type="button" className="btn btn-outline" disabled={busy} onClick={onFinishProposal}>제보 처리만 다시 시도</button>}
                     {/* 휴대폰: 두 버튼을 반씩 / 넓은 화면: 오른쪽 정렬 */}
+                    {importReview ? <button className="btn btn-primary" disabled={busy}>초안에 반영</button> :
                     <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto [&>button]:min-h-10">
                         <button className="btn btn-outline" value="draft" disabled={busy}>초안 저장</button>
                         <button className="btn btn-primary" value="publish" disabled={busy}>{uploading ? '저장 중…' : published ? '변경사항 공개' : '공개하기'}</button>
-                    </div>
+                    </div>}
                 </footer>
             </form>
         </Modal>

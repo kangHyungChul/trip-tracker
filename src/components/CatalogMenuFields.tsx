@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { catalogMenuPhoto, formatCatalogMenuPrice, MAX_CATALOG_MENU_ITEMS, MAX_CATALOG_MENU_NAME, type CatalogMenuItem } from '../lib/catalogDetails';
 
-export function CatalogMenuFields({ initial, onChange }: { initial: CatalogMenuItem[]; onChange: () => void }) {
+export function CatalogMenuFields({ initial, onChange, stagedFiles }: {
+    initial: CatalogMenuItem[]; onChange: () => void; stagedFiles?: readonly (File | undefined)[];
+}) {
     const [items, setItems] = useState(() => initial.map((item, key) => ({
-        ...item, key: String(key), upload: Boolean(item.photoPath),
+        ...item, key: String(key), upload: Boolean(item.photoPath || stagedFiles?.[key]),
     })));
     return (
         <div className="mt-4 grid gap-3 border-t border-line pt-4">
@@ -32,9 +34,11 @@ export function CatalogMenuFields({ initial, onChange }: { initial: CatalogMenuI
                 </label>
                 <label className="gap-1 text-sm" hidden={!item.upload}>메뉴 사진 파일
                     <input key={String(item.upload)} name="menu_photo_file" type="file" accept="image/jpeg,image/png,image/webp" onChange={onChange} />
+                    {item.upload && stagedFiles?.[Number(item.key)] && <span className="block text-xs text-muted">{stagedFiles[Number(item.key)]?.name}</span>}
                     {item.upload && item.photoPath && <span className="block text-xs text-muted">새 파일을 선택하면 기존 사진을 교체합니다.</span>}
                 </label>
                 <input type="hidden" name="menu_photo_path" value={item.upload ? item.photoPath ?? '' : ''} />
+                <input type="hidden" name="menu_staged_photo" value={item.upload && stagedFiles?.[Number(item.key)] ? item.key : ''} />
                 <label className="flex min-h-10 items-center gap-2 text-sm">
                     <input type="checkbox" name="menu_featured" value={index} defaultChecked={item.featured === true} onChange={onChange} />대표 메뉴
                 </label>

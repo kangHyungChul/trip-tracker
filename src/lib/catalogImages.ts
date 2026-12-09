@@ -1,6 +1,6 @@
 import { getMemberClient } from './memberAuth';
 import { catalogMenu, isCatalogMenuPhotoPath } from './catalogDetails';
-import type { CatalogPlace } from './placeCatalog';
+import type { CatalogPlace, PlaceDraft } from './placeCatalog';
 
 export const MAX_CATALOG_IMAGES = 5;
 export const MAX_CATALOG_IMAGE_BYTES = 20 * 1024 * 1024;
@@ -10,6 +10,36 @@ const BUCKET = 'catalog-place-images';
 const EXTENSIONS: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
 export type CatalogImage = { path: string } | { file: File; preview: string };
+export type CatalogPlaceMedia = { photos: readonly CatalogImage[]; menuFiles: readonly (File | undefined)[] };
+
+export function catalogMenuFiles(data: FormData, staged: readonly (File | undefined)[] = []) {
+    const names = data.getAll('menu_name');
+    const pending = data.getAll('menu_staged_photo');
+    return data.getAll('menu_photo_file').flatMap((value, index) => {
+        if (!String(names[index] ?? '').trim()) return [];
+        if (value instanceof File && value.size) return [value];
+        const original = pending[index];
+        return [typeof original === 'string' && original !== '' ? staged[Number(original)] : undefined];
+    });
+}
+
+export async function prepareCatalogPlaceMedia(place: PlaceDraft, media: CatalogPlaceMedia, uploads: WeakMap<File, string>): Promise<PlaceDraft> {
+    async function upload(file: File) {
+        const path = uploads.get(file) ?? await uploadCatalogImage(place.id, file);
+        uploads.set(file, path);
+        return path;
+    }
+    const image_paths: string[] = [];
+    const menu = catalogMenu(place.category_details).map(item => ({ ...item }));
+    for (const [index, file] of media.menuFiles.entries()) {
+        if (!file || !menu[index]) continue;
+        menu[index].photoPath = await upload(file);
+        menu[index].photo = '';
+    }
+    for (const image of media.photos) image_paths.push('path' in image ? image.path : await upload(image.file));
+    return { ...place, image_paths, category_details: place.category_details?.menuItems
+        ? { ...place.category_details, menuItems: menu } : place.category_details };
+}
 
 export function catalogImagePaths(place?: CatalogPlace) {
     return [...(place?.image_paths ?? []), ...catalogMenu(place?.category_details)

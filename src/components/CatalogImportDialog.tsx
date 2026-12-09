@@ -1,21 +1,28 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, FileJson, Upload } from 'lucide-react';
 import { applyCatalogImport } from '../lib/catalogAdmin';
 import { formatCatalogFieldValue, catalogImportChanges, catalogImportHasValue, catalogImportValues, planCatalogImport, type CatalogImportEntry } from '../lib/catalogDataImport';
 import { errorMessage } from '../lib/errors';
 import { dismissCatalogFailure, recordCatalogFailure } from '../lib/catalogWorkspace';
 import type { PlaceDraft } from '../lib/placeCatalog';
+import { prepareCatalogPlaceMedia, type CatalogPlaceMedia } from '../lib/catalogImages';
 import { placeCategoryLabel } from '../lib/placeCategories';
 import type { Region } from '../lib/catalogRegions';
 import { CatalogImportPreview } from './CatalogImportPreview';
 import { CatalogRegionFilters } from './CatalogRegionFilters';
+import { CatalogPlaceEditor } from './CatalogPlaceEditor';
 import { Modal, ModalFooter, ModalHead } from './Modal';
 
 type Choice = { target: string; fields: string[]; create: boolean };
-type Row = { id: string; entry: CatalogImportEntry; choice: Choice };
-type Operation = { index: number; id: string; before: Record<string, unknown> | null; patch: Record<string, unknown> };
+type Row = { id: string; entry: CatalogImportEntry; choice: Choice; media?: CatalogPlaceMedia };
+type Operation = { index: number; id: string; before: Record<string, unknown> | null; patch: Record<string, unknown>; media?: CatalogPlaceMedia };
 const MAX_FILE_BYTES = 10_000_000;
 const idPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+function importDraft(place: CatalogImportEntry['place'], id: string): PlaceDraft {
+    return { local_name: '', aliases: '', address: '', hours: '', website: '', description: '', review_note: '',
+        lat: null, lng: null, ...place, id };
+}
 
 export function CatalogImportDialog({ drafts, regions, onChange, onClose, backTo }: {
     drafts: readonly PlaceDraft[];
@@ -29,11 +36,23 @@ export function CatalogImportDialog({ drafts, regions, onChange, onClose, backTo
     const [expanded, setExpanded] = useState<ReadonlySet<number>>(() => new Set());
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
+    const [editing, setEditing] = useState<number>();
+    const [editorError, setEditorError] = useState('');
+    const photoUrls = useRef(new Map<File, string>());
+    const stagedUploads = useRef(new Map<string, WeakMap<File, string>>());
+    useEffect(() => {
+        const urls = photoUrls.current;
+        return () => { for (const url of urls.values()) URL.revokeObjectURL(url); urls.clear(); };
+    }, []);
     const [results, setResults] = useState<Record<number, { ok: boolean; message: string }>>({});
     const close = () => { if (!busy) onClose(); };
+    const editingRow = editing === undefined ? undefined : rows[editing];
 
     async function read(file: File) {
         setFileName(file.name);
+        for (const url of photoUrls.current.values()) URL.revokeObjectURL(url);
+        photoUrls.current.clear();
+        stagedUploads.current.clear();
         setBusy(true);
         setRows([]);
         setExpanded(new Set());
@@ -56,10 +75,29 @@ export function CatalogImportDialog({ drafts, regions, onChange, onClose, backTo
         setRows(previous => previous.map((row, i) => i === index ? { ...row, choice } : row));
     }
 
-    const operations = rows.flatMap<Operation>(({ entry, choice, id }, index) => {
+    function stage(index: number, place: PlaceDraft, media: CatalogPlaceMedia) {
+        const photos = media.photos.map(image => {
+            if ('path' in image) return image;
+            const preview = photoUrls.current.get(image.file) ?? URL.createObjectURL(image.file);
+            photoUrls.current.set(image.file, preview);
+            return { file: image.file, preview };
+        });
+        setRows(previous => previous.map((row, i) => i === index ? {
+            ...row, media: { ...media, photos }, entry: { ...row.entry, place, regionNote: undefined },
+        } : row));
+        setResults(previous => {
+            if (!previous[index]) return previous;
+            const next = { ...previous };
+            delete next[index];
+            return next;
+        });
+        setEditing(undefined);
+    }
+
+    const operations = rows.flatMap<Operation>(({ entry, choice, id, media }, index) => {
         if (results[index]?.ok) return [];
         const target = entry.matches.find(match => match.id === choice.target);
-        if (!target) return choice.create ? [{ index, id, before: null, patch: catalogImportValues(entry.place, catalogImportChanges(entry.place)) }] : [];
+        if (!target) return choice.create ? [{ index, id, before: null, patch: catalogImportValues(entry.place, catalogImportChanges(entry.place)), media }] : [];
         if (target.trashed_at) return [];
         const fields = catalogImportChanges(entry.place, target).filter(field => choice.fields.includes(field.label));
         if (!fields.length) return [];
@@ -80,7 +118,14 @@ export function CatalogImportDialog({ drafts, regions, onChange, onClose, backTo
             for (const operation of operations) {
                 let result;
                 try {
-                    await applyCatalogImport(batch, operation.id, operation.patch, operation.before);
+                    let patch = operation.patch;
+                    if (operation.media) {
+                        const uploads = stagedUploads.current.get(operation.id) ?? new WeakMap<File, string>();
+                        stagedUploads.current.set(operation.id, uploads);
+                        const place = await prepareCatalogPlaceMedia(importDraft(rows[operation.index].entry.place, operation.id), operation.media, uploads);
+                        patch = catalogImportValues(place, catalogImportChanges(place));
+                    }
+                    await applyCatalogImport(batch, operation.id, patch, operation.before);
                     applied += 1;
                     result = { ok: true, message: '적용 완료' };
                     await dismissCatalogFailure(operation.id).catch(() => undefined);
@@ -96,7 +141,7 @@ export function CatalogImportDialog({ drafts, regions, onChange, onClose, backTo
         } finally { setBusy(false); }
     }
 
-    return <Modal open size="wide" onClose={close} onCancel={close} labelledBy="catalog-import-title">
+    return <><Modal open size="wide" onClose={close} onCancel={close} labelledBy="catalog-import-title">
         <ModalHead id="catalog-import-title" title="JSON 가져오기 및 변경 검토" onClose={close} backTo={backTo} />
         <div className="grid gap-3 p-4">
             <p className="text-sm text-muted">여행 v3 JSON과 관리자 장소 백업을 지원합니다. 적용할 장소와 항목을 선택하세요. 신규 장소는 비공개 초안으로 등록됩니다.</p>
@@ -117,7 +162,7 @@ export function CatalogImportDialog({ drafts, regions, onChange, onClose, backTo
                 </span>
             </label>
             {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-            {rows.map(({ id, entry, choice }, index) => {
+            {rows.map(({ id, entry, choice, media }, index) => {
                 const target = entry.matches.find(match => match.id === choice.target);
                 const disabled = busy || results[index]?.ok;
                 return <div key={index} className={`grid min-w-0 items-start rounded-xl border p-3 ${entry.matches.length
@@ -177,8 +222,15 @@ export function CatalogImportDialog({ drafts, regions, onChange, onClose, backTo
                             </span>
                         </label>)}
                     </fieldset>
-                    {!entry.matches.length && expanded.has(index) && <div className="mt-3">
-                        <CatalogImportPreview id={id} place={entry.place} regions={regions} />
+                    {!entry.matches.length && expanded.has(index) && <div className="mt-3 grid gap-2">
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                            {media && !results[index]?.ok && <span className="text-xs text-muted">편집한 내용 반영됨</span>}
+                            <button type="button" className="btn btn-outline min-h-11" disabled={disabled} onClick={() => {
+                                setEditorError('');
+                                setEditing(index);
+                            }}>초안 편집</button>
+                        </div>
+                        <CatalogImportPreview id={id} place={entry.place} regions={regions} images={media?.photos} />
                     </div>}
                     </details>
                 </div>;
@@ -190,5 +242,11 @@ export function CatalogImportDialog({ drafts, regions, onChange, onClose, backTo
                 {busy ? '처리 중…' : `${operations.length}곳 선택 적용`}
             </button>
         </ModalFooter>
-    </Modal>;
+    </Modal>
+    {editingRow && editing !== undefined && <CatalogPlaceEditor key={editing} editorId={editingRow.id}
+        draft={importDraft(editingRow.entry.place, editingRow.id)} busy={false}
+        feedback={editorError && <p role="alert" className="text-sm text-danger">{editorError}</p>}
+        onNotice={setEditorError} onClose={() => setEditing(undefined)}
+        importReview={{ media: editingRow.media, onStage: (place, media) => stage(editing, place, media) }} />}
+    </>;
 }

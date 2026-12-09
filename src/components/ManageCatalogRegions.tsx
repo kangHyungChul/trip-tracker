@@ -122,11 +122,11 @@ export function ManageCatalogRegions({ onClose, backTo }: { onClose: () => void;
             </form>
             {error && <p role="alert" className="wrap-anywhere text-sm text-danger">{error}</p>}
             <p role="status" className={feedback ? 'text-sm text-primary-ink' : 'sr-only'}>{feedback}</p>
-            <ul aria-label={scope + ' 목록'} className="divide-y divide-line border-y border-line">
+            <ul aria-label={scope + ' 목록'} className="grid gap-2.5">
                 {rows.length === 0 && <li className="flex items-center gap-2 py-5 text-sm text-muted">
                     <MapPin className="size-4 shrink-0" aria-hidden="true" />등록된 {scope}이 없습니다.
                 </li>}
-                {rows.map(row => <li key={row.id} className={`grid min-w-0 gap-0.5 py-2 ${editing === row.id ? 'bg-primary-soft/50' : ''}`}>
+                {rows.map(row => <li key={row.id} className={`grid min-w-0 gap-0.5 rounded-xl border p-2.5 ${editing === row.id ? 'border-primary bg-primary-soft/50' : 'border-line bg-paper'}`}>
                     <div className="flex items-center gap-0.5">
                         {selected
                             ? <span className="min-w-0 flex-1 py-2 text-sm font-medium wrap-anywhere">{row.name}</span>
