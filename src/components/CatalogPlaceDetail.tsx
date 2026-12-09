@@ -9,6 +9,11 @@ import type { CatalogImage } from '../lib/catalogImages';
 /** 장소 상세의 바로가기 버튼 모양 (지도 열기·공식 사이트·저장) */
 export const PLACE_ACTION = 'flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-lg border border-line bg-paper px-1 py-2 text-xs font-semibold text-ink hover:bg-bg disabled:opacity-50';
 
+export function PlaceShortDescription({ text }: { text?: string }) {
+    const summary = text?.trim();
+    return summary ? <p className="line-clamp-2 min-w-0 wrap-anywhere text-sm leading-snug text-muted" title={summary}>{summary}</p> : null;
+}
+
 function catalogFacts(place: CatalogPlace, embedded: boolean, hideAddress = false) {
     return ([
         ['소개', place.description],

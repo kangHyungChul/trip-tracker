@@ -10,6 +10,7 @@ it('내보낸 장소 목록을 기존 여행 JSON 검증기와 관리자 가져�
         address: '函館市', lat: 41.77, lng: 140.73, description: '설명', hours: '09:00–18:00',
         website: 'https://example.com/', google_maps_url: 'https://www.google.com/maps?cid=123', review_note: '내부 메모',
         region_id: 'hakodate', area_id: 'hakodate:bay',
+        short_description: '항구가 내려다보이는 카페',
     };
     const json = catalogExportTrip([place]);
     const decoded = JSON.parse(JSON.stringify(json));
@@ -18,12 +19,14 @@ it('내보낸 장소 목록을 기존 여행 JSON 검증기와 관리자 가져�
         catalogPlaceId: place.id, lat: place.lat, lng: place.lng,
         googleMapsUrl: place.google_maps_url,
         region_id: 'hakodate', area_id: 'hakodate:bay',
+        short_description: place.short_description,
     }]);
     expect(catalogDraftsFromTrip(decoded, [])).toMatchObject([{
         name: place.name, local_name: place.local_name, category: place.category, lat: place.lat, lng: place.lng,
         google_maps_url: place.google_maps_url,
     }]);
     expect(planCatalogImport(decoded, [])[0].place).toMatchObject({ region_id: 'hakodate', area_id: 'hakodate:bay' });
+    expect(planCatalogImport(decoded, [])[0].place.short_description).toBe(place.short_description);
 });
 
 it('Excel 통합 문서를 생성한다', async () => {

@@ -21,6 +21,7 @@ export interface CatalogPlaceOverrides {
     catalogIconColor?: string;
     region_id?: string | null;
     area_id?: string | null;
+    short_description?: string;
 }
 
 /** 여행 전체에서 관리하는 장소 후보 */

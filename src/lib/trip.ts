@@ -60,6 +60,10 @@ function catalogOverrides(value: Record<string, unknown>, message: string) {
     if (value.catalogIconColor !== undefined && !isIconColor(value.catalogIconColor)) throw new Error(message);
     const region = value.region_id;
     const area = value.area_id;
+    const shortDescription = value.short_description;
+    if (shortDescription !== undefined && (typeof shortDescription !== 'string' || shortDescription.length > 100 || /[\r\n]/.test(shortDescription))) {
+        throw new Error('장소의 한 줄 설명은 줄바꿈 없이 100자 이내로 입력해 주세요.');
+    }
     if (region != null && (typeof region !== 'string' || !/^[a-z0-9-]{1,64}$/.test(region))) throw new Error('장소의 대지역 ID를 확인해 주세요.');
     if (area != null && (typeof area !== 'string' || typeof region !== 'string'
         || !area.startsWith(region + ':') || !/^[a-z0-9-]{1,64}$/.test(area.slice(region.length + 1)))) {
@@ -73,6 +77,7 @@ function catalogOverrides(value: Record<string, unknown>, message: string) {
         ...(value.catalogIconColor !== undefined ? { catalogIconColor: value.catalogIconColor } : {}),
         ...(region !== undefined ? { region_id: region } : {}),
         ...(area !== undefined ? { area_id: area } : {}),
+        ...(shortDescription !== undefined ? { short_description: shortDescription } : {}),
     };
 }
 

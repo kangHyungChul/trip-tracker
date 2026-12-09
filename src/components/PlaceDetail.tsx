@@ -3,7 +3,7 @@
 import { useState, type FormEvent, type Ref } from 'react';
 import { Bookmark, CalendarPlus, MapPin, Pencil, X } from 'lucide-react';
 import { PlaceCategoryIcon } from './PlaceCategoryIcon';
-import { CatalogPlaceDetail, PLACE_ACTION } from './CatalogPlaceDetail';
+import { CatalogPlaceDetail, PLACE_ACTION, PlaceShortDescription } from './CatalogPlaceDetail';
 import type { TripTarget } from '../hooks/useTripTarget';
 import { distanceKilometers } from '../lib/coordinates';
 import { errorMessage } from '../lib/errors';
@@ -26,9 +26,12 @@ export function PlaceDetailHeading({ place, onClose, closeRef }: {
 }) {
     return <header className="flex min-w-0 items-start gap-2.5 border-b border-line px-4 pt-2 pb-3">
         <div className="mt-1"><PlaceCategoryIcon {...catalogPlaceMarker(place)} /></div>
-        <div className="min-w-0 flex-1 pt-0.5"><h2 className="line-clamp-2 wrap-anywhere font-semibold leading-snug" title={place.name}>{place.name}</h2>
+        <div className="grid min-w-0 flex-1 gap-0.5 pt-0.5">
+            <h2 className="line-clamp-2 wrap-anywhere font-semibold leading-snug" title={place.name}>{place.name}</h2>
             <p className="truncate text-xs text-muted">{[placeCategoryLabel(place.category), place.local_name].filter(Boolean).join(" · ")}</p>
-            {place.address?.trim() && <p className="mt-1 flex items-start gap-1 text-xs text-muted"><MapPin className="size-3.5 shrink-0" aria-hidden="true" /><span className="wrap-anywhere">{place.address}</span></p>}</div>
+            <PlaceShortDescription text={place.short_description} />
+            {place.address?.trim() && <p className="flex items-start gap-1 text-xs text-muted"><MapPin className="size-3.5 shrink-0" aria-hidden="true" /><span className="wrap-anywhere">{place.address}</span></p>}
+        </div>
         <button ref={closeRef} type="button" className="icon-btn size-10 shrink-0" aria-label="상세 닫기" title="닫기" onClick={onClose}><X className="size-5" aria-hidden="true" /></button>
     </header>;
 }

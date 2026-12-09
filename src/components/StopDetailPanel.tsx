@@ -11,7 +11,7 @@ import { gmaps, placeMapsUrl } from '../lib/links';
 import { STOP_ICON_LABELS } from '../lib/stopIcons';
 import { dragScrollRef } from '../lib/dragScroll';
 import { placeCategoryLabel } from '../lib/placeCategories';
-import { CatalogPlaceDetail, hasEmbeddedCatalogDetails } from './CatalogPlaceDetail';
+import { CatalogPlaceDetail, hasEmbeddedCatalogDetails, PlaceShortDescription } from './CatalogPlaceDetail';
 import { CatalogImageStrip } from './CatalogImageGallery';
 import { SourceLink } from './common';
 import { HoursSummary } from './ScheduleExtras';
@@ -32,8 +32,8 @@ interface DetailNav {
 }
 
 /** 상세 머리 공통: 이전·다음 / 닫기 + 종류 줄 + 이름 + 보조 정보 */
-function DetailHeading({ label, title, meta, address, number, total, onBack, onPrev, onNext, backRef }: DetailNav & {
-    label: string; title: string; meta?: ReactNode; address?: string;
+function DetailHeading({ label, title, meta, address, shortDescription, number, total, onBack, onPrev, onNext, backRef }: DetailNav & {
+    label: string; title: string; meta?: ReactNode; address?: string; shortDescription?: string;
 }) {
     return <header className="grid gap-1 border-b border-line px-4 pt-1 pb-4">
         <div className="flex items-center justify-between gap-2">
@@ -52,6 +52,7 @@ function DetailHeading({ label, title, meta, address, number, total, onBack, onP
         </div>
         <p className="text-sm text-muted">{label}</p>
         <h2 className="wrap-anywhere text-xl font-bold leading-snug">{title}</h2>
+        <PlaceShortDescription text={shortDescription} />
         {address?.trim() && <p className="flex items-start gap-1.5 text-sm text-muted">
             <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden="true" /><span className="wrap-anywhere">{address}</span>
         </p>}
@@ -60,9 +61,12 @@ function DetailHeading({ label, title, meta, address, number, total, onBack, onP
 }
 
 /** 일정 상세 머리: 종류·방문 순서 / 이름 / 시간·영업 상태 */
-export function StopDetailHeading({ stop, date, address, ...nav }: DetailNav & { stop: Stop; date: string; address?: string }) {
+type DetailPlace = Pick<CatalogPlace, 'address' | 'short_description'>;
+
+export function StopDetailHeading({ stop, date, place, ...nav }: DetailNav & { stop: Stop; date: string; place?: DetailPlace }) {
     const time = [stop.start && (stop.end ? `${stop.start}–${stop.end}` : stop.start), stop.timeNote].filter(Boolean).join(' · ');
-    return <DetailHeading {...nav} label={`${STOP_ICON_LABELS[stopIconName(stop)]} · ${nav.number}번째 방문`} title={stop.title} address={address}
+    return <DetailHeading {...nav} label={`${STOP_ICON_LABELS[stopIconName(stop)]} · ${nav.number}번째 방문`} title={stop.title} address={place?.address}
+        shortDescription={place?.short_description ?? stop.short_description}
         meta={(time || stop.businessHours) && <>
             {time && <span className="font-semibold">{time}</span>}
             {time && stop.businessHours && <span aria-hidden="true" className="text-faint">·</span>}
@@ -71,9 +75,10 @@ export function StopDetailHeading({ stop, date, address, ...nav }: DetailNav & {
 }
 
 /** 후보 상세 머리: 종류·후보 / 이름 / 일정 포함·위치 상태 */
-export function CandidateDetailHeading({ candidate, scheduled, address, ...nav }: DetailNav & { candidate: Candidate; scheduled: boolean; address?: string }) {
+export function CandidateDetailHeading({ candidate, scheduled, place, ...nav }: DetailNav & { candidate: Candidate; scheduled: boolean; place?: DetailPlace }) {
     const located = candidate.lat !== null && candidate.lng !== null;
-    return <DetailHeading {...nav} label={`${placeCategoryLabel(candidate.category)} · 장소 후보`} title={candidate.name} address={address}
+    return <DetailHeading {...nav} label={`${placeCategoryLabel(candidate.category)} · 장소 후보`} title={candidate.name} address={place?.address}
+        shortDescription={place?.short_description ?? candidate.short_description}
         meta={(scheduled || !located) && <>
             {scheduled && <span className="rounded bg-primary-soft px-1.5 text-xs font-medium text-primary-ink">일정에 있음</span>}
             {!located && <span className="inline-flex items-center gap-1 text-xs text-muted"><MapPinOff className="size-3.5" aria-hidden="true" />위치 미등록</span>}

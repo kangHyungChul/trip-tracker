@@ -105,8 +105,8 @@ export function planCatalogImport(payload: unknown, existing: readonly PlaceDraf
             if (!isRecord(record)) throw new Error(`장소 백업 ${index + 1}번째 항목을 확인해 주세요.`);
             return readBackupPlace(record.draft, index);
         })
-        : catalogDraftsFromTrip(payload, []).map(({ name, category, local_name, aliases, lat, lng, description, hours, website, google_maps_url, region_id, area_id }) =>
-            ({ name, category, local_name, aliases, lat, lng, description, hours, website, google_maps_url, region_id, area_id }));
+        : catalogDraftsFromTrip(payload, []).map(({ name, category, local_name, aliases, lat, lng, description, short_description, hours, website, google_maps_url, region_id, area_id }) =>
+            ({ name, category, local_name, aliases, lat, lng, description, short_description, hours, website, google_maps_url, region_id, area_id }));
     const byId = new Map(existing.map(place => [place.id, place]));
     return places.map(place => {
         const byExactId = place.id && byId.get(place.id);

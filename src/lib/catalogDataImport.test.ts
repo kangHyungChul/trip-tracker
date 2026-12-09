@@ -53,3 +53,13 @@ it('좌표가 같아도 명시적인 미분류나 현재 카탈로그에 지정�
     expect(missing.place).toMatchObject({ region_id: null, area_id: null });
     expect(missing.regionNote).toContain('현재 지역 목록에 없습니다');
 });
+
+it('여행용 JSON에서 한 줄 설명 누락과 명시적 지우기를 구분한다', () => {
+    const existing = { ...draft, short_description: '기존 한 줄 설명' };
+    const withoutSummary = planCatalogImport(catalogExportTrip([draft]), [existing])[0].place;
+    expect(catalogImportChanges(withoutSummary, existing).map(field => field.label)).not.toContain('한 줄 설명');
+    const emptySummary = planCatalogImport(catalogExportTrip([{ ...draft, short_description: '' }]), [existing])[0].place;
+    const fields = catalogImportChanges(emptySummary, existing).filter(field => field.label === '한 줄 설명');
+    expect(catalogImportValues(emptySummary, fields)).toEqual({ short_description: '' });
+    expect(() => planCatalogImport(catalogExportTrip([{ ...draft, short_description: '첫째 줄\n둘째 줄' }]), [])).toThrow(/한 줄 설명/);
+});

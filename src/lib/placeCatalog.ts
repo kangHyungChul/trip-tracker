@@ -74,6 +74,7 @@ export function createCatalogCandidate(current: Trip, place: CatalogPlace): Cand
         ...current.candidates?.find(item => item.id === candidateId),
         id: candidateId, catalogPlaceId: place.id, name: place.name, localQuery: place.local_name,
         region_id: place.region_id, area_id: place.area_id,
+        short_description: place.short_description,
         googleMapsUrl: place.google_maps_url || undefined,
         query: place.address ? place.name + ' ' + place.address : place.name,
         category: place.category, lat: place.lat, lng: place.lng, iconColor: catalogPlaceMarker(place).color,
@@ -124,6 +125,7 @@ export function catalogDraftsFromTrip(payload: unknown, existing: PlaceDraft[]):
             website: safeURL(candidate.source).slice(0, 2000), review_note,
             google_maps_url: googleMapsLink(candidate.googleMapsUrl ?? '') || undefined,
             region_id: candidate.region_id, area_id: candidate.area_id,
+            short_description: candidate.short_description,
         });
     }
 
@@ -136,6 +138,7 @@ export function catalogDraftsFromTrip(payload: unknown, existing: PlaceDraft[]):
             lat: stop.lat, lng: stop.lng, address: '', description: '', hours: '',
             website: safeURL(stop.source).slice(0, 2000), review_note,
             region_id: stop.region_id, area_id: stop.area_id,
+            short_description: stop.short_description,
         });
     }
     return drafts;

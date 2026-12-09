@@ -46,6 +46,7 @@ export function scheduleCandidate(trip: Trip, input: ScheduleCandidateInput) {
         catalogKeepPosition: candidate.catalogKeepPosition,
         catalogIcon: candidate.catalogIcon, catalogIconColor: candidate.catalogIconColor,
         region_id: candidate.region_id, area_id: candidate.area_id,
+        short_description: candidate.short_description,
         fee: candidate.budget, parking: candidate.parking, businessHours: candidate.businessHours,
         note: candidate.note ?? (!candidate.catalogDetached && (candidate.catalogPlaceId || candidate.id.startsWith('catalog-')) ? '' : [candidate.kind, candidate.menu, candidate.hours].filter(Boolean).join('\n')), source: candidate.source,
     };

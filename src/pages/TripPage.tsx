@@ -457,7 +457,7 @@ export function TripPage({ initialTrip }: TripPageProps) {
     const candidateIndex = detailCandidate ? listedCandidates.indexOf(detailCandidate) : -1;
     const detail = detailStop && day ? {
         id: detailStop.id,
-        heading: <StopDetailHeading stop={detailStop} address={catalog.get(detailStop.id)?.address} number={detailIndex + 1} total={visibleStops?.length ?? 0} date={day.date}
+        heading: <StopDetailHeading stop={detailStop} place={catalog.get(detailStop.id)} number={detailIndex + 1} total={visibleStops?.length ?? 0} date={day.date}
             onBack={() => closeUrlPanel('detail')} backRef={detailBackRef}
             onPrev={detailIndex > 0 ? () => openDetail(visibleStops![detailIndex - 1].id) : undefined}
             onNext={visibleStops && detailIndex < visibleStops.length - 1 ? () => openDetail(visibleStops[detailIndex + 1].id) : undefined} />,
@@ -468,7 +468,7 @@ export function TripPage({ initialTrip }: TripPageProps) {
             onEdit={editable ? () => openStopEdit(detailStop.id) : undefined} />,
     } : detailCandidate ? {
         id: detailCandidate.id,
-        heading: <CandidateDetailHeading candidate={detailCandidate} address={catalog.get(detailCandidate.id)?.address} scheduled={trip.days.some(item => isScheduledFrom(item.stops, detailCandidate.id))}
+        heading: <CandidateDetailHeading candidate={detailCandidate} place={catalog.get(detailCandidate.id)} scheduled={trip.days.some(item => isScheduledFrom(item.stops, detailCandidate.id))}
             number={candidateIndex + 1} total={listedCandidates.length} onBack={() => closeUrlPanel('detail')} backRef={detailBackRef}
             onPrev={candidateIndex > 0 ? () => openCandidateDetail(listedCandidates[candidateIndex - 1].id) : undefined}
             onNext={candidateIndex >= 0 && candidateIndex < listedCandidates.length - 1 ? () => openCandidateDetail(listedCandidates[candidateIndex + 1].id) : undefined} />,
