@@ -1,5 +1,8 @@
-import { Archive, ChevronDown, Clock, Download, GitMerge, LocateFixed, MapPin, MessageSquare, Pencil, SlidersHorizontal, Users } from 'lucide-react';
+import { Archive, ChevronDown, Clock, GitMerge, LocateFixed, MapPin, MessageSquare, Pencil, SlidersHorizontal, Upload, Users } from 'lucide-react';
+import { useId, useState } from 'react';
 import { Dropdown } from './Dropdown';
+
+declare const __TRIP_TRACKER_BUILD__: string;
 
 export type CatalogOperation = 'reports' | 'history' | 'members' | 'regions' | 'trash';
 export type CatalogExport = 'trip-json' | 'backup' | 'excel';
@@ -20,42 +23,56 @@ export function CatalogAdminTools({ onAction, trashCount }: { onAction: (action:
         triggerClassName="btn btn-outline btn-sm"
         panelClassName="mt-1 grid w-52 rounded-xl border border-line bg-paper p-1.5 shadow-pop"
         trigger={<><SlidersHorizontal className="size-4" aria-hidden="true" />운영 관리<ChevronDown className="size-3.5" aria-hidden="true" /></>}>
-        {close => items.map(([action, label, Icon]) => <button key={action} type="button"
+        {close => <>{items.map(([action, label, Icon]) => <button key={action} type="button"
             className="flex min-h-10 items-center gap-2 rounded-lg px-3 text-left text-sm hover:bg-bg"
             onClick={() => { close(); onAction(action); }}>
             <Icon className="size-4 shrink-0 text-muted" aria-hidden="true" />{label}
         </button>)}
+            <span className="mt-1 border-t border-line px-3 py-2 text-xs text-muted">
+                현재 빌드 <code title={__TRIP_TRACKER_BUILD__}>{__TRIP_TRACKER_BUILD__.slice(0, 8) || '개발 모드'}</code>
+            </span>
+        </>}
     </Dropdown>;
 }
 
-export function CatalogListActions({ count, busy, canMerge, onBulk, onCorrect, onMerge, onExport }: {
+export function CatalogListActions({ count, busy, canMerge, onBulk, onCorrect, onMerge, onExport, onImport }: {
     count: number; busy: boolean; canMerge: boolean;
-    onBulk: () => void; onCorrect: () => void; onMerge: () => void; onExport: (format: CatalogExport) => void;
+    onBulk: () => void; onCorrect: () => void; onMerge: () => void; onExport: (format: CatalogExport) => void; onImport: () => void;
 }) {
+    const [expanded, setExpanded] = useState(false);
+    const toolsId = useId();
     const unavailable = busy || count === 0;
-    const actionClass = 'btn btn-outline min-h-10 px-2 text-xs';
-    return <div role="group" aria-label="현재 장소 목록 작업" className="grid gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
+    const actionClass = 'btn btn-outline min-h-10 px-2.5 text-xs';
+    return <div role="group" aria-label="현재 장소 목록 작업">
+        <div className="flex flex-wrap items-center justify-between gap-2">
             <button type="button" className={actionClass} disabled={unavailable} onClick={onBulk}>
                 <Pencil className="size-3.5" aria-hidden="true" />일괄 편집
             </button>
-            <button type="button" className={actionClass} disabled={busy || !canMerge} onClick={onMerge}>
-                <GitMerge className="size-3.5" aria-hidden="true" />중복 병합
+            <button type="button" className={actionClass} aria-expanded={expanded} aria-controls={toolsId} onClick={() => setExpanded(open => !open)}>
+                목록 도구 <ChevronDown className={`size-3.5 ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
             </button>
-            <button type="button" className={actionClass} disabled={unavailable} onClick={onCorrect}>
-                <LocateFixed className="size-3.5" aria-hidden="true" />좌표 보정
-            </button>
-            <details className="group basis-full">
-                <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-lg px-2 text-sm font-medium hover:bg-bg [&::-webkit-details-marker]:hidden">
-                    <Download className="size-4" aria-hidden="true" />현재 목록 내보내기
-                    <span className="ml-auto text-xs tabular-nums text-muted">{count}곳</span>
-                    <ChevronDown className="size-4 text-muted group-open:rotate-180" aria-hidden="true" />
-                </summary>
-                <div className="flex flex-wrap gap-1.5 py-1">
-                    {exportFormats.map(([format, label]) => <button type="button" key={format}
-                        disabled={unavailable} className={actionClass} onClick={() => onExport(format)}>{label}</button>)}
+        </div>
+        <div id={toolsId} hidden={!expanded}>
+            <div className="mt-2 grid gap-3 rounded-xl bg-bg p-3">
+                <div className="flex flex-wrap gap-1.5">
+                    <button type="button" className={actionClass} disabled={busy || !canMerge} onClick={onMerge}>
+                        <GitMerge className="size-3.5" aria-hidden="true" />중복 병합
+                    </button>
+                    <button type="button" className={actionClass} disabled={unavailable} onClick={onCorrect}>
+                        <LocateFixed className="size-3.5" aria-hidden="true" />좌표 보정
+                    </button>
+                    <button type="button" className={actionClass} disabled={busy} onClick={onImport}>
+                        <Upload className="size-3.5" aria-hidden="true" />JSON 가져오기
+                    </button>
                 </div>
-            </details>
+                <div className="grid gap-1.5 border-t border-line pt-2">
+                    <span className="text-xs font-semibold text-muted">현재 목록 내보내기 · {count}곳</span>
+                    <div className="flex flex-wrap gap-1.5">
+                        {exportFormats.map(([format, label]) => <button type="button" key={format}
+                            disabled={unavailable} className={actionClass} onClick={() => onExport(format)}>{label}</button>)}
+                    </div>
+                </div>
+            </div>
         </div>
     </div>;
 }

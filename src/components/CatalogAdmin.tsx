@@ -33,8 +33,6 @@ import { ALL_CATALOG_REGIONS, groupCatalogPlaces, matchesCatalogRegion } from '.
 import { completeNewPlaceReport, setCatalogClosure } from '../lib/catalogWorkspace';
 import type { CatalogReport } from '../lib/catalogWorkspace';
 
-declare const __TRIP_TRACKER_BUILD__: string;
-
 export function CatalogAdmin() {
     const compact = usePlaceSheetLayout();
     const { regions } = useCatalogRegions();
@@ -221,16 +219,12 @@ export function CatalogAdmin() {
 
     return (
         <>
-            <div className="mb-2 flex shrink-0 flex-wrap items-center gap-2 max-md:px-3">
-                <button type="button" className="btn btn-outline btn-sm" onClick={() => openPanel({ type: 'dashboard' })}>작업 현황</button>
-                <button type="button" className="btn btn-outline btn-sm" disabled={busy || loading} onClick={() => openPanel({ type: 'import' })}>JSON 가져오기</button>
+            <div className="mb-2 flex shrink-0 items-center justify-between gap-2 max-md:px-3">
+                <button type="button" className="btn btn-sm bg-primary-soft text-primary-ink hover:bg-sunken" onClick={() => openPanel({ type: 'dashboard' })}>작업 현황</button>
                 <CatalogAdminTools trashCount={trashed.length} onAction={action => {
                     if (action === 'regions' || action === 'trash') openPanel({ type: action });
                     else openTask({ type: 'workspace', section: action });
                 }} />
-                <span className="ml-auto shrink-0 text-xs text-muted">
-                    현재 빌드 <code title={__TRIP_TRACKER_BUILD__}>{__TRIP_TRACKER_BUILD__.slice(0, 8) || '개발 모드'}</code>
-                </span>
             </div>
             {!compact && publicationFilters}
             {feedback && editor === null && <div className="mb-4 shrink-0 max-md:mx-3">{feedback}</div>}
@@ -245,11 +239,9 @@ export function CatalogAdmin() {
             </>} heading={
                     <header className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-3 md:p-4">
                         <h2 className="font-semibold">장소 목록 <span className="text-sm font-normal text-muted">{loading ? '' : visibleDrafts.length}</span></h2>
-                        <div className="flex items-center gap-1">
                         <button type="button" className="btn min-h-10 shrink-0 px-2 text-primary-ink max-md:hover:underline md:bg-primary md:px-3 md:text-white md:hover:bg-primary-hover" disabled={busy || loading} onClick={() => openEditor('')}>
-                            <Plus className="size-4" aria-hidden="true" />새 장소
+                            <Plus className="size-4" aria-hidden="true" />장소 추가
                         </button>
-                        </div>
                     </header>
             }>
                     <div className="grid gap-3 border-b border-line px-3 py-3 md:p-4">
@@ -267,7 +259,8 @@ export function CatalogAdmin() {
                             onCorrect={() => openPanel({ type: 'correction' })}
                             onMerge={() => openPanel({ type: 'merge', pair: [visibleDrafts.some(place => place.id === selection) ? selection
                                 : visibleDrafts.length === 1 ? visibleDrafts[0].id : '', ''] })}
-                            onExport={exportVisible} />
+                            onExport={exportVisible}
+                            onImport={() => openPanel({ type: 'import' })} />
                     </div>
 
                     {loading ? <LoadingSkeleton label="관리자 장소 목록 불러오는 중" count={6} className="p-2" /> : (
