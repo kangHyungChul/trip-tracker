@@ -1,7 +1,7 @@
 import { parseTrip } from './trip';
-import { inferStopIcon, isStopIcon } from './stopIcons';
+import { inferStopIcon, isStopIcon, type StopIcon } from './stopIcons';
 import { DEFAULT_ICON_COLOR, isIconColor } from './iconColors';
-import { catalogCategoryFilter, placeCategoryGroup, stopCategory } from './placeCategories';
+import { catalogCategoryFilter, placeCategoryGroup, placeCategoryIcon, stopCategory, type CatalogCategoryGroup } from './placeCategories';
 import { googleMapsLink, placeMapsUrl, safeURL } from './links';
 import { getMemberClient } from './memberAuth';
 import { scheduleCandidate } from './itinerary';
@@ -15,7 +15,7 @@ export interface CatalogPlace {
     local_name: string;
     aliases: string;
     category: CandidateCategory;
-    icon?: CandidateCategory | null;
+    icon?: StopIcon | null;
     icon_color?: string | null;
     category_details?: CatalogDetails;
     image_paths?: string[];
@@ -34,9 +34,9 @@ export interface CatalogPlace {
 
 export const catalogPlaceMapsUrl = (place: Pick<CatalogPlace, 'name' | 'local_name' | 'address' | 'website' | 'google_maps_url' | 'lat' | 'lng'>) =>
     placeMapsUrl({ ...place, localName: place.local_name, url: place.google_maps_url || place.website });
-export function catalogPlaceMarker(place: Pick<CatalogPlace, 'category' | 'icon' | 'icon_color'>) {
+export function catalogPlaceMarker(place: Pick<CatalogPlace, 'category' | 'icon' | 'icon_color'>, categories?: readonly CatalogCategoryGroup[]) {
     return {
-        category: isStopIcon(place.icon) ? place.icon : place.category,
+        category: isStopIcon(place.icon) ? place.icon : placeCategoryIcon(place.category, categories),
         color: isIconColor(place.icon_color) ? place.icon_color : DEFAULT_ICON_COLOR,
     };
 }
@@ -112,7 +112,7 @@ export function catalogDraftsFromTrip(payload: unknown, existing: PlaceDraft[]):
         const key = draftKey(place);
         if (!place.name || seen.has(key)) return;
         seen.add(key);
-        drafts.push({ ...place, category, icon: place.icon ?? (category !== place.category ? place.category : null) });
+        drafts.push({ ...place, category, icon: place.icon ?? (category !== place.category ? placeCategoryIcon(place.category) : null) });
     }
 
     for (const candidate of trip.candidates ?? []) {

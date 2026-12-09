@@ -4,7 +4,7 @@ import { Dropdown } from './Dropdown';
 
 declare const __TRIP_TRACKER_BUILD__: string;
 
-export type CatalogOperation = 'reports' | 'history' | 'members' | 'regions' | 'trash';
+export type CatalogOperation = 'reports' | 'history' | 'members' | 'regions' | 'categories' | 'trash';
 export type CatalogExport = 'trip-json' | 'backup' | 'excel';
 
 const exportFormats = [
@@ -16,6 +16,7 @@ export function CatalogAdminTools({ onAction, trashCount }: { onAction: (action:
         ['reports', '장소·오류 제보함', MessageSquare],
         ['history', '작업 이력', Clock],
         ['regions', '지역 관리', MapPin],
+        ['categories', '카테고리 관리', Tags],
         ['trash', `장소 휴지통 (${trashCount})`, Archive],
         ['members', '회원 및 권한 관리', Users],
     ] as const;
@@ -82,3 +83,4 @@ export function CatalogListActions({ count, filtered, loading, busy, canMerge, o
         </div>
     </div>;
 }
+import { Tags } from 'lucide-react';

@@ -1,3 +1,4 @@
+import { placeCategoryIcon } from '../lib/placeCategories';
 import { StopDaySelect, type StopDayOptions } from './StopDaySelect';
 import { useState, type FormEvent } from 'react';
 import type { Candidate, CatalogPlaceOverrides, Stop, TravelMode } from '../types';
@@ -45,7 +46,7 @@ function TripPlaceSettingsForm({ item, marker, hasPrevious, dayOptions, onSave, 
     const [targetDayId, setTargetDayId] = useState('');
     const incomingLeg = targetDayId && targetDayId !== dayOptions?.current
         ? Boolean(dayOptions?.days.find(day => day.id === targetDayId)?.stops.length) : hasPrevious;
-    const defaultIcon = marker?.category ?? ('title' in item ? stopIconName(item) : item.category);
+    const defaultIcon = marker?.category ?? ('title' in item ? stopIconName(item) : placeCategoryIcon(item.category));
     function submit(event: FormEvent) {
         event.preventDefault();
         onSave({ note: note.trim(), catalogIcon: icon, catalogIconColor: color, mode }, targetDayId || undefined);

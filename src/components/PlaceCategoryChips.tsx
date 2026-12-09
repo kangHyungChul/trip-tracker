@@ -1,7 +1,5 @@
 import { dragScrollRef } from '../lib/dragScroll';
-import { PLACE_CATEGORIES } from '../lib/placeCategories';
-
-const options = [{ key: '', label: '전체' }, ...PLACE_CATEGORIES];
+import { useCatalogCategories } from '../hooks/useCatalogCategories';
 
 export function PlaceCategoryChips({ value, onChange, disabled, scroll = false, className = '', ariaLabel = '장소 카테고리' }: {
     value: readonly string[];
@@ -11,6 +9,7 @@ export function PlaceCategoryChips({ value, onChange, disabled, scroll = false, 
     className?: string;
     ariaLabel?: string;
 }) {
+    const options = [{ key: '', label: '전체' }, ...useCatalogCategories()];
     return (
         // 가로 스크롤 줄은 PC 에서 마우스로 끌어 넘길 수 있게 합니다. (날짜 탭과 같은 동작)
         <div role="group" aria-label={ariaLabel} ref={scroll ? dragScrollRef : undefined}

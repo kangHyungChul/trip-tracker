@@ -17,6 +17,7 @@ import { memberAuthConfigured } from './lib/memberAuth';
 import { readTrip, type StoredTrip } from './lib/tripStore';
 import { useHashRoute, watchHashNavigation } from './hooks/useHashRoute';
 import { useConfirm } from './hooks/useConfirm';
+import { useLoadCatalogCategories } from './hooks/useCatalogCategories';
 import { HomePage } from './pages/HomePage';
 import { TripPage } from './pages/TripPage';
 import { MemberPage } from './pages/MemberPage';
@@ -24,6 +25,7 @@ import { MemberPage } from './pages/MemberPage';
 const PlacesPage = lazy(() => import('./pages/PlacesPage').then(module => ({ default: module.PlacesPage })));
 
 export default function App() {
+    useLoadCatalogCategories();
     return <MemberAccountProvider><AppRoutes /><AppUpdateNotice /></MemberAccountProvider>;
 }
 

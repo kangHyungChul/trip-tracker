@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { ArrowDownUp, Check, Search, SlidersHorizontal, X } from 'lucide-react';
-import { PLACE_CATEGORIES } from '../lib/placeCategories';
+import { useCatalogCategories } from '../hooks/useCatalogCategories';
 import type { Stop } from '../types';
 import { SortableStopList } from './SortableStopList';
 import { PlaceCategoryChips } from './PlaceCategoryChips';
@@ -30,7 +30,7 @@ export function TripListSection({ stops, candidateCount, layout, view, onViewCha
     const [filtersOpen, setFiltersOpen] = useState(false);
     const phone = layout === 'phone';
     const showChips = !reorder && (!phone || filtersOpen || category.length > 0);
-    const categoryLabel = PLACE_CATEGORIES.filter(item => category.includes(item.key)).map(item => item.label).join(', ');
+    const categoryLabel = useCatalogCategories().filter(item => category.includes(item.key)).map(item => item.label).join(', ');
     return (
         <section className="@container min-w-0">
             {/* 탭 줄 고정 위치: 휴대폰은 바텀시트 목록 맨 위(top-0), 좁은 화면은 상단 바·날짜 탭 아래 */}

@@ -12,7 +12,7 @@ import { PlaceLocator } from './PlaceLocator';
 import type { Candidate } from '../types';
 import { PlaceIconPicker } from './PlaceIconPicker';
 import { PlaceCategoryOptions } from './PlaceCategoryOptions';
-import { placeCategoryGroup } from '../lib/placeCategories';
+import { getCatalogCategories, isPlaceCategory, placeCategoryGroup, placeCategoryIcon } from '../lib/placeCategories';
 import { isStopIcon } from '../lib/stopIcons';
 
 interface CandidateEditDialogProps {
@@ -37,7 +37,8 @@ export function CandidateEditDialog(props: CandidateEditDialogProps) {
 
 function CandidateForm({ candidate, bias, onClose, onSave, onDelete }: CandidateEditDialogProps) {
     // 처음 열릴 때 한 번만 폼 상태를 만듭니다. (새 후보는 빈 값, 좌표 null)
-    const [draft, setDraft] = useState<Omit<Candidate, 'id'> & { id?: string }>(() => (candidate ? clone(candidate) : blankCandidate()));
+    const [draft, setDraft] = useState<Omit<Candidate, 'id'> & { id?: string }>(() => (candidate ? clone(candidate) :
+        { ...blankCandidate(), category: getCatalogCategories()[0]?.key ?? 'other' }));
     const set = <K extends keyof Candidate>(key: K, value: Candidate[K]) => setDraft(prev => ({ ...prev, [key]: value }));
     // 텍스트 입력칸 공통 속성
     const text = (key: 'name' | 'menu' | 'budget' | 'kind' | 'hours' | 'parking' | 'source') => ({
@@ -77,11 +78,11 @@ function CandidateForm({ candidate, bias, onClose, onSave, onDelete }: Candidate
                 />
                 <Field label="장소 이름"><input required {...text('name')} /></Field>
                 <Field label="카테고리">
-                    <select value={placeCategoryGroup(draft.category)?.key ?? 'other'} onChange={event => {
+                    <select value={placeCategoryGroup(draft.category)?.key ?? draft.category} onChange={event => {
                         const selected = event.target.value;
-                        if (isStopIcon(selected)) set('category', selected);
+                        if (isPlaceCategory(selected)) set('category', selected);
                     }}>
-                        <PlaceCategoryOptions />
+                        <PlaceCategoryOptions existing={placeCategoryGroup(draft.category) ? undefined : draft.category} />
                     </select>
                 </Field>
                 <Field label="선정 이유·스타일"><input {...text('kind')} /></Field>
@@ -95,7 +96,9 @@ function CandidateForm({ candidate, bias, onClose, onSave, onDelete }: Candidate
                     <summary className="cursor-pointer text-sm font-semibold">추가 정보</summary>
                     <div className="mt-4">
                         <BusinessHoursFields value={draft.businessHours} onChange={value => set('businessHours', value)} />
-                        <PlaceIconPicker categories={placeCategoryGroup(draft.category)?.categories} value={draft.category} onChange={value => set('category', value)} color={draft.iconColor ?? DEFAULT_CANDIDATE_COLOR} onColorChange={value => set('iconColor', value)} hint="후보 목록과 지도, 일정에 같은 아이콘이 표시됩니다." />
+                        <PlaceIconPicker categories={isStopIcon(draft.category) ? placeCategoryGroup(draft.category)?.categories.filter(isStopIcon) : undefined}
+                            value={draft.catalogIcon ?? placeCategoryIcon(draft.category)} onChange={value => set('catalogIcon', value)}
+                            color={draft.iconColor ?? DEFAULT_CANDIDATE_COLOR} onColorChange={value => set('iconColor', value)} hint="후보 목록과 지도, 일정에 같은 아이콘이 표시됩니다." />
                         <Field label="출처 URL"><input type="url" {...text('source')} /></Field>
                     </div>
                 </details>

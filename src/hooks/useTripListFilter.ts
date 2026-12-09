@@ -1,3 +1,4 @@
+import { useCatalogCategories } from './useCatalogCategories';
 import { useMemo } from 'react';
 import { isStringList, useUrlJson, useUrlText } from './useHashRoute';
 import type { Candidate, Day, Stop } from '../types';
@@ -15,20 +16,21 @@ export function useTripListFilter(day: Day | null, visibleStops: Stop[] | undefi
         && 'route' in value && 'candidates' in value && isStringList(value.route) && isStringList(value.candidates), true);
     const category = categories[view];
     const query = search.trim();
+    const categoryGroups = useCatalogCategories();
     const searchPins = useMemo(() => {
         if ((!query && !category.length) || !day || reorder) return undefined;
         const stops = visibleStops ?? day.stops;
         if (view === 'route') {
-            return new Set(stops.filter((stop, index) => categoryMatches(stopCategory(stop), category)
+            return new Set(stops.filter((stop, index) => categoryMatches(stopCategory(stop), category, categoryGroups)
                 && (!query || stopMatches(stop, query) || stopMatches(day.stops[index], query))).map(stop => stop.id));
         }
-        const matchingCandidates = new Set((candidates ?? []).filter(candidate => categoryMatches(candidate.category, category)
+        const matchingCandidates = new Set((candidates ?? []).filter(candidate => categoryMatches(candidate.category, category, categoryGroups)
             && (!query || candidateMatches(candidate, query))).map(candidate => candidate.id));
         for (const stop of stops) {
             const candidateId = currentCandidateId(stop);
             if (candidateId && matchingCandidates.has(candidateId)) matchingCandidates.add(stop.id);
         }
         return matchingCandidates;
-    }, [category, day, query, reorder, candidates, view, visibleStops]);
+    }, [category, day, query, reorder, candidates, view, visibleStops, categoryGroups]);
     return { view, setView, search, setSearch, categories, setCategories, category, searchPins };
 }

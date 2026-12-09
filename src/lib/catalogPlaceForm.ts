@@ -1,5 +1,6 @@
 import type { PlaceDraft } from './placeCatalog';
 import { isStopIcon } from './stopIcons';
+import { isPlaceCategory, placeCategoryGroup } from './placeCategories';
 import { categoryPlaceFields, hasCatalogMenu, readCatalogMenuForm, type CatalogDetails } from './catalogDetails';
 import { parseCoordinateFields } from './coordinates';
 import { iconColor } from './iconColors';
@@ -13,7 +14,7 @@ export function readCatalogPlaceForm(data: FormData, id: string): PlaceDraft {
     const position = parseCoordinateFields(value('lat'), value('lng'));
     if (!position && (value('lat') || value('lng'))) throw new Error('올바른 위도와 경도를 입력해 주세요.');
     const category = value('category');
-    if (!isStopIcon(category)) throw new Error('카테고리를 선택해 주세요.');
+    if (!isPlaceCategory(category) || !placeCategoryGroup(category)) throw new Error('현재 등록된 카테고리를 선택해 주세요.');
     const categoryDetails: CatalogDetails = Object.fromEntries(categoryPlaceFields(category).flatMap(([key]) => {
         const detail = value('detail_' + key);
         return detail ? [[key, detail]] : [];

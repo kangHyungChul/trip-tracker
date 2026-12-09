@@ -2,6 +2,7 @@ import { catalogDraftsFromTrip, type PlaceDraft } from './placeCatalog';
 import { isRecord } from './record';
 import { isLatLng } from './coordinates';
 import { isStopIcon } from './stopIcons';
+import { isPlaceCategory } from './placeCategories';
 import { isIconColor } from './iconColors';
 import { isCatalogMenuPhotoPath, type CatalogMenuItem } from './catalogDetails';
 import { googleMapsLink } from './links';
@@ -39,7 +40,7 @@ const textFields = ['local_name', 'aliases', 'address', 'description', 'short_de
 
 function readBackupPlace(value: unknown, row: number): CatalogImportEntry['place'] {
     const fail = () => new Error(`장소 백업 ${row + 1}번째 항목의 형식을 확인해 주세요.`);
-    if (!isRecord(value) || typeof value.name !== 'string' || !value.name.trim() || !isStopIcon(value.category)) throw fail();
+    if (!isRecord(value) || typeof value.name !== 'string' || !value.name.trim() || !isPlaceCategory(value.category)) throw fail();
     const place: CatalogImportEntry['place'] = { name: value.name.trim(), category: value.category };
     if (value.id !== undefined) {
         if (typeof value.id !== 'string' || !value.id.trim()) throw fail();

@@ -1,3 +1,4 @@
+import { useCatalogCategories } from '../hooks/useCatalogCategories';
 import { usePlaceSearch } from '../hooks/usePlaceSearch';
 import { closeUrlPanel, isRegion, isStringList, NO_FILTERS, useUrlJson, useUrlText } from '../hooks/useHashRoute';
 import { fetchTripCatalogPlaces } from '../lib/tripCatalog';
@@ -103,13 +104,14 @@ export function PlacesPage({ initialTripId, initialDayId }: { initialTripId?: st
     const categoryFilters = <PlaceCategoryChips value={category} onChange={selectCategory}
         disabled={!memberAuthConfigured || !initialized} scroll />;
 
+    const categoryGroups = useCatalogCategories();
     const visible = useMemo(() => {
-        if (savedOnly) return savedDetails.filter(place => categoryMatches(place.category, category)
+        if (savedOnly) return savedDetails.filter(place => categoryMatches(place.category, category, categoryGroups)
             && matchesCatalogRegion(place, savedRegion, regions)
             && matchesPlaceSearch(placeSearchKeyword(savedKeyword), [place.name, place.local_name, place.aliases, place.address].filter(Boolean)))
             .map(place => ({ place, distance_m: null }));
         return ready && mode === 'viewport' ? places.filter(({ place }) => viewport && isPlaceInViewport(place, viewport)) : places;
-    }, [savedOnly, savedDetails, category, savedKeyword, places, ready, viewport, mode, savedRegion, regions]);
+    }, [savedOnly, savedDetails, category, savedKeyword, places, ready, viewport, mode, savedRegion, regions, categoryGroups]);
     const listLoading = savedOnly ? savedLoading : loading;
     const groups = groupCatalogPlaces(visible.map(({ place, distance_m }) => ({ ...place, distance_m })), regions);
     const displayedRegion = savedOnly ? savedRegion : region;

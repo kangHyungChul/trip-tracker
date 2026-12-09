@@ -19,6 +19,8 @@ import type { SheetSnap } from './BottomSheet';
 import { CatalogPlacesMap } from './CatalogPlacesMap';
 import { CatalogRegionFilters } from './CatalogRegionFilters';
 import { ManageCatalogRegions } from './ManageCatalogRegions';
+import { ManageCatalogCategories } from './ManageCatalogCategories';
+import { useCatalogCategories } from '../hooks/useCatalogCategories';
 import { CatalogCoordinateCorrection } from './CatalogCoordinateCorrection';
 import { CatalogTrashDialog } from './CatalogTrashDialog';
 import { CatalogImportDialog } from './CatalogImportDialog';
@@ -36,6 +38,7 @@ import type { CatalogReport } from '../lib/catalogWorkspace';
 export function CatalogAdmin({ email }: { email?: string }) {
     const compact = usePlaceSheetLayout();
     const { regions } = useCatalogRegions();
+    const categoryGroups = useCatalogCategories();
     const { panel, task, dashboardOpen, taskBackTo, openPanel, openTask, closePanel, closeTask } = useCatalogAdminPanels();
     const toast = useToast();
     const confirm = useConfirm();
@@ -162,11 +165,11 @@ export function CatalogAdmin({ email }: { email?: string }) {
     const editorStatus = draft ? publications.get(draft.id) ?? 'draft' : undefined;
     const query = placeSearchKeyword(filter);
     const visibleDrafts = useMemo(() => drafts.filter(item => {
-        return categoryMatches(item.category, category)
+        return categoryMatches(item.category, category, categoryGroups)
             && matchesCatalogRegion(item, region, regions)
             && (!publication.length || publication.some(status => status === publications.get(item.id)))
             && matchesPlaceSearch(query, [item.name, item.local_name, item.aliases, item.address]);
-    }), [drafts, publications, category, publication, query, region, regions]);
+    }), [drafts, publications, category, publication, query, region, regions, categoryGroups]);
     const groupedDrafts = useMemo(() => groupCatalogPlaces(visibleDrafts, regions), [visibleDrafts, regions]);
     const filtered = Boolean(query || category.length || region.region || publication.length);
 
@@ -229,7 +232,7 @@ export function CatalogAdmin({ email }: { email?: string }) {
                         <ClipboardList className="size-4" aria-hidden="true" />작업 현황
                     </button>
                     <CatalogAdminTools trashCount={trashed.length} onAction={action => {
-                        if (action === 'regions' || action === 'trash') openPanel({ type: action });
+                        if (action === 'regions' || action === 'categories' || action === 'trash') openPanel({ type: action });
                         else openTask({ type: 'workspace', section: action });
                     }} />
                     <a className="btn min-h-10 gap-1 rounded-lg px-2.5 text-sm text-muted hover:bg-sunken" href="#/places">
@@ -285,6 +288,7 @@ export function CatalogAdmin({ email }: { email?: string }) {
             </PlaceMapLayout>
 
             {panel?.type === 'regions' && <ManageCatalogRegions onClose={closePanel} />}
+            {panel?.type === 'categories' && <ManageCatalogCategories onClose={closePanel} />}
             {panel?.type === 'trash' && <CatalogTrashDialog places={trashed} onClose={closePanel} onChange={reload} />}
             {panel?.type === 'import' && <CatalogImportDialog drafts={[...drafts, ...trashed, ...merged]} regions={regions} onClose={closePanel} onChange={reload} />}
             {dashboardOpen && <CatalogAdminDashboard drafts={drafts} trashed={trashed} publications={publications} onClose={closePanel}

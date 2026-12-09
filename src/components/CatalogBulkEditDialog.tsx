@@ -1,3 +1,4 @@
+import { getCatalogCategories, isPlaceCategory, placeCategoryGroup } from '../lib/placeCategories';
 import { useState } from 'react';
 import { useConfirm } from '../hooks/useConfirm';
 import { applyCatalogImport, trashCatalogPlace } from '../lib/catalogAdmin';
@@ -32,7 +33,7 @@ export function CatalogBulkEditDialog({ places, onClose, backTo, onChange }: {
     const confirm = useConfirm();
     const [selected, setSelected] = useState<string[]>([]);
     const [action, setAction] = useState<Action>('category');
-    const [category, setCategory] = useState<CandidateCategory>('sightseeing');
+    const [category, setCategory] = useState<CandidateCategory>(() => getCatalogCategories()[0]?.key ?? 'sightseeing');
     const [icon, setIcon] = useState('');
     const [color, setColor] = useState(DEFAULT_ICON_COLOR);
     const [region, setRegion] = useState({ region: '', area: '' });
@@ -94,7 +95,7 @@ export function CatalogBulkEditDialog({ places, onClose, backTo, onChange }: {
             </label>
             <p className="text-sm text-muted">{message}</p>
             {action === 'category' && <select aria-label="일괄 카테고리" className="place-field" value={category} onChange={event => {
-                if (isStopIcon(event.target.value)) setCategory(event.target.value);
+                if (isPlaceCategory(event.target.value)) setCategory(event.target.value);
             }}><PlaceCategoryOptions /></select>}
             {action === 'region' && <CatalogRegionFilters assignment optional value={region} onChange={setRegion} />}
             {action === 'icon' && <div className="grid grid-cols-[1fr_auto] gap-2">
@@ -120,7 +121,7 @@ export function CatalogBulkEditDialog({ places, onClose, backTo, onChange }: {
             </div>}
         </fieldset>
         <ModalFooter><button type="button" className={action === 'trash' ? 'btn btn-danger' : 'btn btn-primary'}
-            disabled={busy || !picked.length} onClick={() => void apply()}>
+            disabled={busy || !picked.length || (action === 'category' && !placeCategoryGroup(category))} onClick={() => void apply()}>
             {busy ? '처리 중…' : action === 'trash' ? `${picked.length}곳 휴지통으로 이동` : `${picked.length}곳 일괄 적용`}
         </button></ModalFooter>
     </Modal>;

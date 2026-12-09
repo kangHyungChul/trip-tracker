@@ -1,3 +1,4 @@
+import { placeCategoryIcon } from '../lib/placeCategories';
 // 하루 일정을 Google 지도에 표시하는 컴포넌트 (@vis.gl/react-google-maps).
 //  - 방문 장소: 아이콘·번호 핀 + 사용자가 요청한 실제 이동 경로
 //  - 장소 후보: 카테고리 아이콘이 있는 별도 배지
@@ -29,7 +30,7 @@ import { MapFilterDialog } from './MapFilterDialog';
 import type { useRouteCalculation } from '../hooks/useRouteCalculation';
 import type { Candidate, Stop } from '../types';
 import { currentCandidateId, stopDestination, stopPosition } from '../lib/itinerary';
-import { type StopIcon as Category } from '../lib/stopIcons';
+import type { CandidateCategory as Category } from '../types';
 
 /** 지도 포커스 요청. 같은 항목을 다시 눌러도 동작하도록 매번 다른 nonce 를 붙입니다. */
 export interface FocusRequest {
@@ -308,7 +309,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
                                 anchorTop="-50%"
                                 zIndex={selected ? 1000 : 100}
                             >
-                                <PlaceMarker icon={item.candidate.catalogIcon ?? item.candidate.category} color={item.candidate.iconColor} selected={selected} />
+                                <PlaceMarker icon={item.candidate.catalogIcon ?? placeCategoryIcon(item.candidate.category)} color={item.candidate.iconColor} selected={selected} />
                             </AdvancedMarker>
                         );
                     }} />
@@ -327,7 +328,7 @@ function GoogleTripMap({ stops, candidates, selectedId, focusRequest, onSelect, 
                                 <SamePlaceList selectedId={infoItem.id} onPick={id => { const item = infoGroup.find(entry => entry.id === id); if (item) openItem(item); }}
                                     items={infoGroup.map(item => item.type === 'stop'
                                         ? { id: item.id, label: `${item.number}. ${item.stop.title}`, icon: stopIconName(item.stop) }
-                                        : { id: item.id, label: `후보 · ${item.candidate.name}`, icon: item.candidate.catalogIcon ?? item.candidate.category })} />
+                                        : { id: item.id, label: `후보 · ${item.candidate.name}`, icon: item.candidate.catalogIcon ?? placeCategoryIcon(item.candidate.category) })} />
                             </div>}
                             {!stopDetailOpen && <InfoContent item={infoItem} onStopDetail={onStopDetail} onCandidateDetail={onCandidateDetail} />}
                         </InfoWindow>
@@ -367,7 +368,7 @@ function InfoTitle({ item }: { item: MapItem }) {
         <strong className="map-info-title">
             {item.type === 'stop'
                 ? <span className="map-info-no">{item.number}</span>
-                : <PlaceMarker icon={item.candidate.catalogIcon ?? item.candidate.category} color={item.candidate.iconColor} />}
+                : <PlaceMarker icon={item.candidate.catalogIcon ?? placeCategoryIcon(item.candidate.category)} color={item.candidate.iconColor} />}
             <span className="min-w-0">{item.type === 'stop' ? item.stop.title : item.candidate.name}</span>
         </strong>
     );

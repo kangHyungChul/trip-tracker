@@ -12,8 +12,7 @@ import { Modal, ModalFooter, ModalHead } from './Modal';
 import { PlaceLocator } from './PlaceLocator';
 import { StopCreateForm } from './StopCreateForm';
 import { PlaceCategoryOptions } from './PlaceCategoryOptions';
-import { placeCategoryGroup, placeCategoryLabel, stopCategory } from '../lib/placeCategories';
-import { isStopIcon } from '../lib/stopIcons';
+import { isPlaceCategory, placeCategoryGroup, placeCategoryIcon, placeCategoryLabel, stopCategory } from '../lib/placeCategories';
 import { stopIconName } from './StopIcon';
 import { PlaceIconPicker } from './PlaceIconPicker';
 import { BusinessHoursFields } from './BusinessHoursFields';
@@ -138,11 +137,11 @@ function EditForm({ stop, bias, currency, hasPrevious, dayOptions, onClose, onSa
                 />
                 <Field label="장소 이름"><input required {...text('title')} /></Field>
                 <Field label="카테고리">
-                    <select value={placeCategoryGroup(stopCategory(draft))?.key ?? 'other'} onChange={event => {
+                    <select value={placeCategoryGroup(stopCategory(draft))?.key ?? stopCategory(draft)} onChange={event => {
                         const category = event.target.value;
-                        if (isStopIcon(category)) setDraft(previous => ({ ...previous, kind: placeCategoryLabel(category), icon: previous.icon ?? category }));
+                        if (isPlaceCategory(category)) setDraft(previous => ({ ...previous, category, kind: placeCategoryLabel(category), icon: previous.icon ?? placeCategoryIcon(category) }));
                     }}>
-                        <PlaceCategoryOptions />
+                        <PlaceCategoryOptions existing={placeCategoryGroup(stopCategory(draft)) ? undefined : stopCategory(draft)} />
                     </select>
                 </Field>
                 <StopDaySelect options={dayOptions} value={targetDayId} onChange={setTargetDayId} />

@@ -1,3 +1,4 @@
+import { useCatalogCategories } from '../hooks/useCatalogCategories';
 import { matchesPlaceSearch, placeSearchKeyword } from '../lib/placeSearchText';
 import { useMemberAccount } from '../hooks/useMemberAccount';
 import { useSavedPlaces } from '../hooks/useSavedPlaces';
@@ -6,7 +7,8 @@ import type { Candidate } from '../types';
 import { hasCatalogLink } from '../lib/tripCatalog';
 import { catalogPlaceMarker, findPlacesByRegion, type CatalogPlace } from '../lib/placeCatalog';
 import { errorMessage } from '../lib/errors';
-import { categoryMatches } from '../lib/placeCategories';
+import { categoryMatches, placeCategoryIcon } from '../lib/placeCategories';
+import type { StopIcon } from '../lib/stopIcons';
 import { PlaceCategoryChips } from './PlaceCategoryChips';
 import { memberAuthConfigured } from '../lib/memberAuth';
 import { LoadingSkeleton } from './LoadingSkeleton';
@@ -24,6 +26,7 @@ export function RegisteredPlacePicker({ candidates, currency, initialRegion, onC
     target?: 'schedule' | 'candidate';
     onCandidate: (id: string) => void;
 }) {
+    const categoryGroups = useCatalogCategories();
     const { user } = useMemberAccount();
     const [savedOnly, setSavedOnly] = useState(false);
     const { savedDetails, savedError, savedLoading, retry } = useSavedPlaces(user?.id, savedOnly);
@@ -36,16 +39,17 @@ export function RegisteredPlacePicker({ candidates, currency, initialRegion, onC
     const [selectedId, setSelectedId] = useState('');
     const [focusVersion, setFocusVersion] = useState(0);
     const keyword = placeSearchKeyword(query);
-    const catalog = useMemo(() => savedOnly ? savedDetails.filter(place => categoryMatches(place.category, category)
+    const catalog = useMemo(() => savedOnly ? savedDetails.filter(place => categoryMatches(place.category, category, categoryGroups)
         && matchesPlaceSearch(keyword, [place.name, place.local_name, place.aliases, place.address].filter(Boolean))) : results,
-    [savedOnly, savedDetails, category, keyword, results]);
+    [savedOnly, savedDetails, category, keyword, results, categoryGroups]);
     const busy = savedOnly ? savedLoading : pending;
     const selectedPlace = catalog.find(place => 'catalog:' + place.id === selectedId);
-    const local = useMemo(() => candidates.filter(place => !hasCatalogLink(place) && categoryMatches(place.category, category) &&
-        matchesCatalogRegion(place, region) && matchesPlaceSearch(keyword, [place.name, place.query, place.localQuery ?? ''])), [candidates, category, keyword, region]);
+    const local = useMemo(() => candidates.filter(place => !hasCatalogLink(place) && categoryMatches(place.category, category, categoryGroups) &&
+        matchesCatalogRegion(place, region) && matchesPlaceSearch(keyword, [place.name, place.query, place.localQuery ?? ''])), [candidates, category, keyword, region, categoryGroups]);
     const mapPlaces = useMemo(() => [
         ...(!savedOnly ? local : []).map(place => ({
-            id: 'candidate:' + place.id, name: place.name, category: place.category, lat: place.lat, lng: place.lng, icon_color: place.iconColor,
+            id: 'candidate:' + place.id, name: place.name, category: place.category, lat: place.lat, lng: place.lng,
+            icon: place.catalogIcon, icon_color: place.iconColor,
         })),
         ...(!busy ? catalog.map(place => ({ ...place, id: 'catalog:' + place.id })) : []),
     ], [savedOnly, local, busy, catalog]);
@@ -102,7 +106,7 @@ export function RegisteredPlacePicker({ candidates, currency, initialRegion, onC
             label="등록된 장소 지도" className="h-56 sm:h-[min(53dvh,460px)]" />
         <div aria-label="등록된 장소 목록" className="max-h-[40dvh] overflow-y-auto border-t border-line p-2 sm:max-h-[min(53dvh,460px)] sm:border-t-0 sm:border-l">
             {!savedOnly && target === 'schedule' && local.length > 0 && <PickerSection title="이 여행의 장소 후보">
-                {local.map(place => <PickerRow key={place.id} name={place.name} category={place.category} color={place.iconColor}
+                {local.map(place => <PickerRow key={place.id} name={place.name} category={place.catalogIcon ?? placeCategoryIcon(place.category)} color={place.iconColor}
                     active={selectedId === 'candidate:' + place.id} onSelect={() => focusPlace('candidate:' + place.id)} onAdd={() => onCandidate(place.id)} />)}
             </PickerSection>}
             {busy ? <LoadingSkeleton label="등록된 장소 불러오는 중" count={3} /> : memberAuthConfigured && (
@@ -138,7 +142,7 @@ function PickerSection({ title, children }: { title: string; children: React.Rea
 
 function PickerRow({ name, category, color, unavailable, active, onSelect, onAdd, target = 'schedule' }:  {
     name: string;
-    category: CatalogPlace['category'];
+    category: StopIcon;
     color?: string;
     target?: 'schedule' | 'candidate';
     unavailable?: boolean;

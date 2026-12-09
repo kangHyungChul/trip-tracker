@@ -4,6 +4,7 @@
 import { isRecord as isObject } from './record';
 import { iconColor, isIconColor } from './iconColors';
 import { inferStopIcon, isStopIcon } from './stopIcons';
+import { isPlaceCategory } from './placeCategories';
 import { CURRENCY_PATTERN, DEFAULT_CURRENCY } from './currency';
 import { addDays, isValidISODate, isValidTime } from './datetime';
 import { BUSINESS_HOURS_KEYS, TRANSPORT_KEYS } from '../types';
@@ -85,7 +86,7 @@ function validateCandidate(value: unknown, ids: Set<string>): Candidate {
     const message = '장소 후보 항목 형식을 확인하세요.';
     if (!isObject(value)) throw new Error(message);
     const id = uniqueId(value.id, ids, '중복되거나 잘못된 후보 ID입니다.');
-    if (!isStopIcon(value.category)) throw new Error(message);
+    if (!isPlaceCategory(value.category)) throw new Error(message);
     if (value.iconColor !== undefined && !isIconColor(value.iconColor)) throw new Error('아이콘 색상을 확인해 주세요.');
     const name = str(value.name, 10000, message);
     const query = str(value.query, 10000, message);
@@ -144,6 +145,7 @@ function validateStop(value: unknown, ids: Set<string>): Stop {
     if (value.unit !== 'adult' && value.unit !== 'vehicle') throw new Error(amountMessage);
     if (value.mode !== 'driving' && value.mode !== 'walking' && value.mode !== 'transit') throw new Error(message);
     if (value.icon !== undefined && !isStopIcon(value.icon)) throw new Error('지도 아이콘 종류를 확인하세요.');
+    if (value.category !== undefined && !isPlaceCategory(value.category)) throw new Error('장소 카테고리를 확인해 주세요.');
     if (value.iconColor !== undefined && !isIconColor(value.iconColor)) throw new Error('아이콘 색상을 확인해 주세요.');
     return {
         id,
@@ -165,6 +167,7 @@ function validateStop(value: unknown, ids: Set<string>): Stop {
         note: str(value.note, 12000, message),
         source: str(value.source, 12000, message),
         kind: str(value.kind, 12000, message),
+        ...(value.category === undefined ? {} : { category: value.category }),
         icon: value.icon ?? inferStopIcon(str(value.kind, 12000, message)),
         iconColor: iconColor(value.iconColor as string | undefined),
         ...catalogOverrides(value, message),

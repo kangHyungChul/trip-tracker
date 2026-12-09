@@ -4,7 +4,7 @@
 import { MapPinOff, Plus } from 'lucide-react';
 import type { Candidate } from '../types';
 import { StopIcon } from './StopIcon';
-import { placeCategoryLabel } from '../lib/placeCategories';
+import { placeCategoryIcon, placeCategoryLabel } from '../lib/placeCategories';
 import { DEFAULT_CANDIDATE_COLOR, iconMarkerStyle } from '../lib/iconColors';
 import { isInteractiveTarget } from '../lib/dom';
 
@@ -40,7 +40,7 @@ export function CandidateCard({ candidate, selected, onFocus, onDetail, onSchedu
                     className="grid size-[30px] shrink-0 place-items-center rounded-md"
                     style={iconMarkerStyle(candidate.iconColor ?? DEFAULT_CANDIDATE_COLOR)}
                 >
-                    <StopIcon name={candidate.catalogIcon ?? candidate.category} className="size-4" />
+                    <StopIcon name={candidate.catalogIcon ?? placeCategoryIcon(candidate.category)} className="size-4" />
                 </button>
                 <div className="min-w-0 flex-1">
                     <h3 className="m-0 flex min-w-0 flex-wrap items-center gap-x-1.5 text-base leading-snug font-semibold">

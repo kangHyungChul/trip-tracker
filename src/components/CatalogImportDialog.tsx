@@ -9,7 +9,6 @@ import { prepareCatalogPlaceMedia, type CatalogPlaceMedia } from '../lib/catalog
 import { placeCategoryLabel } from '../lib/placeCategories';
 import type { Region } from '../lib/catalogRegions';
 import { CatalogImportPreview } from './CatalogImportPreview';
-import { CatalogRegionFilters } from './CatalogRegionFilters';
 import { CatalogPlaceEditor } from './CatalogPlaceEditor';
 import { Modal, ModalFooter, ModalHead } from './Modal';
 
@@ -201,16 +200,7 @@ export function CatalogImportDialog({ drafts, regions, onChange, onClose, backTo
                                 </option>)}
                             </select>
                         </label> : null}
-                        {entry.regionNote && <p className="text-sm text-muted">{entry.regionNote}</p>}
-                        {!entry.matches.length && expanded.has(index) && <div className="grid gap-1.5">
-                            <span className="text-sm font-semibold">등록할 지역</span>
-                            <CatalogRegionFilters assignment optional emptyRegionLabel="미분류 지역"
-                                value={{ region: entry.place.region_id ?? '', area: entry.place.area_id?.split(':')[1] ?? '' }}
-                                onChange={({ region, area }) => setRows(previous => previous.map((row, i) => i === index ? {
-                                    ...row, entry: { ...row.entry, regionNote: undefined, place: { ...row.entry.place,
-                                        region_id: region || null, area_id: region && area ? region + ':' + area : null } },
-                                } : row))} />
-                        </div>}
+                        {entry.matches.length > 0 && entry.regionNote && <p className="text-sm text-muted">{entry.regionNote}</p>}
                         {target?.trashed_at && <p className="text-sm text-muted">휴지통에서 먼저 복구해야 적용할 수 있습니다.</p>}
                         {target && !target.trashed_at && catalogImportChanges(entry.place, target).map(field => <label key={field.label} className="flex items-start gap-2 border-t border-line py-2 text-sm">
                             <input type="checkbox" checked={choice.fields.includes(field.label)} onChange={event => choose(index, {
@@ -222,15 +212,12 @@ export function CatalogImportDialog({ drafts, regions, onChange, onClose, backTo
                             </span>
                         </label>)}
                     </fieldset>
-                    {!entry.matches.length && expanded.has(index) && <div className="mt-3 grid gap-2">
-                        <div className="flex flex-wrap items-center justify-end gap-2">
-                            {media && !results[index]?.ok && <span className="text-xs text-muted">편집한 내용 반영됨</span>}
-                            <button type="button" className="btn btn-outline min-h-11" disabled={disabled} onClick={() => {
+                    {!entry.matches.length && expanded.has(index) && <div className="mt-3">
+                        <CatalogImportPreview id={id} place={entry.place} regions={regions} images={media?.photos}
+                            regionNote={entry.regionNote} edited={Boolean(media && !results[index]?.ok)} onEdit={disabled ? undefined : () => {
                                 setEditorError('');
                                 setEditing(index);
-                            }}>초안 편집</button>
-                        </div>
-                        <CatalogImportPreview id={id} place={entry.place} regions={regions} images={media?.photos} />
+                            }} />
                     </div>}
                     </details>
                 </div>;

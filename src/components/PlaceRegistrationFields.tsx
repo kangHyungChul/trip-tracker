@@ -1,3 +1,6 @@
+import { getCatalogCategories, placeCategoryIcon } from '../lib/placeCategories';
+import type { StopIcon } from '../lib/stopIcons';
+import { useCatalogCategories } from '../hooks/useCatalogCategories';
 import { MapPin } from 'lucide-react';
 import type { LatLng } from '../lib/coordinates';
 import { parseCoordinateFields } from '../lib/coordinates';
@@ -16,7 +19,7 @@ interface Props {
     showAddress?: boolean;
     regionFields?: ReactNode;
     catalogMapLink?: { url?: string | null; localName: string; website: string };
-    mapIcon?: { category: CandidateCategory; color?: string };
+    mapIcon?: { category: StopIcon; color?: string };
     onLocated?: () => void;
     onCategoryChange?: (category: CandidateCategory) => void;
     reportMode?: 'new' | 'location';
@@ -24,9 +27,10 @@ interface Props {
 }
 
 export function PlaceRegistrationFields({ initial, bias, showAddress, regionFields, catalogMapLink, mapIcon, onLocated, onCategoryChange, reportMode, editMetadata }: Props) {
+    const groups = useCatalogCategories();
     const [name, setName] = useState(initial?.name ?? '');
     const [address, setAddress] = useState(initial?.address ?? '');
-    const [category, setCategory] = useState<CandidateCategory>(initial?.category ?? 'sightseeing');
+    const [category, setCategory] = useState<CandidateCategory | ''>(() => initial?.name ? initial.category : getCatalogCategories()[0]?.key ?? '');
     const [lat, setLat] = useState(initial?.lat?.toString() ?? '');
     const [lng, setLng] = useState(initial?.lng?.toString() ?? '');
     const [googleMapsUrl, setGoogleMapsUrl] = useState(catalogMapLink?.url ?? '');
@@ -94,11 +98,12 @@ export function PlaceRegistrationFields({ initial, bias, showAddress, regionFiel
                     <input className={field} name="name" value={name} onChange={event => setName(event.target.value)} maxLength={250} required />
                 </label>
                 {!reportMode && <label className={label}>카테고리
-                    <select className={field} name="category" value={category} onChange={event => {
+                    <select className={field} name="category" required value={category} onChange={event => {
                         const value = event.target.value as CandidateCategory;
                         setCategory(value);
                         onCategoryChange?.(value);
                     }}>
+                        <option value="" disabled>{groups.length ? '카테고리 선택' : '등록된 카테고리가 없습니다'}</option>
                         <PlaceCategoryOptions existing={initial?.category} />
                     </select>
                 </label>}
@@ -117,7 +122,7 @@ export function PlaceRegistrationFields({ initial, bias, showAddress, regionFiel
                     </ExternalLink>}
                 </div>
                 {catalogMapLink && !editMetadata && <input type="hidden" name="google_maps_url" value={googleMapsUrl} />}
-                <PlacePositionMap position={position} bias={bias} icon={mapIcon ?? { category }} onSelect={selectMapPlace} />
+                <PlacePositionMap position={position} bias={bias} icon={mapIcon ?? { category: placeCategoryIcon(category || 'other') }} onSelect={selectMapPlace} />
                 {mapStatus && <p role="status" className="text-sm text-muted">{mapStatus.message}</p>}
                 {mapStatus?.loading && <input type="hidden" name="location_pending" value="1" />}
                 <PlaceLocator lat={latitude} lng={longitude} bias={bias} query={name} withAddress embedded

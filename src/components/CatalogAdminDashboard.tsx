@@ -1,3 +1,4 @@
+import { useCatalogCategories } from '../hooks/useCatalogCategories';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowUpRight, ChevronRight, ClipboardList, Search } from 'lucide-react';
 import { catalogHealth } from '../lib/catalogHealth';
@@ -35,10 +36,11 @@ export function CatalogAdminDashboard({ drafts, trashed, publications, taskOpen,
     const [region, setRegion] = useState(ALL_CATALOG_REGIONS);
     const [categories, setCategories] = useState<string[]>([]);
     const { regions } = useCatalogRegions();
+    const categoryGroups = useCatalogCategories();
     const filtersActive = Boolean(region.region || categories.length);
     const placeIds = useMemo(() => filtersActive ? [...drafts, ...trashed]
-        .filter(place => categoryMatches(place.category, categories) && matchesCatalogRegion(place, region, regions))
-        .map(place => place.id) : undefined, [drafts, trashed, categories, region, regions, filtersActive]);
+        .filter(place => categoryMatches(place.category, categories, categoryGroups) && matchesCatalogRegion(place, region, regions))
+        .map(place => place.id) : undefined, [drafts, trashed, categories, region, regions, filtersActive, categoryGroups]);
     useEffect(() => {
         if (taskOpen) return;
         let active = true;

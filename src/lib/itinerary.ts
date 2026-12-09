@@ -1,5 +1,5 @@
 import { blankStop, clone, newId } from './trip';
-import { STOP_ICON_LABELS } from './stopIcons';
+import { placeCategoryIcon, placeCategoryLabel } from './placeCategories';
 import type { Stop, TravelMode, Trip } from '../types';
 
 export const stopPosition = (stop: { lat: number; lng: number }) => ({ lat: stop.lat, lng: stop.lng });
@@ -40,7 +40,7 @@ export function scheduleCandidate(trip: Trip, input: ScheduleCandidateInput) {
     if (input.afterStopId && anchor < 0) throw new Error('삽입 기준 장소가 삭제되었습니다. 위치를 다시 선택해 주세요.');
     const stop: Stop = {
         ...blankStop(), id: newId(), title: candidate.name, query: candidate.query, localQuery: candidate.localQuery,
-        ...input.position, icon: candidate.catalogIcon ?? candidate.category, iconColor: candidate.catalogIconColor ?? candidate.iconColor, kind: STOP_ICON_LABELS[candidate.category],
+        ...input.position, icon: candidate.catalogIcon ?? placeCategoryIcon(candidate.category), iconColor: candidate.catalogIconColor ?? candidate.iconColor, category: candidate.category, kind: placeCategoryLabel(candidate.category),
         start: input.start, duration: '', mode: input.mode, sourceCandidateId: candidate.id, catalogPlaceId: candidate.catalogPlaceId,
         catalogDetached: candidate.catalogDetached,
         catalogKeepPosition: candidate.catalogKeepPosition,

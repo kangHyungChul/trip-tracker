@@ -2,8 +2,7 @@ import { parseCoordinateFields } from '../lib/coordinates';
 import { useState, type FormEvent } from 'react';
 import type { Stop, TravelMode } from '../types';
 import type { LatLng } from '../lib/coordinates';
-import { isStopIcon } from '../lib/stopIcons';
-import { placeCategoryLabel } from '../lib/placeCategories';
+import { isPlaceCategory, placeCategoryIcon, placeCategoryLabel } from '../lib/placeCategories';
 import { blankStop } from '../lib/trip';
 import { ModalFooter, ModalHead } from './Modal';
 import { PlaceRegistrationFields } from './PlaceRegistrationFields';
@@ -25,7 +24,7 @@ export function StopCreateForm({ bias, hasPrevious, onClose, onSave }: {
         const value = (key: string) => String(fields.get(key) ?? '').trim();
         const name = value('name');
         const category = value('category');
-        if (!name || !isStopIcon(category)) return;
+        if (!name || !isPlaceCategory(category)) return;
         const position = parseCoordinateFields(value('lat'), value('lng'));
         if (!position) {
             setError('지도에서 위치를 선택하거나 Google 지도 링크로 위치를 가져와 주세요.');
@@ -34,7 +33,7 @@ export function StopCreateForm({ bias, hasPrevious, onClose, onSave }: {
         const address = value('address');
         const mode = value('mode') as TravelMode;
         onSave({ ...blankStop(), title: name, query: [name, address].filter(Boolean).join(' '), ...position,
-            icon: category, kind: placeCategoryLabel(category), mode: hasPrevious ? mode : 'walking',
+            category, icon: placeCategoryIcon(category), kind: placeCategoryLabel(category), mode: hasPrevious ? mode : 'walking',
             duration: '', fee: '', parking: '', note: value('note') });
     }
 

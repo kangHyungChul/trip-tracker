@@ -1,6 +1,6 @@
 import type { Candidate, Stop, Trip } from '../types';
 import { distanceKilometers } from './coordinates';
-import { STOP_ICON_LABELS } from './stopIcons';
+import { placeCategoryLabel, type CatalogCategoryGroup } from './placeCategories';
 import { catalogDetailText, catalogMenu } from './catalogDetails';
 import { getMemberClient } from './memberAuth';
 import { catalogPlaceMarker, type CatalogPlace } from './placeCatalog';
@@ -76,8 +76,8 @@ export async function fetchTripCatalogPlaces([ids, names]: ReturnType<typeof tri
     return [...new Map(rows.map(place => [place.id, place])).values()];
 }
 
-export function catalogCandidateView(candidate: Candidate, place: CatalogPlace): Candidate {
-    const marker = catalogPlaceMarker(place);
+export function catalogCandidateView(candidate: Candidate, place: CatalogPlace, categories?: readonly CatalogCategoryGroup[]): Candidate {
+    const marker = catalogPlaceMarker(place, categories);
     return { ...candidate, name: place.name, query: place.address ? place.name + ' ' + place.address : place.name,
         localQuery: place.local_name, category: place.category, lat: candidate.catalogKeepPosition ? candidate.lat : place.lat,
         lng: candidate.catalogKeepPosition ? candidate.lng : place.lng, hours: place.hours, source: place.website,
@@ -93,11 +93,11 @@ export function tripStopNote(stop: Stop, candidates: readonly Candidate[] | unde
     return stop.note === generated ? '' : stop.note;
 }
 
-export function catalogStopView(stop: Stop, place: CatalogPlace): Stop {
-    const marker = catalogPlaceMarker(place);
+export function catalogStopView(stop: Stop, place: CatalogPlace, categories?: readonly CatalogCategoryGroup[]): Stop {
+    const marker = catalogPlaceMarker(place, categories);
     return { ...stop, title: place.name, query: place.address ? place.name + ' ' + place.address : place.name,
         localQuery: place.local_name, lat: stop.catalogKeepPosition ? stop.lat : place.lat ?? stop.lat,
         lng: stop.catalogKeepPosition ? stop.lng : place.lng ?? stop.lng, source: place.website,
-        kind: STOP_ICON_LABELS[place.category],
+        category: place.category, kind: placeCategoryLabel(place.category, categories),
         icon: stop.catalogIcon ?? marker.category, iconColor: stop.catalogIconColor ?? marker.color };
 }

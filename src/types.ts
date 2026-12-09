@@ -10,7 +10,7 @@
 //  - 여행별 통화(currency). 같은 version 3 안에서 추가된 필드라 없으면 JPY(예전 엔화 고정)로 보정
 
 import type { StopIcon } from './lib/stopIcons';
-export type CandidateCategory = StopIcon;
+export type CandidateCategory = StopIcon | `category-${string}`;
 
 /** 공개 장소 연결 정보와 여행별 표시 설정 */
 export interface CatalogPlaceOverrides {
@@ -57,6 +57,7 @@ export type BusinessHours = Partial<Record<typeof BUSINESS_HOURS_KEYS[number], s
 
 /** 하루 일정 안의 방문 장소 */
 export interface Stop extends CatalogPlaceOverrides {
+    category?: CandidateCategory;
     id: string;           // 여행 전체에서 유일한 ID
     start: string;        // 시작 시각 "HH:mm" (없으면 빈 문자열)
     end: string;          // 종료 시각 "HH:mm" (없으면 빈 문자열)

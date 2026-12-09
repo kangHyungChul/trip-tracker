@@ -1,3 +1,4 @@
+import { useCatalogCategories } from '../hooks/useCatalogCategories';
 // 여행 화면에서 날짜, 지도 선택과 편집 흐름을 조정합니다.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -136,14 +137,15 @@ export function TripPage({ initialTrip }: TripPageProps) {
 
     // ── 파생 값 ──
     const { places: catalog, loading: catalogLoading } = useTripCatalog(trip);
+    const categoryGroups = useCatalogCategories();
     const candidates = useMemo(() => (trip.candidates ?? []).map(candidate => {
         const place = catalog.get(candidate.id);
-        return place ? catalogCandidateView(candidate, place) : candidate;
-    }), [trip.candidates, catalog]);
+        return place ? catalogCandidateView(candidate, place, categoryGroups) : candidate;
+    }), [trip.candidates, catalog, categoryGroups]);
     const visibleStops = useMemo(() => day?.stops.map(stop => {
         const place = catalog.get(stop.id);
-        return place ? catalogStopView({ ...stop, note: tripStopNote(stop, trip.candidates) }, place) : stop;
-    }), [day, catalog, trip.candidates]);
+        return place ? catalogStopView({ ...stop, note: tripStopNote(stop, trip.candidates) }, place, categoryGroups) : stop;
+    }), [day, catalog, trip.candidates, categoryGroups]);
     const route = useRouteCalculation(visibleStops ?? []);
     const { view, setView, search, setSearch, categories, setCategories, category, searchPins }
         = useTripListFilter(day, visibleStops, trip.candidates, editable && reorder);
