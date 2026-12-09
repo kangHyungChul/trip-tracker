@@ -129,17 +129,8 @@ function AccountDetails({ user, admin, busy, onSignOut, error }: {
     if (admin && isAdminRole(role)) {
         return (
             <main className="mx-auto w-full max-w-[1680px] max-md:flex max-md:min-h-0 max-md:flex-1 max-md:flex-col md:px-7 md:py-6 lg:px-9">
-                <header className="mb-3 flex shrink-0 flex-wrap items-end justify-between gap-2 px-3 pt-3 md:mb-5 md:gap-4 md:px-0 md:pt-0">
-                    <div>
-                        <h1 className="text-xl font-bold md:text-3xl">장소 관리</h1>
-                        {user.email && <p className="mt-1 hidden break-all text-sm text-muted md:block">{user.email}</p>}
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                        <a className="btn btn-outline" href="#/places">사용자 화면에서 보기</a>
-                    </div>
-                </header>
                 {error && <p role="alert" className="mb-4 text-sm text-danger">{error}</p>}
-                <CatalogAdmin />
+                <CatalogAdmin email={user.email} />
             </main>
         );
     }

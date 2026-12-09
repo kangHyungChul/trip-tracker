@@ -20,7 +20,7 @@ export function CatalogAdminTools({ onAction, trashCount }: { onAction: (action:
         ['members', '회원 및 권한 관리', Users],
     ] as const;
     return <Dropdown label="운영 관리" className="relative z-30 shrink-0"
-        triggerClassName="btn btn-outline btn-sm"
+        triggerClassName="btn min-h-10 gap-1 rounded-lg px-2.5 text-sm text-muted hover:bg-sunken aria-expanded:bg-sunken"
         panelClassName="mt-1 grid w-52 rounded-xl border border-line bg-paper p-1.5 shadow-pop"
         trigger={<><SlidersHorizontal className="size-4" aria-hidden="true" />운영 관리<ChevronDown className="size-3.5" aria-hidden="true" /></>}>
         {close => <>{items.map(([action, label, Icon]) => <button key={action} type="button"
@@ -35,25 +35,31 @@ export function CatalogAdminTools({ onAction, trashCount }: { onAction: (action:
     </Dropdown>;
 }
 
-export function CatalogListActions({ count, busy, canMerge, onBulk, onCorrect, onMerge, onExport, onImport }: {
-    count: number; busy: boolean; canMerge: boolean;
+export function CatalogListActions({ count, filtered, loading, busy, canMerge, onBulk, onCorrect, onMerge, onExport, onImport }: {
+    count: number; filtered: boolean; loading: boolean; busy: boolean; canMerge: boolean;
     onBulk: () => void; onCorrect: () => void; onMerge: () => void; onExport: (format: CatalogExport) => void; onImport: () => void;
 }) {
     const [expanded, setExpanded] = useState(false);
     const toolsId = useId();
     const unavailable = busy || count === 0;
-    const actionClass = 'btn btn-outline min-h-10 px-2.5 text-xs';
-    return <div role="group" aria-label="현재 장소 목록 작업">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-            <button type="button" className={actionClass} disabled={unavailable} onClick={onBulk}>
-                <Pencil className="size-3.5" aria-hidden="true" />일괄 편집
-            </button>
-            <button type="button" className={actionClass} aria-expanded={expanded} aria-controls={toolsId} onClick={() => setExpanded(open => !open)}>
-                목록 도구 <ChevronDown className={`size-3.5 ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
-            </button>
+    const actionClass = 'btn min-h-10 gap-1.5 rounded-lg px-2.5 text-xs enabled:hover:bg-sunken';
+    return <div role="group" aria-label="현재 장소 목록 작업" className="border-b border-line bg-bg/60">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 px-3 py-1.5 md:px-4">
+            <span className="text-xs text-muted">
+                {filtered ? '검색 결과' : '장소'} <strong className="font-semibold tabular-nums text-ink">{loading ? '–' : `${count}곳`}</strong>
+            </span>
+            <div className="ml-auto flex items-center gap-0.5">
+                <button type="button" className={`${actionClass} font-semibold text-primary-ink`} disabled={unavailable} onClick={onBulk}>
+                    <Pencil className="size-3.5" aria-hidden="true" />일괄 편집
+                </button>
+                <span className="mx-0.5 h-4 w-px bg-line" aria-hidden="true" />
+                <button type="button" className={`${actionClass} aria-expanded:bg-sunken`} aria-expanded={expanded} aria-controls={toolsId} onClick={() => setExpanded(open => !open)}>
+                    목록 도구 <ChevronDown className={`size-3.5 ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
+                </button>
+            </div>
         </div>
         <div id={toolsId} hidden={!expanded}>
-            <div className="mt-2 grid gap-3 rounded-xl bg-bg p-3">
+            <div className="grid gap-1 border-t border-line px-3 py-2 md:px-4">
                 <div className="flex flex-wrap gap-1.5">
                     <button type="button" className={actionClass} disabled={busy || !canMerge} onClick={onMerge}>
                         <GitMerge className="size-3.5" aria-hidden="true" />중복 병합
@@ -65,8 +71,8 @@ export function CatalogListActions({ count, busy, canMerge, onBulk, onCorrect, o
                         <Upload className="size-3.5" aria-hidden="true" />JSON 가져오기
                     </button>
                 </div>
-                <div className="grid gap-1.5 border-t border-line pt-2">
-                    <span className="text-xs font-semibold text-muted">현재 목록 내보내기 · {count}곳</span>
+                <div className="flex flex-wrap items-center gap-x-2 border-t border-line pt-1">
+                    <span className="px-2.5 text-xs font-semibold text-muted">현재 목록 내보내기</span>
                     <div className="flex flex-wrap gap-1.5">
                         {exportFormats.map(([format, label]) => <button type="button" key={format}
                             disabled={unavailable} className={actionClass} onClick={() => onExport(format)}>{label}</button>)}

@@ -2,7 +2,7 @@ import { PlaceCategoryChips } from './PlaceCategoryChips';
 import { matchesPlaceSearch, placeSearchKeyword } from '../lib/placeSearchText';
 import { useEffect, useMemo, useState } from 'react';
 import { closeUrlPanel, isRegion, isStringList, NO_FILTERS, useUrlJson, useUrlText } from '../hooks/useHashRoute';
-import { Plus, Search, X } from 'lucide-react';
+import { ArrowUpRight, ClipboardList, Plus, Search, X } from 'lucide-react';
 import { categoryMatches } from '../lib/placeCategories';
 import { errorMessage } from '../lib/errors';
 import type { PlaceDraft } from '../lib/placeCatalog';
@@ -33,7 +33,7 @@ import { ALL_CATALOG_REGIONS, groupCatalogPlaces, matchesCatalogRegion } from '.
 import { completeNewPlaceReport, setCatalogClosure } from '../lib/catalogWorkspace';
 import type { CatalogReport } from '../lib/catalogWorkspace';
 
-export function CatalogAdmin() {
+export function CatalogAdmin({ email }: { email?: string }) {
     const compact = usePlaceSheetLayout();
     const { regions } = useCatalogRegions();
     const { panel, task, dashboardOpen, taskBackTo, openPanel, openTask, closePanel, closeTask } = useCatalogAdminPanels();
@@ -219,13 +219,24 @@ export function CatalogAdmin() {
 
     return (
         <>
-            <div className="mb-2 flex shrink-0 items-center justify-between gap-2 max-md:px-3">
-                <button type="button" className="btn btn-sm bg-primary-soft text-primary-ink hover:bg-sunken" onClick={() => openPanel({ type: 'dashboard' })}>작업 현황</button>
-                <CatalogAdminTools trashCount={trashed.length} onAction={action => {
-                    if (action === 'regions' || action === 'trash') openPanel({ type: action });
-                    else openTask({ type: 'workspace', section: action });
-                }} />
-            </div>
+            <header className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 pt-3 md:mb-5 md:px-0 md:pt-0">
+                <div className="min-w-0">
+                    <h1 className="text-xl font-bold md:text-3xl">장소 관리</h1>
+                    {email && <p className="mt-1 hidden wrap-anywhere text-sm text-muted md:block">{email}</p>}
+                </div>
+                <div className="ml-auto flex flex-wrap items-center justify-end gap-0.5">
+                    <button type="button" className="btn min-h-10 gap-1.5 rounded-lg px-2.5 text-sm hover:bg-sunken" onClick={() => openPanel({ type: 'dashboard' })}>
+                        <ClipboardList className="size-4" aria-hidden="true" />작업 현황
+                    </button>
+                    <CatalogAdminTools trashCount={trashed.length} onAction={action => {
+                        if (action === 'regions' || action === 'trash') openPanel({ type: action });
+                        else openTask({ type: 'workspace', section: action });
+                    }} />
+                    <a className="btn min-h-10 gap-1 rounded-lg px-2.5 text-sm text-muted hover:bg-sunken" href="#/places">
+                        장소 탐색 <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                    </a>
+                </div>
+            </header>
             {!compact && publicationFilters}
             {feedback && editor === null && <div className="mb-4 shrink-0 max-md:mx-3">{feedback}</div>}
 
@@ -238,7 +249,7 @@ export function CatalogAdmin() {
                     }} focusVersion={focusVersion} bottomInset={bottomInset} label="관리 장소 지도" className="h-full" />}
             </>} heading={
                     <header className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-3 md:p-4">
-                        <h2 className="font-semibold">장소 목록 <span className="text-sm font-normal text-muted">{loading ? '' : visibleDrafts.length}</span></h2>
+                        <h2 className="font-semibold">장소 목록</h2>
                         <button type="button" className="btn min-h-10 shrink-0 px-2 text-primary-ink max-md:hover:underline md:bg-primary md:px-3 md:text-white md:hover:bg-primary-hover" disabled={busy || loading} onClick={() => openEditor('')}>
                             <Plus className="size-4" aria-hidden="true" />장소 추가
                         </button>
@@ -253,15 +264,15 @@ export function CatalogAdmin() {
                         {compact && publicationFilters}
                         <CatalogRegionFilters value={region} onChange={value => { setRegion(value); setSelection(''); }} />
                         <PlaceCategoryChips value={category} onChange={setCategory} scroll />
-                        <CatalogListActions count={visibleDrafts.length} busy={busy || loading}
-                            canMerge={visibleDrafts.length > 0 && drafts.length >= 2}
-                            onBulk={() => openPanel({ type: 'bulk' })}
-                            onCorrect={() => openPanel({ type: 'correction' })}
-                            onMerge={() => openPanel({ type: 'merge', pair: [visibleDrafts.some(place => place.id === selection) ? selection
-                                : visibleDrafts.length === 1 ? visibleDrafts[0].id : '', ''] })}
-                            onExport={exportVisible}
-                            onImport={() => openPanel({ type: 'import' })} />
                     </div>
+                    <CatalogListActions count={visibleDrafts.length} filtered={filtered} loading={loading} busy={busy || loading}
+                        canMerge={visibleDrafts.length > 0 && drafts.length >= 2}
+                        onBulk={() => openPanel({ type: 'bulk' })}
+                        onCorrect={() => openPanel({ type: 'correction' })}
+                        onMerge={() => openPanel({ type: 'merge', pair: [visibleDrafts.some(place => place.id === selection) ? selection
+                            : visibleDrafts.length === 1 ? visibleDrafts[0].id : '', ''] })}
+                        onExport={exportVisible}
+                        onImport={() => openPanel({ type: 'import' })} />
 
                     {loading ? <LoadingSkeleton label="관리자 장소 목록 불러오는 중" count={6} className="p-2" /> : (
                         <CatalogAdminList groups={groupedDrafts} selection={selection} publications={publications} busy={busy} reveal={listReveal}
