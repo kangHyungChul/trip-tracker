@@ -20,6 +20,7 @@ import { CatalogPlacesMap } from './CatalogPlacesMap';
 import { CatalogRegionFilters } from './CatalogRegionFilters';
 import { ManageCatalogRegions } from './ManageCatalogRegions';
 import { ManageCatalogCategories } from './ManageCatalogCategories';
+import { CatalogResearchPromptDialog } from './CatalogResearchPromptDialog';
 import { useCatalogCategories } from '../hooks/useCatalogCategories';
 import { CatalogCoordinateCorrection } from './CatalogCoordinateCorrection';
 import { CatalogTrashDialog } from './CatalogTrashDialog';
@@ -275,7 +276,8 @@ export function CatalogAdmin({ email }: { email?: string }) {
                         onMerge={() => openPanel({ type: 'merge', pair: [visibleDrafts.some(place => place.id === selection) ? selection
                             : visibleDrafts.length === 1 ? visibleDrafts[0].id : '', ''] })}
                         onExport={exportVisible}
-                        onImport={() => openPanel({ type: 'import' })} />
+                        onImport={() => openPanel({ type: 'import' })}
+                        onResearch={() => openPanel({ type: 'research' })} />
 
                     {loading ? <LoadingSkeleton label="관리자 장소 목록 불러오는 중" count={6} className="p-2" /> : (
                         <CatalogAdminList groups={groupedDrafts} selection={selection} publications={publications} busy={busy} reveal={listReveal}
@@ -291,6 +293,8 @@ export function CatalogAdmin({ email }: { email?: string }) {
             {panel?.type === 'categories' && <ManageCatalogCategories onClose={closePanel} />}
             {panel?.type === 'trash' && <CatalogTrashDialog places={trashed} onClose={closePanel} onChange={reload} />}
             {panel?.type === 'import' && <CatalogImportDialog drafts={[...drafts, ...trashed, ...merged]} regions={regions} onClose={closePanel} onChange={reload} />}
+            {panel?.type === 'research' && <CatalogResearchPromptDialog regions={regions} categories={categoryGroups}
+                initial={region} onClose={closePanel} />}
             {dashboardOpen && <CatalogAdminDashboard drafts={drafts} trashed={trashed} publications={publications} onClose={closePanel}
                 taskOpen={Boolean(task || editor !== null)}
                 onEdit={id => { focusPlace(id); openEditor(id); }}

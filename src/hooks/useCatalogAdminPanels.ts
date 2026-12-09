@@ -5,7 +5,7 @@ import type { WorkspaceSection } from '../components/CatalogWorkspaceDialog';
 type TaskPanel = { type: 'workspace'; section: WorkspaceSection; placeIds?: readonly string[] }
     | { type: 'merge'; pair: readonly [string, string] }
     | { type: 'correction'; placeIds?: readonly string[] };
-type AdminPanel = { type: 'regions' | 'categories' | 'trash' | 'import' | 'dashboard' | 'bulk' } | TaskPanel;
+type AdminPanel = { type: 'regions' | 'categories' | 'trash' | 'import' | 'research' | 'dashboard' | 'bulk' } | TaskPanel;
 
 export function useCatalogAdminPanels() {
     const [panel, setPanel] = useState<AdminPanel>();

@@ -1,4 +1,4 @@
-import { Archive, ChevronDown, Clock, GitMerge, LocateFixed, MapPin, MessageSquare, Pencil, SlidersHorizontal, Upload, Users } from 'lucide-react';
+import { Archive, ChevronDown, Clock, GitMerge, LocateFixed, MapPin, MessageSquare, Pencil, SlidersHorizontal, Tags, TextSearch, Upload, Users } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Dropdown } from './Dropdown';
 
@@ -36,9 +36,10 @@ export function CatalogAdminTools({ onAction, trashCount }: { onAction: (action:
     </Dropdown>;
 }
 
-export function CatalogListActions({ count, filtered, loading, busy, canMerge, onBulk, onCorrect, onMerge, onExport, onImport }: {
+export function CatalogListActions({ count, filtered, loading, busy, canMerge, onBulk, onCorrect, onMerge, onExport, onImport, onResearch }: {
     count: number; filtered: boolean; loading: boolean; busy: boolean; canMerge: boolean;
     onBulk: () => void; onCorrect: () => void; onMerge: () => void; onExport: (format: CatalogExport) => void; onImport: () => void;
+    onResearch: () => void;
 }) {
     const [expanded, setExpanded] = useState(false);
     const toolsId = useId();
@@ -68,6 +69,9 @@ export function CatalogListActions({ count, filtered, loading, busy, canMerge, o
                     <button type="button" className={actionClass} disabled={unavailable} onClick={onCorrect}>
                         <LocateFixed className="size-3.5" aria-hidden="true" />좌표 보정
                     </button>
+                    <button type="button" className={actionClass} onClick={onResearch}>
+                        <TextSearch className="size-3.5" aria-hidden="true" />장소 조사 프롬프트
+                    </button>
                     <button type="button" className={actionClass} disabled={busy} onClick={onImport}>
                         <Upload className="size-3.5" aria-hidden="true" />JSON 가져오기
                     </button>
@@ -83,4 +87,3 @@ export function CatalogListActions({ count, filtered, loading, busy, canMerge, o
         </div>
     </div>;
 }
-import { Tags } from 'lucide-react';
