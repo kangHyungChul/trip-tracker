@@ -11,7 +11,7 @@ export const PLACE_ACTION = 'flex min-h-14 min-w-0 flex-col items-center justify
 
 export function PlaceShortDescription({ text }: { text?: string }) {
     const summary = text?.trim();
-    return summary ? <p className="line-clamp-2 min-w-0 wrap-anywhere text-sm leading-snug text-muted" title={summary}>{summary}</p> : null;
+    return summary ? <p className="min-w-0 truncate text-xs leading-snug text-muted" title={summary}>{summary}</p> : null;
 }
 
 function catalogFacts(place: CatalogPlace, embedded: boolean, hideAddress = false) {
