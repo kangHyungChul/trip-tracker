@@ -29,6 +29,6 @@ export async function saveCatalogCategory(label: string, defaultIcon: CatalogCat
 
 export async function deleteCatalogCategory(id: string) {
     const client = await getMemberClient();
-    const { error } = await client.from('catalog_categories').delete().eq('id', id).select('id').single();
+    const { error } = await client.rpc('archive_catalog_category', { category_id: id });
     if (error) throw error;
 }

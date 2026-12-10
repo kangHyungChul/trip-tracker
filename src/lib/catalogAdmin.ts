@@ -91,5 +91,7 @@ export async function applyCatalogImport(batchId: string, placeId: string, patch
     if (!error) return;
     if (error.code === 'PGRST202') throw new Error('JSON 선택 적용을 사용하려면 DB 마이그레이션을 먼저 적용해 주세요.');
     if (error.message.includes('catalog_import_conflict')) throw new Error('미리보기 이후 장소가 변경되었습니다. 파일을 다시 열어 비교해 주세요.');
+    if (error.message.includes('catalog_category_archived')) throw new Error('카테고리가 삭제됐거나 존재하지 않습니다. 현재 카테고리를 선택해 주세요.');
+    if (error.message.includes('catalog_region_archived')) throw new Error('지역이 삭제됐거나 존재하지 않습니다. 현재 지역을 선택해 주세요.');
     throw error;
 }

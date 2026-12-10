@@ -52,8 +52,9 @@ export function ManageCatalogCategories({ onClose }: { onClose: () => void }) {
             const detail = typeof problem === 'object' && problem && 'message' in problem ? problem.message : '';
             setError(detail === 'catalog_category_used_by_trips' ? '여행 일정 또는 후보에서 사용 중인 카테고리입니다.'
                 : code === '23503' ? '연결된 장소가 있습니다. 장소의 카테고리를 변경한 뒤 삭제해 주세요.'
-                : code === '23505' ? '이미 사용 중인 카테고리 이름 또는 ID입니다.'
-                : code === 'PGRST205' ? '카테고리 관리 DB 마이그레이션을 먼저 적용해 주세요.'
+                : code === '23505' ? '이미 사용 중인 이름이거나, 사용 이력이 있는 ID입니다.'
+                : detail === 'catalog_category_missing' ? '이미 삭제됐거나 존재하지 않는 카테고리입니다.'
+                : code === 'PGRST205' || code === 'PGRST202' ? '카테고리 관리 DB 마이그레이션을 먼저 적용해 주세요.'
                 : errorMessage(problem, '카테고리를 변경하지 못했습니다.'));
         } finally { setBusy(false); }
     }
@@ -66,7 +67,7 @@ export function ManageCatalogCategories({ onClose }: { onClose: () => void }) {
 
     async function remove(key: string, name: string) {
         if (busy || !await confirm({ title: '카테고리를 삭제할까요?',
-            message: `‘${name}’ 카테고리를 삭제합니다. 연결된 장소가 있으면 삭제할 수 없습니다.`, confirmLabel: '삭제', danger: true })) return;
+            message: `‘${name}’ 카테고리를 목록에서 숨깁니다. 기존 ID는 보관되며, 연결된 장소가 있으면 삭제할 수 없습니다.`, confirmLabel: '삭제', danger: true })) return;
         await change(() => deleteCatalogCategory(key), '카테고리를 삭제했습니다.');
     }
 

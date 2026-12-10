@@ -11,11 +11,12 @@ import { CatalogIdentifierField } from './CatalogIdentifierField';
 import { isNewRegionIdentifier } from '../lib/catalogIdentifiers';
 
 const messages: Record<string, string> = {
-    '23505': '같은 단계에 이미 사용 중인 지역 이름 또는 ID입니다.',
+    '23505': '같은 단계에 이미 사용 중인 이름이거나, 사용 이력이 있는 ID입니다.',
     catalog_region_has_children: '소지역을 먼저 삭제해 주세요.',
     catalog_region_used_by_places: '연결된 장소가 있습니다. 장소의 지역을 변경한 뒤 삭제해 주세요.',
     catalog_region_used_by_trips: '여행의 기본 지역으로 사용 중입니다. 연결을 해제한 뒤 삭제해 주세요.',
     catalog_region_missing: '이 지역을 찾을 수 없습니다.',
+    catalog_region_parent_archived: '먼저 대지역을 복구한 뒤 소지역을 등록해 주세요.',
     catalog_admin_required: '관리자만 지역을 삭제할 수 있습니다.',
 };
 
@@ -79,7 +80,7 @@ export function ManageCatalogRegions({ onClose, backTo }: { onClose: () => void;
     }
 
     async function remove(id: string, name: string) {
-        if (!await confirm({ title: '지역을 삭제할까요?', message: '‘' + name + '’ 지역을 삭제합니다.', confirmLabel: '삭제', danger: true })) return;
+        if (!await confirm({ title: '지역을 삭제할까요?', message: `‘${name}’ 지역을 목록에서 숨깁니다. 기존 ID는 보관됩니다.`, confirmLabel: '삭제', danger: true })) return;
         await change(() => deleteCatalogRegion(id), scope + '을 삭제했습니다.');
     }
 
