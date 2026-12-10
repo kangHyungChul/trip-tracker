@@ -34,5 +34,6 @@
 --    - 20261208070047_link_catalog_place_reports.sql : 신규 제보와 등록 장소 연결
 --    - 20261208071343_catalog_report_locations.sql : 지도에서 선택한 신규·위치 오류 제보 좌표
 --    - 20261209065145_manage_catalog_categories.sql : 카테고리 ID, 표시 이름, 기본 지도 아이콘과 삭제 보호
+--    - 20261210001936_catalog_manual_identifiers.sql : 신규 지역·카테고리 ID 직접 지정
 --    이미 적용한 SQL은 다시 실행하지 마세요. 이전 파일을 재실행하면 현재 쓰기 보호가 해제될 수 있습니다.
 --    SQL Editor 실행은 CLI 적용 이력에 남지 않습니다. 운영 DB 변경에는 위 CLI 방식을 사용하세요.

@@ -88,7 +88,7 @@ describe('validateTrip: 잘못된 데이터 거부', () => {
         ['장소 ID 중복', trip => { trip.days[0].stops.push(trip.days[0].stops[0]); }],
         ['장소·맛집 ID 중복', trip => { trip.candidates![0].id = trip.days[0].stops[0].id; }],
         ['맛집 좌표 한쪽만', trip => { trip.candidates![0].lng = null; }],
-        ['맛집 종류 오류', trip => { (trip.candidates![0] as unknown as { category: string }).category = 'bar'; }],
+        ['카테고리 ID 형식 오류', trip => { trip.candidates![0].category = 'Bar, Rest'; }],
         ['시각 형식 오류', trip => { trip.days[0].stops[0].start = '25:00'; }],
         ['날짜 형식 오류', trip => { trip.days[0].date = '10.31'; }],
         ['없는 날짜', trip => { trip.days[0].date = '2026-02-30'; }],

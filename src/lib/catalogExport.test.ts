@@ -39,7 +39,7 @@ it('Excel 통합 문서를 생성한다', async () => {
 });
 
 it('사용자 정의 카테고리는 검색과 여행용 JSON에서 ID를 유지하고 기본 아이콘만 따로 적용한다', () => {
-    const id: CandidateCategory = 'category-00000000-0000-4000-8000-000000000001';
+    const id: CandidateCategory = 'night-view';
     const initial = getCatalogCategories();
     publishCatalogCategories([...initial, { key: id, label: '야경 명소', defaultIcon: 'mountain', categories: [id] }]);
     try {

@@ -10,7 +10,7 @@
 //  - 여행별 통화(currency). 같은 version 3 안에서 추가된 필드라 없으면 JPY(예전 엔화 고정)로 보정
 
 import type { StopIcon } from './lib/stopIcons';
-export type CandidateCategory = StopIcon | `category-${string}`;
+export type CandidateCategory = string;
 
 /** 공개 장소 연결 정보와 여행별 표시 설정 */
 export interface CatalogPlaceOverrides {

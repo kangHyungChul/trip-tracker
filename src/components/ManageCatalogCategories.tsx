@@ -10,6 +10,8 @@ import { Modal, ModalHead } from './Modal';
 import { PlaceCategoryIcon } from './PlaceCategoryIcon';
 import { CatalogManagementForm } from './CatalogManagementForm';
 import { PlaceIconPicker } from './PlaceIconPicker';
+import { CatalogIdentifierField } from './CatalogIdentifierField';
+import { isCatalogIdentifier } from '../lib/catalogIdentifiers';
 
 export function ManageCatalogCategories({ onClose }: { onClose: () => void }) {
     const categories = useCatalogCategories();
@@ -17,6 +19,7 @@ export function ManageCatalogCategories({ onClose }: { onClose: () => void }) {
     const nameField = useRef<HTMLInputElement>(null);
     const { editorId: id, openEditor, closeEditor } = useCatalogManagementScreen(nameField);
     const [label, setLabel] = useState('');
+    const [clientId, setClientId] = useState('');
     const [icon, setIcon] = useState<StopIcon>('sightseeing');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
@@ -30,6 +33,7 @@ export function ManageCatalogCategories({ onClose }: { onClose: () => void }) {
     function reset() {
         closeEditor();
         setLabel('');
+        setClientId('');
         setIcon('sightseeing');
         setError('');
     }
@@ -48,7 +52,7 @@ export function ManageCatalogCategories({ onClose }: { onClose: () => void }) {
             const detail = typeof problem === 'object' && problem && 'message' in problem ? problem.message : '';
             setError(detail === 'catalog_category_used_by_trips' ? '여행 일정 또는 후보에서 사용 중인 카테고리입니다.'
                 : code === '23503' ? '연결된 장소가 있습니다. 장소의 카테고리를 변경한 뒤 삭제해 주세요.'
-                : code === '23505' ? '이미 같은 이름의 카테고리가 있습니다.'
+                : code === '23505' ? '이미 사용 중인 카테고리 이름 또는 ID입니다.'
                 : code === 'PGRST205' ? '카테고리 관리 DB 마이그레이션을 먼저 적용해 주세요.'
                 : errorMessage(problem, '카테고리를 변경하지 못했습니다.'));
         } finally { setBusy(false); }
@@ -56,8 +60,8 @@ export function ManageCatalogCategories({ onClose }: { onClose: () => void }) {
 
     function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (busy || id === null || !label.trim()) return;
-        void change(() => saveCatalogCategory(label.trim(), icon, id || undefined), id ? '카테고리를 수정했습니다.' : '카테고리를 등록했습니다.');
+        if (busy || id === null || !label.trim() || (!id && !isCatalogIdentifier(clientId.trim()))) return;
+        void change(() => saveCatalogCategory(label.trim(), icon, clientId.trim(), id || undefined), id ? '카테고리를 수정했습니다.' : '카테고리를 등록했습니다.');
     }
 
     async function remove(key: string, name: string) {
@@ -82,12 +86,13 @@ export function ManageCatalogCategories({ onClose }: { onClose: () => void }) {
             <ModalHead id="catalog-category-heading" title={id === null ? '카테고리 관리' : id ? '카테고리 수정' : '새 카테고리 추가'}
                 onClose={close} backTo={id === null ? undefined : '카테고리 목록으로 돌아가기'} />
         </div>
-        {id !== null && <CatalogManagementForm busy={busy} error={error} valid={Boolean(label.trim())}
+        {id !== null && <CatalogManagementForm busy={busy} error={error} valid={Boolean(label.trim() && (id || isCatalogIdentifier(clientId.trim())))}
             submitLabel={id ? '변경 저장' : '카테고리 추가'} onSubmit={submit} onCancel={close}>
             <label className="place-field-label">카테고리 이름
                 <input ref={nameField} className="place-field min-h-11 scroll-mt-24" value={label} maxLength={80} required
                     onChange={event => setLabel(event.target.value)} />
             </label>
+            <CatalogIdentifierField existingId={id} value={clientId} onChange={setClientId} placeholder="night-view" />
             <PlaceIconPicker legend="기본 아이콘" className="" value={icon} onChange={setIcon}
                 hint={`선택한 아이콘 · ${STOP_ICON_LABELS[icon]}`} />
         </CatalogManagementForm>}

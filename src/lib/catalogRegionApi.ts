@@ -1,5 +1,6 @@
 import { catalogRegionsFromRows, type CatalogRegionRow } from './catalogRegions';
 import { getMemberClient } from './memberAuth';
+import { isNewRegionIdentifier } from './catalogIdentifiers';
 
 export async function fetchCatalogRegions() {
     const client = await getMemberClient();
@@ -8,16 +9,16 @@ export async function fetchCatalogRegions() {
     return catalogRegionsFromRows(data ?? []);
 }
 
-export async function saveCatalogRegion(label: string, parentId: string | null, existingId?: string) {
+export async function saveCatalogRegion(label: string, parentId: string | null, clientId: string, existingId?: string) {
     const client = await getMemberClient();
     if (existingId) {
         const { error } = await client.from('catalog_regions').update({ label }).eq('id', existingId).select('id').single();
         if (error) throw error;
         return;
     }
-    const key = crypto.randomUUID();
+    if (!isNewRegionIdentifier(clientId)) throw new Error('지역 ID 형식을 확인해 주세요.');
     const { error } = await client.from('catalog_regions').insert({
-        id: parentId ? parentId + ':' + key : 'region-' + key, parent_id: parentId, label,
+        id: parentId ? parentId + ':' + clientId : clientId, parent_id: parentId, label,
     });
     if (error) throw error;
 }

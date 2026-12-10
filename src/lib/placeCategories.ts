@@ -1,5 +1,6 @@
 import type { CandidateCategory } from '../types';
 import { inferStopIcon, isStopIcon, STOP_ICON_LABELS, type StopIcon } from './stopIcons';
+import { isCatalogIdentifier } from './catalogIdentifiers';
 
 export type CatalogCategoryGroup = {
     key: CandidateCategory;
@@ -33,7 +34,7 @@ export function subscribeCatalogCategories(listener: () => void) {
 }
 
 export const isPlaceCategory = (value: unknown): value is CandidateCategory =>
-    isStopIcon(value) || (typeof value === 'string' && /^category-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value));
+    isStopIcon(value) || isCatalogIdentifier(value);
 
 export const placeCategoryGroup = (category: CandidateCategory, catalog = groups) => catalog.find(group => group.categories.includes(category));
 export const placeCategoryLabel = (category: CandidateCategory, catalog = groups) =>

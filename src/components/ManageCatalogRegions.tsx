@@ -7,9 +7,11 @@ import { errorMessage } from '../lib/errors';
 import { deleteCatalogRegion, saveCatalogRegion } from '../lib/catalogRegionApi';
 import { Modal, ModalHead } from './Modal';
 import { CatalogManagementForm } from './CatalogManagementForm';
+import { CatalogIdentifierField } from './CatalogIdentifierField';
+import { isNewRegionIdentifier } from '../lib/catalogIdentifiers';
 
 const messages: Record<string, string> = {
-    '23505': '같은 단계에 이미 이 이름이 있습니다.',
+    '23505': '같은 단계에 이미 사용 중인 지역 이름 또는 ID입니다.',
     catalog_region_has_children: '소지역을 먼저 삭제해 주세요.',
     catalog_region_used_by_places: '연결된 장소가 있습니다. 장소의 지역을 변경한 뒤 삭제해 주세요.',
     catalog_region_used_by_trips: '여행의 기본 지역으로 사용 중입니다. 연결을 해제한 뒤 삭제해 주세요.',
@@ -22,6 +24,7 @@ export function ManageCatalogRegions({ onClose, backTo }: { onClose: () => void;
     const confirm = useConfirm();
     const [parent, setParent] = useState('');
     const [label, setLabel] = useState('');
+    const [clientId, setClientId] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const [feedback, setFeedback] = useState('');
@@ -37,6 +40,7 @@ export function ManageCatalogRegions({ onClose, backTo }: { onClose: () => void;
     function resetForm() {
         closeEditor();
         setLabel('');
+        setClientId('');
         setError('');
     }
 
@@ -70,8 +74,8 @@ export function ManageCatalogRegions({ onClose, backTo }: { onClose: () => void;
     function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         const name = label.trim();
-        if (!name || busy || editing === null) return;
-        void change(() => saveCatalogRegion(name, selected?.key ?? null, editing || undefined), editing ? scope + ' 이름을 수정했습니다.' : scope + '을 등록했습니다.');
+        if (!name || busy || editing === null || (!editing && !isNewRegionIdentifier(clientId.trim()))) return;
+        void change(() => saveCatalogRegion(name, selected?.key ?? null, clientId.trim(), editing || undefined), editing ? scope + ' 이름을 수정했습니다.' : scope + '을 등록했습니다.');
     }
 
     async function remove(id: string, name: string) {
@@ -105,12 +109,14 @@ export function ManageCatalogRegions({ onClose, backTo }: { onClose: () => void;
                 subtitle={editing !== null && selected ? selected.label : undefined}
                 onClose={close} backTo={editing === null ? backTo : scope + ' 목록으로 돌아가기'} />
         </div>
-        {editing !== null && <CatalogManagementForm busy={busy} error={error} valid={Boolean(label.trim())}
+        {editing !== null && <CatalogManagementForm busy={busy} error={error} valid={Boolean(label.trim() && (editing || isNewRegionIdentifier(clientId.trim())))}
             submitLabel={editing ? '이름 저장' : scope + ' 추가'} onSubmit={submit} onCancel={close}>
             <label className="place-field-label">{scope} 이름
                 <input ref={nameInput} className="place-field min-h-11 scroll-mt-24" required maxLength={80}
                     value={label} onChange={event => setLabel(event.target.value)} />
             </label>
+            <CatalogIdentifierField existingId={editing} value={clientId} onChange={setClientId} parentId={selected?.key}
+                placeholder={selected ? 'odori' : 'sapporo'} reserveOther />
         </CatalogManagementForm>}
         <div hidden={editing !== null}>
             <div className="grid gap-4 px-4 py-4 sm:gap-5 sm:px-6">
